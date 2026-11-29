@@ -2,9 +2,11 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { getPeriodeRange, formatTanggalPendek, normalizeEvaluasiData } from "@/lib/evaluasiData";
+import { getPeriodeRange, formatTanggalPendek, normalizeEvaluasiData, analisisKunjunganVendor } from "@/lib/evaluasiData";
+import { narasiKegiatan, narasiRingkasanPeriode, narasiKunjunganVendor } from "@/lib/laporanData";
 import { Calendar, AlertTriangle, CalendarDays, Pencil, Plus, Save, Trash2, Settings, RefreshCw, List, FileText, Factory, Eye, EyeOff, CheckCircle2, X, Inbox, Link as LinkIcon, Building, ThumbsUp, ThumbsDown, Clock, Monitor, FolderOpen, HelpCircle } from "lucide-react";
-import { PROGRESS_KUNJUNGAN, getStatusKunjungan, getProgressKunjungan, getLabelStatusKunjungan, getWarnaStatusKunjungan, getLabelProgressKunjungan, getWarnaProgressKunjungan, getBadgeClass, formatTanggal } from "@/lib/vendorData"; 
+import { DEFAULT_TUJUAN_KUNJUNGAN, PROGRESS_KUNJUNGAN, getStatusKunjungan, getProgressKunjungan, getLabelStatusKunjungan, getWarnaStatusKunjungan, getLabelProgressKunjungan, getWarnaProgressKunjungan, getBadgeClass, formatTanggal } from "@/lib/vendorData";
+import FilterMulti from "@/components/FilterMulti";
 
 const getTodayLocalDate = () => {
   const d = new Date();
@@ -36,9 +38,11 @@ const formatTanggalPanjangLokal = (dateStr) => {
 };
 
 export default function EvaluasiPekerjaan({
+  kegiatanList = [],
   laporanData = {},
   evaluasiData = {},
   vendorList = [],
+  tujuanKunjunganList = DEFAULT_TUJUAN_KUNJUNGAN,
   periodeEvaluasiList = [],
   onUpdateEvaluasi,
   onUpdatePeriodeEvaluasi,
@@ -59,6 +63,12 @@ export default function EvaluasiPekerjaan({
   const [showAllVendorDetails, setShowAllVendorDetails] = useState(true);
   const [expandedVendors, setExpandedVendors] = useState({});
   const [hideEmptyVendors, setHideEmptyVendors] = useState(true);
+  // Insight vendor: boleh pilih vendor tertentu dan rentang tanggal sendiri,
+  // nggak cuma template bulanan/triwulan/semester/tahunan.
+  const [vendorDipilih, setVendorDipilih] = useState([]);
+  const [pakaiRentangTanggal, setPakaiRentangTanggal] = useState(false);
+  const [mulaiInsight, setMulaiInsight] = useState("");
+  const [selesaiInsight, setSelesaiInsight] = useState("");
 
   // Samakan dengan Laporan: tiap kotak evaluasi bisa disembunyikan biar
   // export PDF nggak dobel.
@@ -75,6 +85,34 @@ export default function EvaluasiPekerjaan({
     if (!def) return null;
     return getPeriodeRange(def.tipe, selectedDate, def);
   }, [activePeriode, selectedDate, periodeEvaluasiList]);
+
+  // Rentang yang benar-benar dipakai tab Insight Vendor.
+  const rentangInsight = useMemo(() => {
+    if (pakaiRentangTanggal && mulaiInsight && selesaiInsight) {
+      const mulai = mulaiInsight <= selesaiInsight ? mulaiInsight : selesaiInsight;
+      const selesai = mulaiInsight <= selesaiInsight ? selesaiInsight : mulaiInsight;
+      return {
+        mulai,
+        selesai,
+        label: `${formatTanggalPendek(mulai)} – ${formatTanggalPendek(selesai)}`,
+      };
+    }
+    return periodeAktif
+      ? {
+          mulai: periodeAktif.periodeMulai,
+          selesai: periodeAktif.periodeSelesai,
+          label: periodeAktif.label,
+        }
+      : null;
+  }, [pakaiRentangTanggal, mulaiInsight, selesaiInsight, periodeAktif]);
+
+  const toggleRentangTanggal = () => {
+    if (!pakaiRentangTanggal && periodeAktif) {
+      setMulaiInsight(periodeAktif.periodeMulai);
+      setSelesaiInsight(periodeAktif.periodeSelesai);
+    }
+    setPakaiRentangTanggal((v) => !v);
+  };
 
   const key = periodeAktif?.key;
 
@@ -139,49 +177,123 @@ export default function EvaluasiPekerjaan({
   const handleToday = () => { setSelectedDate(getTodayLocalDate()); setEditingIndex(null); };
   const handleDateChange = (e) => { setSelectedDate(e.target.value); setEditingIndex(null); };
 
+  // Auto-generate evaluasi pekerjaan: menulis kalimat yang bisa dibaca orang
+  // luar (manajemen/BOD), bukan cuma "Status: belum" atau daftar tanggal.
+  // Isinya kekinian: kegiatan, kunjungan vendor, kendala, dan langkah berikut.
   const handleAutoGenerate = () => {
     if (!periodeAktif) return;
     const start = periodeAktif.periodeMulai;
     const end = periodeAktif.periodeSelesai;
+    // Evaluasi dibaca setelah periode berjalan, jadi acuan "sudah lewat target"
+    // pakai akhir periode, bukan tanggal hari ini.
+    const acuan = end;
 
-    let laporanHarian = [];
-    if (laporanData?.harian) {
-      laporanHarian = Object.values(laporanData.harian)
-        .filter(data => data.tanggal >= start && data.tanggal <= end)
-        .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
-    }
-
-    if (laporanHarian.length === 0) { alert("Tidak ada laporan harian di periode ini."); return; }
-
-    let newReports = [];
-    laporanHarian.forEach(lap => {
-      if (lap.reports && Array.isArray(lap.reports)) {
-        // BACA FORMAT BARU (Array of Cards)
-        lap.reports.forEach(rep => {
-          newReports.push({
-            tanggal: lap.tanggal,
-            ringkasan: `[${rep.judul}] \n${rep.fields?.ringkasan || ""}`,
-            kendala: rep.fields?.kendala || "",
-            solusi: rep.fields?.solusi || "",
-            gdriveUrl: rep.gdriveUrl || ""
-          });
-        });
-      } else if (lap.fields || lap.konten) {
-        // FALLBACK FORMAT LAMA
-        newReports.push({
-          tanggal: lap.tanggal,
-          ringkasan: lap.fields?.ringkasan || lap.konten || "",
-          kendala: lap.fields?.kendala || "",
-          solusi: lap.fields?.solusi || "",
-          gdriveUrl: lap.gdriveUrl || ""
-        });
-      }
+    const kegiatanDiPeriode = (kegiatanList || []).filter((k) => {
+      const mulai = k.tanggalMulai || k.tanggal;
+      const selesai = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
+      if (!mulai || !selesai) return false;
+      return mulai <= end && selesai >= start;
     });
 
-    if (newReports.length === 0) { alert("Tidak ada isi laporan yang bisa ditarik."); return; }
+    const vendorDiPeriode = (vendorList || [])
+      .map((vendor) => ({
+        vendor,
+        logs: (vendor.logKunjungan || [])
+          .filter((log) => log?.tanggal >= start && log?.tanggal <= end)
+          .sort((a, b) =>
+            String(a?.tanggal || "").localeCompare(String(b?.tanggal || ""))
+          ),
+      }))
+      .filter((item) => item.logs.length > 0);
+
+    const newReports = [];
+
+    // 1. Ringkasan periode dulu: gambaran besar sebelum detail per kegiatan.
+    if (kegiatanDiPeriode.length > 0) {
+      const narasi = narasiRingkasanPeriode(kegiatanDiPeriode, vendorList, {
+        label: periodeAktif.label,
+        tanggalMulai: start,
+        tanggalSelesai: end,
+      });
+      newReports.push({
+        tanggal: end,
+        judul: `📊 Ringkasan ${periodeAktif.label}`,
+        ringkasan: narasi || `Belum ada kegiatan yang tercatat di ${periodeAktif.label}.`,
+        kendala: "",
+        solusi: "",
+        gdriveUrl: "",
+      });
+    }
+
+    // 2. Satu kotak per kegiatan: apa yang dikerjakan, sudah sampai mana,
+    // kendalanya apa, langkah berikutnya apa.
+    kegiatanDiPeriode.forEach((k) => {
+      const narasi = narasiKegiatan(k, { acuan });
+      const mulai = k.tanggalMulai || k.tanggal || start;
+      newReports.push({
+        tanggal: mulai >= start && mulai <= end ? mulai : start,
+        judul: `📋 ${k.judul || "Kegiatan"}`,
+        ringkasan: narasi.ringkasan,
+        kendala: narasi.kendala,
+        solusi: narasi.solusi,
+        gdriveUrl: "",
+      });
+    });
+
+    // 3. Satu kotak per vendor: hasil kunjungan, penyebab delay, dan saran.
+    vendorDiPeriode.forEach(({ vendor, logs }) => {
+      const narasi = narasiKunjunganVendor(vendor, logs, {
+        tujuanList: tujuanKunjunganList,
+      });
+      newReports.push({
+        tanggal: logs[logs.length - 1].tanggal,
+        judul: `🏭 ${vendor.nama} — ${logs.length} kunjungan`,
+        ringkasan: narasi.ringkasan,
+        kendala: narasi.kendala,
+        solusi: narasi.solusi,
+        gdriveUrl: "",
+      });
+    });
+
+    // 4. Kalau data kegiatan belum ada (mis. data lama), pakai laporan harian
+    // yang sudah tersimpan supaya tombol ini tetap ada isinya.
+    if (kegiatanDiPeriode.length === 0) {
+      Object.values(laporanData?.harian || {})
+        .filter((lap) => lap?.tanggal >= start && lap?.tanggal <= end)
+        .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
+        .forEach((lap) => {
+          const daftarIsi =
+            Array.isArray(lap.reports) && lap.reports.length > 0
+              ? lap.reports
+              : [lap];
+          daftarIsi.forEach((rep) => {
+            const judul = rep.judul || `Laporan ${formatTanggalPendek(lap.tanggal)}`;
+            const ringkasan = rep.fields?.ringkasan || rep.konten || "";
+            const kendala = rep.fields?.kendala || "";
+            const solusi = rep.fields?.solusi || "";
+            if (!ringkasan && !kendala && !solusi) return;
+            newReports.push({
+              tanggal: lap.tanggal,
+              judul: `📝 ${judul}`,
+              ringkasan,
+              kendala,
+              solusi,
+              gdriveUrl: rep.gdriveUrl || "",
+            });
+          });
+        });
+    }
+
+    if (newReports.length === 0) {
+      alert(
+        `Tidak ada kegiatan, laporan, atau kunjungan vendor di ${periodeAktif.label}.`
+      );
+      return;
+    }
 
     setEvaluationReports(newReports);
     setEditingIndex(null);
+    setKotakTertutup({});
   };
 
   const handleUpdateReport = (index, field, value) => {
@@ -279,31 +391,43 @@ export default function EvaluasiPekerjaan({
   }, [evaluasiDataNormalized, activePeriode]);
 
   const vendorInsights = useMemo(() => {
-    if (!periodeAktif) return [];
-    
-    const start = periodeAktif.periodeMulai;
-    const end = periodeAktif.periodeSelesai;
+    if (!rentangInsight) return [];
+    const { mulai, selesai } = rentangInsight;
 
-    return vendorList.map((vendor) => {
-      const logs = (vendor.logKunjungan || [])
-        .filter(log => log.tanggal >= start && log.tanggal <= end)
-        .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    return vendorList
+      .filter((vendor) =>
+        vendorDipilih.length === 0 || vendorDipilih.includes(vendor.id)
+      )
+      .map((vendor) => {
+        const logs = (vendor.logKunjungan || [])
+          .filter((log) => log?.tanggal >= mulai && log?.tanggal <= selesai)
+          .sort((a, b) =>
+            String(a?.tanggal || "").localeCompare(String(b?.tanggal || ""))
+          );
 
-      const total = logs.length;
-      // Insight pakai progress kunjungan (on track / delay / selesai), bukan
-      // status layak-tidak layak.
-      const progressKunjungan = PROGRESS_KUNJUNGAN.map((p) => ({
-        ...p,
-        jumlah: logs.filter((l) => getProgressKunjungan(l) === p.id).length,
-      }));
-      const tanpaProgress = logs.filter((l) => !getProgressKunjungan(l)).length;
+        const total = logs.length;
+        // Insight pakai progress kunjungan (on track / delay / selesai), bukan
+        // status layak-tidak layak. Analisis dipakai bareng dengan
+        // auto-generate evaluasi vendor, jadi kesimpulannya selalu sama.
+        const analisis = analisisKunjunganVendor(vendor, logs, {
+          tujuanList: tujuanKunjunganList,
+        });
+        const progressKunjungan = PROGRESS_KUNJUNGAN.map((p) => ({
+          ...p,
+          jumlah: analisis.progress[p.id] || 0,
+        }));
 
-      return { vendor, logs, total, progressKunjungan, tanpaProgress };
-    }).filter(v => {
-      if (hideEmptyVendors) return v.total > 0;
-      return true;
-    });
-  }, [vendorList, periodeAktif, hideEmptyVendors]);
+        return {
+          vendor,
+          logs: logs.slice().reverse(),
+          total,
+          progressKunjungan,
+          tanpaProgress: analisis.progress.kosong,
+          analisis,
+        };
+      })
+      .filter((v) => (hideEmptyVendors ? v.total > 0 : true));
+  }, [vendorList, rentangInsight, hideEmptyVendors, vendorDipilih, tujuanKunjunganList]);
 
   const toggleVendorDetail = (vendorId) => {
     setExpandedVendors(prev => ({ ...prev, [vendorId]: !prev[vendorId] }));
@@ -373,10 +497,14 @@ export default function EvaluasiPekerjaan({
               </div>
             </div>
 
+            <p className="text-[11px] text-gray-500 leading-relaxed mb-3">
+              Tiap kotak menjelaskan: apa yang dikerjakan, sudah sampai mana, kendalanya apa, dan langkah berikutnya. Ditulis dengan bahasa sehari-hari supaya bisa dibaca divisi lain, manajemen, dan BOD tanpa perlu tahu istilah internal.
+            </p>
+
             {evaluationReports.length === 0 ? (
               <div className="text-center py-10 border-2 border-dashed border-gray-200 rounded-lg">
                 <FileText size={40} className="mx-auto mb-2 text-gray-300"/>
-                <p className="text-sm text-gray-500">Belum ada data evaluasi. Klik &ldquo;Auto-generate&rdquo; untuk narik dari laporan.</p>
+                <p className="text-sm text-gray-500">Belum ada data evaluasi. Klik &ldquo;Auto-generate&rdquo; — isinya dirangkum otomatis dari kegiatan dan kunjungan vendor di periode ini.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -417,6 +545,10 @@ export default function EvaluasiPekerjaan({
                         {isEditing ? (
                           <div className="animate-fade-in space-y-3">
                             <div>
+                              <label className="text-xs font-semibold text-gray-600 mb-1 block">Judul Kotak</label>
+                              <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis. 📋 Perbaikan Mesin Press" value={report.judul || ""} onChange={(e) => handleUpdateReport(index, 'judul', e.target.value)} />
+                            </div>
+                            <div>
                               <label className="text-xs font-semibold text-gray-600 mb-1 block">Ringkasan Pekerjaan</label>
                               <textarea className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white font-mono" rows="2" value={report.ringkasan} onChange={(e) => handleUpdateReport(index, 'ringkasan', e.target.value)} />
                             </div>
@@ -435,6 +567,9 @@ export default function EvaluasiPekerjaan({
                           </div>
                         ) : (
                           <div className="space-y-3">
+                            {report.judul && (
+                              <p className="text-sm font-bold text-gray-800">{report.judul}</p>
+                            )}
                             {report.ringkasan && (
                               <div>
                                 <p className="text-[10px] font-semibold text-gray-500 mb-0.5">Ringkasan Pekerjaan</p>
@@ -452,6 +587,9 @@ export default function EvaluasiPekerjaan({
                                 <p className="text-[10px] font-semibold text-gray-500 mb-0.5">Solusi</p>
                                 <p className="text-sm text-gray-800 whitespace-pre-wrap">{report.solusi}</p>
                               </div>
+                            )}
+                            {report.ringkasan && !report.kendala && !report.solusi && (
+                              <p className="text-xs text-gray-400 italic">Tidak ada kendala yang tercatat di periode ini.</p>
                             )}
                             {report.gdriveUrl && (
                               <div>
@@ -501,6 +639,7 @@ export default function EvaluasiPekerjaan({
                         {ev.reports && ev.reports.map((rep, i) => (
                           <div key={i} className="bg-white p-2 rounded border border-gray-200 mb-2">
                             <p className="text-xs font-bold text-gray-700 flex items-center gap-1 mb-1"><Calendar size={12}/> {formatTanggalPanjangLokal(rep.tanggal)}</p>
+                            {rep.judul && <p className="text-xs font-semibold text-gray-800 mb-1">{rep.judul}</p>}
                             {rep.ringkasan && <div className="mb-1"><span className="text-[10px] font-semibold text-gray-500">Ringkasan:</span> <p className="text-xs text-gray-700 whitespace-pre-wrap">{rep.ringkasan}</p></div>}
                             {rep.kendala && <div className="mb-1"><span className="text-[10px] font-semibold text-gray-500">Kendala:</span> <p className="text-xs text-gray-700 whitespace-pre-wrap">{rep.kendala}</p></div>}
                             {rep.solusi && <div><span className="text-[10px] font-semibold text-gray-500">Solusi:</span> <p className="text-xs text-gray-700 whitespace-pre-wrap">{rep.solusi}</p></div>}
@@ -530,9 +669,28 @@ export default function EvaluasiPekerjaan({
         <div className="card bg-white shadow border border-gray-200 animate-fade-in">
           <div className="card-body p-4">
             <div className="flex flex-wrap justify-between items-center mb-3 gap-2">
-              <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1"><Factory size={16}/> Insight Kunjungan Vendor</h3>
-              
+              <div>
+                <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1"><Factory size={16}/> Insight Kunjungan Vendor</h3>
+                {rentangInsight && (
+                  <p className="text-[11px] text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={11}/> {rentangInsight.label}</p>
+                )}
+              </div>
+
               <div className="flex gap-2 items-center flex-wrap" data-html2canvas-ignore="true">
+                <FilterMulti
+                  label="Vendor"
+                  labelSemua="Semua Vendor"
+                  pilihan={(vendorList || []).map((v) => ({ id: v.id, label: v.nama || "Tanpa nama" }))}
+                  nilai={vendorDipilih}
+                  onChange={setVendorDipilih}
+                />
+                <button
+                  className={`btn btn-xs flex items-center gap-1 ${pakaiRentangTanggal ? "btn-primary" : "btn-outline text-gray-700"}`}
+                  onClick={toggleRentangTanggal}
+                  title="Pilih rentang tanggal sendiri, termasuk satu hari saja"
+                >
+                  <Calendar size={14}/> {pakaiRentangTanggal ? "Pakai Periode" : "Pilih Tanggal"}
+                </button>
                 <button 
                   className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1"
                   onClick={() => setShowAllVendorDetails(!showAllVendorDetails)}
@@ -546,9 +704,18 @@ export default function EvaluasiPekerjaan({
               </div>
             </div>
 
-            {vendorInsights.length === 0 ? (<p className="text-sm text-gray-400 italic text-center py-4 flex flex-col items-center gap-2"><Inbox size={32} className="opacity-50"/> Belum ada kunjungan vendor di periode ini.</p>) : (
+            {pakaiRentangTanggal && (
+              <div className="flex flex-wrap items-center gap-2 mb-3 bg-stone-50 border border-stone-200 rounded p-2" data-html2canvas-ignore="true">
+                <input type="date" className="input input-bordered input-xs text-gray-800 bg-white" value={mulaiInsight} onChange={(e) => setMulaiInsight(e.target.value)} aria-label="Tanggal mulai insight" />
+                <span className="text-xs text-gray-500">s.d.</span>
+                <input type="date" className="input input-bordered input-xs text-gray-800 bg-white" value={selesaiInsight} onChange={(e) => setSelesaiInsight(e.target.value)} aria-label="Tanggal selesai insight" />
+                <span className="text-[10px] text-gray-500">Isi tanggal yang sama untuk melihat satu hari saja. Kosongkan salah satu = kembali ke periode.</span>
+              </div>
+            )}
+
+            {vendorInsights.length === 0 ? (<p className="text-sm text-gray-400 italic text-center py-4 flex flex-col items-center gap-2"><Inbox size={32} className="opacity-50"/> Belum ada kunjungan vendor di {pakaiRentangTanggal ? "rentang tanggal ini" : "periode ini"}{vendorDipilih.length > 0 ? " untuk vendor yang dipilih" : ""}.</p>) : (
               <div className="space-y-4">
-                {vendorInsights.map(({ vendor, logs, total, progressKunjungan, tanpaProgress }) => {
+                {vendorInsights.map(({ vendor, logs, total, progressKunjungan, tanpaProgress, analisis }) => {
                   const isExpanded = showAllVendorDetails && (expandedVendors[vendor.id] !== false);
 
                   return (
@@ -586,6 +753,22 @@ export default function EvaluasiPekerjaan({
                           )}
                         </div>
                       </div>
+
+                      {/* KESIMPULAN & SARAN: kenapa vendor ini dinilai begini */}
+                      {(analisis.kesimpulan || analisis.solusi) && (
+                        <div className="mb-3 rounded border border-stone-200 bg-white p-3 space-y-2">
+                          <div>
+                            <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Kesimpulan</p>
+                            <p className="text-xs text-gray-800 leading-relaxed">{analisis.kesimpulan}</p>
+                          </div>
+                          {analisis.solusi && (
+                            <div>
+                              <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Saran</p>
+                              <p className="text-xs text-gray-800 leading-relaxed">{analisis.solusi}</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {/* TIMELINE LOG KUNJUNGAN (Bisa disembunyikan) */}
                       {isExpanded && (

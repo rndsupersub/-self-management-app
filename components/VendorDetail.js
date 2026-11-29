@@ -3,7 +3,8 @@
 
 import { useState, useMemo } from "react";
 import { METODE_KUNJUNGAN, STATUS_VENDOR, STATUS_KUNJUNGAN, PROGRESS_KUNJUNGAN, SATUAN_MOQ, DEFAULT_TUJUAN_KUNJUNGAN, generateId, formatTanggal, formatRupiah, getBadgeClass, getLabelMetode, getStatusKunjungan, getProgressKunjungan, getLabelStatusKunjungan, getWarnaStatusKunjungan, getLabelProgressKunjungan, getWarnaProgressKunjungan } from "@/lib/vendorData";
-import { DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI, getPeriodeRange, formatTanggalPendek, autoGenerateVendorSummary } from "@/lib/evaluasiData";
+import { DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI, getPeriodeRange, formatTanggalPendek, autoGenerateEvaluasiVendor } from "@/lib/evaluasiData";
+import { formatTanggalLokal, getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { Factory, ArrowLeft, Pencil, Trash2, Phone, User, Smartphone, Mail, MapPin, Wallet, Package, Banknote, MessageSquare, BarChart3, Eye, EyeOff, Calendar, RefreshCw, Save, CheckCircle2, List, Inbox, Target, Monitor, FolderOpen, Plus } from "lucide-react";
 import FilterMulti from "@/components/FilterMulti";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
@@ -23,10 +24,10 @@ export default function VendorDetail({
   const [draftPertanyaanAwal, setDraftPertanyaanAwal] = useState(null);
   // Draft profil: selama belum diubah, tampilkan data vendor terbaru.
   const [draftProfil, setFormProfil] = useState(null);
-  const [formKunjungan, setFormKunjungan] = useState({ tanggal: new Date().toISOString().split("T")[0], tujuanId: daftarTujuan[0]?.id || "scanning", metode: "offline", status: "belum_diketahui", progress: "", catatan: "", gdriveUrl: "" });
+  const [formKunjungan, setFormKunjungan] = useState({ tanggal: getTanggalHariIniLokal(), tujuanId: daftarTujuan[0]?.id || "scanning", metode: "offline", status: "belum_diketahui", progress: "", catatan: "", gdriveUrl: "" });
 
   const [activePeriode, setActivePeriode] = useState(periodeEvaluasiList[0]?.id || "bulanan");
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+  const [selectedDate, setSelectedDate] = useState(getTanggalHariIniLokal());
   // Draft evaluasi per periode (dulu disalin lewat effect).
   const [draftEval, setDraftEval] = useState(null);
   const [showHistoryEval, setShowHistoryEval] = useState(true);
@@ -94,7 +95,7 @@ export default function VendorDetail({
   };
 
   const resetFormKunjungan = () => {
-    setFormKunjungan({ tanggal: new Date().toISOString().split("T")[0], tujuanId: daftarTujuan[0]?.id || "scanning", metode: "offline", status: "belum_diketahui", progress: "", catatan: "", gdriveUrl: "" });
+    setFormKunjungan({ tanggal: getTanggalHariIniLokal(), tujuanId: daftarTujuan[0]?.id || "scanning", metode: "offline", status: "belum_diketahui", progress: "", catatan: "", gdriveUrl: "" });
     setEditingKunjunganId(null); setShowFormKunjungan(false);
   };
 
@@ -156,29 +157,40 @@ export default function VendorDetail({
     setShowEditPertanyaanAwal(false);
   };
 
-  const handlePrevEval = () => {
+  const geserTanggalEval = (arah) => {
     const def = periodeEvaluasiList.find((p) => p.id === activePeriode);
     if (!def) return;
-    const d = new Date(selectedDate);
-    if (def.tipe === "bulanan") d.setMonth(d.getMonth() - 1); else if (def.tipe === "triwulan") d.setMonth(d.getMonth() - 3); else if (def.tipe === "semester") d.setMonth(d.getMonth() - 6); else if (def.tipe === "tahunan") d.setFullYear(d.getFullYear() - 1);
-    setSelectedDate(d.toISOString().split("T")[0]);
+    // Geser pakai tanggal lokal, bukan toISOString(): di WIB jam 00:00–06:59
+    // toISOString() masih tanggal kemarin, jadi periodenya bisa salah bulan.
+    const d = parseTanggalLokal(selectedDate) || new Date();
+    if (def.tipe === "bulanan") d.setMonth(d.getMonth() + arah);
+    else if (def.tipe === "triwulan") d.setMonth(d.getMonth() + arah * 3);
+    else if (def.tipe === "semester") d.setMonth(d.getMonth() + arah * 6);
+    else if (def.tipe === "tahunan") d.setFullYear(d.getFullYear() + arah);
+    setSelectedDate(formatTanggalLokal(d));
   };
 
-  const handleNextEval = () => {
-    const def = periodeEvaluasiList.find((p) => p.id === activePeriode);
-    if (!def) return;
-    const d = new Date(selectedDate);
-    if (def.tipe === "bulanan") d.setMonth(d.getMonth() + 1); else if (def.tipe === "triwulan") d.setMonth(d.getMonth() + 3); else if (def.tipe === "semester") d.setMonth(d.getMonth() + 6); else if (def.tipe === "tahunan") d.setFullYear(d.getFullYear() + 1);
-    setSelectedDate(d.toISOString().split("T")[0]);
-  };
+  const handlePrevEval = () => geserTanggalEval(-1);
+  const handleNextEval = () => geserTanggalEval(1);
 
   const handleUpdateEvalValue = (fieldId, value) => { setEvalValues({ ...evalValues, [fieldId]: value }); };
 
   const handleAutoGenerateEval = () => {
     if (!periodeAktif) return;
-    const summary = autoGenerateVendorSummary(vendor, periodeAktif.periodeMulai, periodeAktif.periodeSelesai);
-    const targetField = fieldEvaluasiVendorList[0];
-    if (targetField) setEvalValues({ ...evalValues, [targetField.id]: summary });
+    const hasil = autoGenerateEvaluasiVendor(
+      vendor,
+      periodeAktif.periodeMulai,
+      periodeAktif.periodeSelesai,
+      { tujuanList: daftarTujuan, fieldList: fieldEvaluasiVendorList }
+    );
+    if (hasil.kosong) {
+      alert(
+        `Belum ada kunjungan ke ${vendor?.nama || "vendor ini"} di ${periodeAktif.label}. Catat kunjungannya dulu, baru evaluasi bisa diisi otomatis.`
+      );
+      return;
+    }
+    setIsEditingEval(true);
+    setEvalValues({ ...evalValues, ...hasil.fields });
   };
 
   const handleSimpanEval = () => {
@@ -501,7 +513,7 @@ export default function VendorDetail({
 
               {isEditingEval && (
                 <div className="flex justify-end mb-2" data-html2canvas-ignore="true">
-                  <button className="btn btn-outline btn-xs text-gray-700" onClick={handleAutoGenerateEval} title="Isi dari log kunjungan vendor di periode ini"><RefreshCw size={14} className="mr-1"/> Auto-generate dari Log Kunjungan</button>
+                  <button className="btn btn-outline btn-xs text-gray-700" onClick={handleAutoGenerateEval} title="Isi otomatis: ringkasan kunjungan, penyebab delay, dan saran perbaikan dari log periode ini"><RefreshCw size={14} className="mr-1"/> Auto-generate dari Log Kunjungan</button>
                 </div>
               )}
 
