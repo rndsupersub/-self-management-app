@@ -230,6 +230,11 @@ select.select:disabled {
   max-width: none !important;
 }
 
+/* Kotak yang disembunyikan dari export tidak ikut ditangkap sama sekali. */
+.pdf-ekspor .sembunyi-cetak {
+  display: none !important;
+}
+
 .pdf-ekspor .truncate {
   overflow: visible !important;
   text-overflow: clip !important;

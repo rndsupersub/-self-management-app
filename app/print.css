@@ -10,6 +10,12 @@
     display: none !important;
   }
 
+  /* Kotak evaluasi yang sengaja disembunyikan benar-benar hilang dari cetakan,
+     bukan sekadar diredupkan. */
+  .sembunyi-cetak {
+    display: none !important;
+  }
+
   /* Background putih bersih */
   body, html {
     background-color: white !important;

@@ -393,7 +393,13 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
                 if (tertutup[report.id] && !tampilTersembunyi && !isEditing) return null;
 
                 return (
-                  <div key={report.id || index} className={`card bg-gray-50 border shadow-sm ${tertutup[report.id] ? "border-dashed border-gray-300 opacity-60" : "border-gray-200"}`}>
+                  <div
+                    key={report.id || index}
+                    // Kotak yang disembunyikan tetap bisa dipratinjau di layar,
+                    // tapi tidak ikut tertangkap saat export PDF.
+                    data-html2canvas-ignore={tertutup[report.id] ? "true" : undefined}
+                    className={`card bg-gray-50 border shadow-sm ${tertutup[report.id] ? "border-dashed border-gray-300 opacity-60 sembunyi-cetak" : "border-gray-200"}`}
+                  >
                     <div className="card-body p-4 space-y-3">
                       
                       <div className="flex justify-between items-center border-b border-gray-200 pb-2">

@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from "react";
 import { getPeriodeRange, formatTanggalPendek, normalizeEvaluasiData, analisisKunjunganVendor } from "@/lib/evaluasiData";
-import { narasiKegiatan, narasiRingkasanPeriode, narasiKunjunganVendor } from "@/lib/laporanData";
+import { narasiKegiatan, narasiRingkasanPeriode, narasiKunjunganVendor, normalizeLaporanData } from "@/lib/laporanData";
 import { Calendar, AlertTriangle, CalendarDays, Pencil, Plus, Save, Trash2, Settings, RefreshCw, List, FileText, Factory, Eye, EyeOff, CheckCircle2, X, Inbox, Link as LinkIcon, Building, ThumbsUp, ThumbsDown, Clock, Monitor, FolderOpen, HelpCircle } from "lucide-react";
 import { DEFAULT_TUJUAN_KUNJUNGAN, PROGRESS_KUNJUNGAN, getStatusKunjungan, getProgressKunjungan, getLabelStatusKunjungan, getWarnaStatusKunjungan, getLabelProgressKunjungan, getWarnaProgressKunjungan, getBadgeClass, formatTanggal } from "@/lib/vendorData";
 import FilterMulti from "@/components/FilterMulti";
@@ -37,15 +37,30 @@ const formatTanggalPanjangLokal = (dateStr) => {
   return dateObj.toLocaleDateString("id-ID", { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 };
 
+// Kata kunci otomatis: pisahkan dengan koma. Awali "-" untuk mengecualikan,
+// mis. "jok set, -handgrips".
+const pecahKataKunci = (teks) =>
+  String(teks || "")
+    .split(/[,;\n]/)
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+
 export default function EvaluasiPekerjaan({
   kegiatanList = [],
   laporanData = {},
   evaluasiData = {},
   vendorList = [],
+  insightData = [],
   tujuanKunjunganList = DEFAULT_TUJUAN_KUNJUNGAN,
+  kategoriVendorList = [],
   periodeEvaluasiList = [],
+  // Dipakai auto-generate biar konteks kegiatan tampil sebagai label, bukan id.
+  prioritasList = [],
+  sumberList = [],
+  kategoriList = [],
   onUpdateEvaluasi,
   onUpdatePeriodeEvaluasi,
+  onUpdateInsightData,
 }) {
   const [mainTab, setMainTab] = useState("evaluasi"); 
 
@@ -66,9 +81,19 @@ export default function EvaluasiPekerjaan({
   // Insight vendor: boleh pilih vendor tertentu dan rentang tanggal sendiri,
   // nggak cuma template bulanan/triwulan/semester/tahunan.
   const [vendorDipilih, setVendorDipilih] = useState([]);
+  // Tiga cara memilih vendor: semua, otomatis (kata kunci), atau manual.
+  const [modeVendor, setModeVendor] = useState("semua");
+  const [kataKunci, setKataKunci] = useState("");
   const [pakaiRentangTanggal, setPakaiRentangTanggal] = useState(false);
   const [mulaiInsight, setMulaiInsight] = useState("");
   const [selesaiInsight, setSelesaiInsight] = useState("");
+  // Simpan insight seperti laporan/evaluasi: bisa diberi nama, dimuat lagi,
+  // dihapus. Snapshot disimpan biar history tetap kebaca walau data berubah.
+  const [namaInsight, setNamaInsight] = useState("");
+  const [editingInsightId, setEditingInsightId] = useState(null);
+  const [showFormInsight, setShowFormInsight] = useState(false);
+  const [savedInsightNotif, setSavedInsightNotif] = useState(false);
+  const [showHistoryInsight, setShowHistoryInsight] = useState(true);
 
   // Samakan dengan Laporan: tiap kotak evaluasi bisa disembunyikan biar
   // export PDF nggak dobel.
@@ -217,7 +242,7 @@ export default function EvaluasiPekerjaan({
       });
       newReports.push({
         tanggal: end,
-        judul: `📊 Ringkasan ${periodeAktif.label}`,
+        judul: `Ringkasan ${periodeAktif.label}`,
         ringkasan: narasi || `Belum ada kegiatan yang tercatat di ${periodeAktif.label}.`,
         kendala: "",
         solusi: "",
@@ -228,11 +253,18 @@ export default function EvaluasiPekerjaan({
     // 2. Satu kotak per kegiatan: apa yang dikerjakan, sudah sampai mana,
     // kendalanya apa, langkah berikutnya apa.
     kegiatanDiPeriode.forEach((k) => {
-      const narasi = narasiKegiatan(k, { acuan });
+      // Kirim daftar konteks supaya label prioritas/sumber/kategori tampil
+      // sebagai nama, bukan id mentah seperti "kat_keg_1794...".
+      const narasi = narasiKegiatan(k, {
+        acuan,
+        prioritasList,
+        sumberList,
+        kategoriList,
+      });
       const mulai = k.tanggalMulai || k.tanggal || start;
       newReports.push({
         tanggal: mulai >= start && mulai <= end ? mulai : start,
-        judul: `📋 ${k.judul || "Kegiatan"}`,
+        judul: k.judul || "Kegiatan",
         ringkasan: narasi.ringkasan,
         kendala: narasi.kendala,
         solusi: narasi.solusi,
@@ -247,7 +279,7 @@ export default function EvaluasiPekerjaan({
       });
       newReports.push({
         tanggal: logs[logs.length - 1].tanggal,
-        judul: `🏭 ${vendor.nama} — ${logs.length} kunjungan`,
+        judul: `${vendor.nama} — ${logs.length} kunjungan`,
         ringkasan: narasi.ringkasan,
         kendala: narasi.kendala,
         solusi: narasi.solusi,
@@ -258,7 +290,9 @@ export default function EvaluasiPekerjaan({
     // 4. Kalau data kegiatan belum ada (mis. data lama), pakai laporan harian
     // yang sudah tersimpan supaya tombol ini tetap ada isinya.
     if (kegiatanDiPeriode.length === 0) {
-      Object.values(laporanData?.harian || {})
+      const laporanHarian = normalizeLaporanData(laporanData || {}).harian || {};
+      Object.entries(laporanHarian)
+        .map(([tanggal, lap]) => ({ ...lap, tanggal: lap?.tanggal || tanggal }))
         .filter((lap) => lap?.tanggal >= start && lap?.tanggal <= end)
         .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
         .forEach((lap) => {
@@ -274,7 +308,7 @@ export default function EvaluasiPekerjaan({
             if (!ringkasan && !kendala && !solusi) return;
             newReports.push({
               tanggal: lap.tanggal,
-              judul: `📝 ${judul}`,
+              judul,
               ringkasan,
               kendala,
               solusi,
@@ -390,14 +424,52 @@ export default function EvaluasiPekerjaan({
     return Object.entries(data).map(([k, val]) => ({ key: k, ...val })).sort((a, b) => b.key.localeCompare(a.key));
   }, [evaluasiDataNormalized, activePeriode]);
 
+  // Mode otomatis: vendor dipilih dari kata kunci proyek. Kata kunci dicek ke
+  // nama vendor, kategori, catatan profil, tujuan kunjungan, dan catatan log.
+  // Awalan "-" mengecualikan (mis. "jok set, -handgrips").
+  const vendorOtomatis = useMemo(() => {
+    const token = pecahKataKunci(kataKunci);
+    const masuk = token.filter((t) => !t.startsWith("-"));
+    const keluar = token
+      .filter((t) => t.startsWith("-"))
+      .map((t) => t.slice(1))
+      .filter(Boolean);
+    // Cuma berisi pengecualian (mis. "-handgrips")? Mulai dari semua vendor,
+    // lalu buang yang cocok dengan kata yang dikecualikan.
+    const mulaiDariSemua = masuk.length === 0 && keluar.length > 0;
+    if (masuk.length === 0 && !mulaiDariSemua) return [];
+
+    return (vendorList || []).filter((vendor) => {
+      const kategori =
+        (kategoriVendorList || []).find((k) => k.id === vendor.kategoriId)?.label || "";
+      const tujuanLog = (vendor.logKunjungan || []).map((log) => {
+        const tujuan =
+          (tujuanKunjunganList || []).find((t) => t.id === log.tujuanId)?.label ||
+          log.tujuanLabel ||
+          "";
+        return `${tujuan} ${log.catatan || ""}`;
+      });
+      const teks = [vendor.nama, kategori, vendor.catatan, ...tujuanLog]
+        .join(" ")
+        .toLowerCase();
+      const cocokMasuk = mulaiDariSemua || masuk.some((k) => teks.includes(k));
+      return cocokMasuk && !keluar.some((k) => teks.includes(k));
+    });
+  }, [vendorList, kataKunci, kategoriVendorList, tujuanKunjunganList]);
+
+  const vendorUntukInsight = useMemo(() => {
+    if (modeVendor === "semua") return vendorList || [];
+    if (modeVendor === "manual") {
+      return (vendorList || []).filter((v) => vendorDipilih.includes(v.id));
+    }
+    return vendorOtomatis;
+  }, [modeVendor, vendorList, vendorDipilih, vendorOtomatis]);
+
   const vendorInsights = useMemo(() => {
     if (!rentangInsight) return [];
     const { mulai, selesai } = rentangInsight;
 
-    return vendorList
-      .filter((vendor) =>
-        vendorDipilih.length === 0 || vendorDipilih.includes(vendor.id)
-      )
+    return vendorUntukInsight
       .map((vendor) => {
         const logs = (vendor.logKunjungan || [])
           .filter((log) => log?.tanggal >= mulai && log?.tanggal <= selesai)
@@ -427,10 +499,109 @@ export default function EvaluasiPekerjaan({
         };
       })
       .filter((v) => (hideEmptyVendors ? v.total > 0 : true));
-  }, [vendorList, rentangInsight, hideEmptyVendors, vendorDipilih, tujuanKunjunganList]);
+  }, [vendorUntukInsight, rentangInsight, hideEmptyVendors, tujuanKunjunganList]);
 
   const toggleVendorDetail = (vendorId) => {
     setExpandedVendors(prev => ({ ...prev, [vendorId]: !prev[vendorId] }));
+  };
+
+  // ---------- SIMPAN / MUAT / HAPUS INSIGHT VENDOR ----------
+  const namaInsightOtomatis = () => {
+    const bagian = [];
+    if (modeVendor === "otomatis" && kataKunci.trim()) bagian.push(kataKunci.trim());
+    else if (modeVendor === "manual" && vendorDipilih.length > 0)
+      bagian.push(`${vendorDipilih.length} vendor`);
+    else bagian.push("semua vendor");
+    return `Insight ${bagian.join(" · ")} — ${rentangInsight?.label || "periode ini"}`;
+  };
+
+  const handleBukaSimpanInsight = () => {
+    setNamaInsight((prev) => prev || namaInsightOtomatis());
+    setShowFormInsight(true);
+  };
+
+  const handleSimpanInsight = () => {
+    if (!onUpdateInsightData || !rentangInsight) return;
+    const nama = (namaInsight || "").trim() || namaInsightOtomatis();
+    const sekarang = new Date().toISOString();
+    const item = {
+      id: editingInsightId || `insight_${Date.now()}`,
+      nama,
+      dibuat: sekarang,
+      diperbarui: sekarang,
+      mode: modeVendor,
+      kataKunci,
+      vendorIds: vendorDipilih,
+      mulai: rentangInsight.mulai,
+      selesai: rentangInsight.selesai,
+      pakaiRentang: Boolean(pakaiRentangTanggal),
+      hanyaAdaKunjungan: hideEmptyVendors,
+      rentangLabel: rentangInsight.label,
+      jumlahVendor: vendorInsights.length,
+      ringkasan: vendorInsights.map(({ vendor, total, analisis }) => ({
+        vendorId: vendor.id,
+        nama: vendor.nama,
+        total,
+        kesimpulan: analisis.kesimpulan,
+        solusi: analisis.solusi,
+        onTrack: analisis.progress.on_track,
+        delay: analisis.progress.delay,
+        selesai: analisis.progress.selesai,
+        kosong: analisis.progress.kosong,
+      })),
+    };
+    const daftar = editingInsightId
+      ? (insightData || []).map((it) =>
+          it.id === editingInsightId ? { ...it, ...item, dibuat: it.dibuat || sekarang } : it
+        )
+      : [item, ...(insightData || [])];
+    onUpdateInsightData(daftar);
+    setEditingInsightId(item.id);
+    setNamaInsight(item.nama);
+    setShowFormInsight(false);
+    setSavedInsightNotif(true);
+    setTimeout(() => setSavedInsightNotif(false), 2000);
+  };
+
+  const handleMuatInsight = (item) => {
+    setModeVendor(item.mode || "semua");
+    setKataKunci(item.kataKunci || "");
+    setVendorDipilih(Array.isArray(item.vendorIds) ? item.vendorIds : []);
+    setHideEmptyVendors(item.hanyaAdaKunjungan !== false);
+    if (item.pakaiRentang && item.mulai && item.selesai) {
+      setPakaiRentangTanggal(true);
+      setMulaiInsight(item.mulai);
+      setSelesaiInsight(item.selesai);
+    } else {
+      setPakaiRentangTanggal(false);
+    }
+    setEditingInsightId(item.id);
+    setNamaInsight(item.nama || "");
+    setShowFormInsight(false);
+  };
+
+  const handleHapusInsight = (id) => {
+    if (!confirm("Hapus insight tersimpan ini?")) return;
+    if (onUpdateInsightData) {
+      onUpdateInsightData((insightData || []).filter((it) => it.id !== id));
+    }
+    if (editingInsightId === id) {
+      setEditingInsightId(null);
+      setNamaInsight("");
+    }
+  };
+
+  const handleBatalInsight = () => {
+    setModeVendor("semua");
+    setKataKunci("");
+    setVendorDipilih([]);
+    setPakaiRentangTanggal(false);
+    setMulaiInsight("");
+    setSelesaiInsight("");
+    setHideEmptyVendors(true);
+    setEditingInsightId(null);
+    setNamaInsight("");
+    setShowFormInsight(false);
   };
 
   if (!periodeAktif) {
@@ -514,7 +685,13 @@ export default function EvaluasiPekerjaan({
                   if (kotakTertutup[index] && !tampilKotakTersembunyi && !isEditing) return null;
 
                   return (
-                    <div key={index} className={`card bg-gray-50 border shadow-sm ${kotakTertutup[index] ? "border-dashed border-gray-300 opacity-60" : "border-gray-200"}`}>
+                    <div
+                      key={index}
+                      // Kotak yang disembunyikan tetap bisa dilihat di layar, tapi
+                      // tidak boleh ikut ke PDF sama sekali (bukan cuma diredupkan).
+                      data-html2canvas-ignore={kotakTertutup[index] ? "true" : undefined}
+                      className={`card bg-gray-50 border shadow-sm ${kotakTertutup[index] ? "border-dashed border-gray-300 opacity-60 sembunyi-cetak" : "border-gray-200"}`}
+                    >
                       <div className="card-body p-4 space-y-3">
                         
                         {/* HEADER KOTAK */}
@@ -677,13 +854,47 @@ export default function EvaluasiPekerjaan({
               </div>
 
               <div className="flex gap-2 items-center flex-wrap" data-html2canvas-ignore="true">
-                <FilterMulti
-                  label="Vendor"
-                  labelSemua="Semua Vendor"
-                  pilihan={(vendorList || []).map((v) => ({ id: v.id, label: v.nama || "Tanpa nama" }))}
-                  nilai={vendorDipilih}
-                  onChange={setVendorDipilih}
-                />
+                <div className="join" role="group" aria-label="Cara memilih vendor">
+                  {[
+                    { id: "semua", label: "Semua" },
+                    { id: "otomatis", label: "Otomatis" },
+                    { id: "manual", label: "Manual" },
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      className={`btn btn-xs join-item ${modeVendor === mode.id ? "btn-primary" : "btn-outline text-gray-700"}`}
+                      onClick={() => setModeVendor(mode.id)}
+                      title={
+                        mode.id === "otomatis"
+                          ? "Pilih vendor otomatis dari kata kunci proyek"
+                          : mode.id === "manual"
+                          ? "Pilih vendor sendiri"
+                          : "Tampilkan semua vendor"
+                      }
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+                {modeVendor === "manual" && (
+                  <FilterMulti
+                    label="Vendor"
+                    labelSemua="Semua Vendor"
+                    pilihan={(vendorList || []).map((v) => ({ id: v.id, label: v.nama || "Tanpa nama" }))}
+                    nilai={vendorDipilih}
+                    onChange={setVendorDipilih}
+                  />
+                )}
+                {modeVendor === "otomatis" && (
+                  <input
+                    type="text"
+                    className="input input-bordered input-xs text-gray-800 bg-white w-64"
+                    placeholder="kata kunci, mis. jok set, -handgrips"
+                    value={kataKunci}
+                    onChange={(e) => setKataKunci(e.target.value)}
+                    aria-label="Kata kunci vendor otomatis"
+                  />
+                )}
                 <button
                   className={`btn btn-xs flex items-center gap-1 ${pakaiRentangTanggal ? "btn-primary" : "btn-outline text-gray-700"}`}
                   onClick={toggleRentangTanggal}
@@ -713,7 +924,53 @@ export default function EvaluasiPekerjaan({
               </div>
             )}
 
-            {vendorInsights.length === 0 ? (<p className="text-sm text-gray-400 italic text-center py-4 flex flex-col items-center gap-2"><Inbox size={32} className="opacity-50"/> Belum ada kunjungan vendor di {pakaiRentangTanggal ? "rentang tanggal ini" : "periode ini"}{vendorDipilih.length > 0 ? " untuk vendor yang dipilih" : ""}.</p>) : (
+            {modeVendor === "otomatis" && (
+              <p className="text-[10px] text-gray-500 mb-2 leading-relaxed">
+                Vendor dipilih otomatis dari kata kunci, dicocokkan ke nama vendor, kategori, profil, dan catatan kunjungan. Pisahkan dengan koma. Awali &ldquo;-&rdquo; untuk mengecualikan, mis. <span className="font-mono">jok set, -handgrips</span>.
+              </p>
+            )}
+            {modeVendor === "manual" && vendorDipilih.length === 0 && (
+              <p className="text-[10px] text-gray-500 mb-2">Pilih vendor lewat filter Vendor di atas, atau ganti ke mode Semua.</p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 mb-3" data-html2canvas-ignore="true">
+              {!showFormInsight ? (
+                <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleBukaSimpanInsight} title={editingInsightId ? "Perbarui insight tersimpan" : "Simpan tampilan insight ini"}>
+                  <Save size={14}/> {editingInsightId ? "Perbarui Insight" : "Simpan Insight"}
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 bg-stone-50 border border-stone-200 rounded p-2 w-full">
+                  <input
+                    type="text"
+                    className="input input-bordered input-xs text-gray-800 bg-white flex-1 min-w-[220px]"
+                    placeholder="Nama insight"
+                    value={namaInsight}
+                    onChange={(e) => setNamaInsight(e.target.value)}
+                    aria-label="Nama insight"
+                  />
+                  <button className="btn btn-primary btn-xs" onClick={handleSimpanInsight} disabled={vendorInsights.length === 0}>
+                    <Save size={14} className="mr-1"/> {editingInsightId ? "Simpan Perubahan" : "Simpan"}
+                  </button>
+                  <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => setShowFormInsight(false)}>Batal</button>
+                  <span className="text-[10px] text-gray-500">Menyimpan {vendorInsights.length} vendor · {rentangInsight?.label || "-"}</span>
+                </div>
+              )}
+              <button className="btn btn-ghost btn-xs text-gray-600 flex items-center gap-1" onClick={handleBatalInsight} title="Kembalikan tampilan ke semua vendor dan periode">
+                <X size={14}/> Reset Tampilan
+              </button>
+              {savedInsightNotif && <span className="text-xs text-success flex items-center gap-1"><CheckCircle2 size={14}/> Insight tersimpan!</span>}
+            </div>
+
+            {vendorInsights.length === 0 ? (
+              <p className="text-sm text-gray-400 italic text-center py-4 flex flex-col items-center gap-2">
+                <Inbox size={32} className="opacity-50"/>
+                {modeVendor === "otomatis" && !kataKunci.trim()
+                  ? "Isi kata kunci dulu (mis. jok set, -handgrips) untuk memilih vendor otomatis."
+                  : modeVendor === "manual" && vendorDipilih.length === 0
+                  ? "Belum ada vendor yang dipilih."
+                  : `Belum ada kunjungan vendor di ${pakaiRentangTanggal ? "rentang tanggal ini" : "periode ini"}${modeVendor === "otomatis" ? ` untuk kata kunci "${kataKunci}"` : ""}.`}
+              </p>
+            ) : (
               <div className="space-y-4">
                 {vendorInsights.map(({ vendor, logs, total, progressKunjungan, tanpaProgress, analisis }) => {
                   const isExpanded = showAllVendorDetails && (expandedVendors[vendor.id] !== false);
@@ -819,6 +1076,60 @@ export default function EvaluasiPekerjaan({
                 })}
               </div>
             )}
+
+            {/* HISTORY INSIGHT VENDOR */}
+            <div className="mt-4 border-t border-gray-200 pt-3">
+              <div className="flex justify-between items-center mb-2" data-html2canvas-ignore="true">
+                <p className="text-xs font-semibold text-gray-700 flex items-center gap-1"><List size={14}/> History Insight Vendor ({(insightData || []).length})</p>
+                <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => setShowHistoryInsight(!showHistoryInsight)}>
+                  {showHistoryInsight ? <><EyeOff size={14} className="mr-1"/> Sembunyikan</> : <><Eye size={14} className="mr-1"/> Tampilkan</>}
+                </button>
+              </div>
+              {showHistoryInsight && (
+                (insightData || []).length === 0 ? (
+                  <p className="text-xs text-gray-400 italic text-center py-2">Belum ada insight tersimpan. Atur tampilan lalu klik &ldquo;Simpan Insight&rdquo;.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(insightData || []).map((item) => (
+                      <details key={item.id} className="border border-gray-200 rounded p-2 bg-white">
+                        <summary className="text-sm font-semibold text-gray-800 cursor-pointer flex justify-between items-center gap-2">
+                          <span className="flex items-center gap-1 min-w-0"><Calendar size={14} className="shrink-0"/> <span className="truncate">{item.nama}</span></span>
+                          <span className="flex gap-1 shrink-0" onClick={(e) => e.stopPropagation()} data-html2canvas-ignore="true">
+                            <button type="button" onClick={() => handleMuatInsight(item)} className="btn btn-ghost btn-xs text-stone-500 hover:text-stone-900" title="Muat insight ini"><RefreshCw size={14}/></button>
+                            <button type="button" onClick={() => handleHapusInsight(item.id)} className="btn btn-ghost btn-xs text-stone-400 hover:text-error" title="Hapus insight"><Trash2 size={14}/></button>
+                          </span>
+                        </summary>
+                        <div className="mt-2 space-y-2">
+                          <p className="text-[10px] text-gray-500">
+                            {item.rentangLabel || `${item.mulai} – ${item.selesai}`} · {
+                              item.mode === "otomatis"
+                                ? `otomatis (${item.kataKunci || "-"})`
+                                : item.mode === "manual"
+                                ? `${item.vendorIds?.length || 0} vendor manual`
+                                : "semua vendor"
+                            }
+                            {item.diperbarui ? ` · disimpan ${new Date(item.diperbarui).toLocaleString("id-ID")}` : ""}
+                          </p>
+                          {(item.ringkasan || []).length === 0 ? (
+                            <p className="text-xs text-gray-400 italic">Tidak ada vendor pada saat disimpan.</p>
+                          ) : (
+                            <div className="space-y-1">
+                              {(item.ringkasan || []).map((r) => (
+                                <div key={r.vendorId} className="bg-gray-50 p-2 rounded border border-gray-100">
+                                  <p className="text-xs font-semibold text-gray-800">{r.nama} — {r.total} kunjungan</p>
+                                  {r.kesimpulan && <p className="text-xs text-gray-700 leading-relaxed">{r.kesimpulan}</p>}
+                                  {r.solusi && <p className="text-xs text-gray-600 leading-relaxed">Saran: {r.solusi}</p>}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                )
+              )}
+            </div>
           </div>
         </div>
       )}

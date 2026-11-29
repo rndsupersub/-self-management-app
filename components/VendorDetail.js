@@ -10,6 +10,39 @@ import FilterMulti from "@/components/FilterMulti";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import { cocokPilihan } from "@/lib/filterMulti";
 
+// Teks hasil auto-generate ditampilkan sebagai paragraf + daftar, bukan satu
+// blok textarea. Baris berawalan "•" jadi poin, sisanya paragraf.
+function TeksRapi({ teks }) {
+  const baris = String(teks || "")
+    .split("\n")
+    .map((b) => b.trim())
+    .filter(Boolean);
+  if (baris.length === 0) return null;
+  return (
+    <div className="space-y-1.5">
+      {baris.map((b, i) => {
+        const poin = /^[•\-*]\s+/.test(b);
+        return poin ? (
+          <p key={i} className="text-sm text-gray-800 leading-relaxed flex gap-2">
+            <span className="text-stone-400 shrink-0">•</span>
+            <span>{b.replace(/^[•\-*]\s+/, "")}</span>
+          </p>
+        ) : (
+          <p key={i} className="text-sm text-gray-800 leading-relaxed">{b}</p>
+        );
+      })}
+    </div>
+  );
+}
+
+// Tinggi textarea mengikuti isi, jadi tidak ada teks yang kepotong/scroll.
+function barisTextarea(teks, min = 2, max = 18) {
+  const total = String(teks || "")
+    .split("\n")
+    .reduce((n, baris) => n + Math.max(1, Math.ceil(baris.length / 70)), 0);
+  return Math.min(max, Math.max(min, total));
+}
+
 export default function VendorDetail({
   vendor, kategoriVendorList = [], tujuanKunjunganList = DEFAULT_TUJUAN_KUNJUNGAN, fieldEvaluasiVendorList = DEFAULT_FIELD_EVALUASI_VENDOR, periodeEvaluasiList = DEFAULT_PERIODE_EVALUASI, onUpdateVendor, onDeleteVendor, onBack,
 }) {
@@ -34,6 +67,9 @@ export default function VendorDetail({
   const [savedEvalNotif, setSavedEvalNotif] = useState(false);
   const [showEvalSection, setShowEvalSection] = useState(true);
   const [editEvalDraft, setEditEvalDraft] = useState(null);
+  // Kotak hasil auto-generate: ringkasan + satu kotak per kunjungan.
+  const [draftKotak, setDraftKotak] = useState(null);
+  const [editKotakIndex, setEditKotakIndex] = useState(null);
 
   // Fungsi Filter Emoji dari Database
   const cleanText = (text) => {
@@ -79,6 +115,13 @@ export default function VendorDetail({
   const evalValues = draftEval?.kunci === kunciEval ? draftEval.values : evalDefault;
   const setEvalValues = (next) =>
     setDraftEval({ kunci: kunciEval, values: typeof next === "function" ? next(evalValues) : next });
+
+  const evalKotak = draftKotak?.kunci === kunciEval ? draftKotak.list : (evalTersimpan?.kotak || []);
+  const setEvalKotak = (next) =>
+    setDraftKotak({
+      kunci: kunciEval,
+      list: typeof next === "function" ? next(evalKotak) : next,
+    });
 
   const isEditingEval = editEvalDraft?.kunci === kunciEval ? editEvalDraft.nilai : !evalTersimpan?.fields;
   const setIsEditingEval = (nilai) => setEditEvalDraft({ kunci: kunciEval, nilai });
@@ -181,7 +224,11 @@ export default function VendorDetail({
       vendor,
       periodeAktif.periodeMulai,
       periodeAktif.periodeSelesai,
-      { tujuanList: daftarTujuan, fieldList: fieldEvaluasiVendorList }
+      {
+        tujuanList: daftarTujuan,
+        fieldList: fieldEvaluasiVendorList,
+        label: periodeAktif.label,
+      }
     );
     if (hasil.kosong) {
       alert(
@@ -191,14 +238,55 @@ export default function VendorDetail({
     }
     setIsEditingEval(true);
     setEvalValues({ ...evalValues, ...hasil.fields });
+    setEvalKotak(hasil.kotak || []);
+    setEditKotakIndex(null);
+  };
+
+  const handleUpdateKotak = (index, field, value) => {
+    setEvalKotak(evalKotak.map((k, i) => (i === index ? { ...k, [field]: value } : k)));
+  };
+
+  const handleTambahKotak = () => {
+    setEvalKotak([
+      ...evalKotak,
+      {
+        id: generateId("kotak"),
+        tanggal: getTanggalHariIniLokal(),
+        judul: "",
+        ringkasan: "",
+        kendala: "",
+        solusi: "",
+      },
+    ]);
+    setEditKotakIndex(evalKotak.length);
+  };
+
+  const handleHapusKotak = (index) => {
+    if (!confirm("Hapus kotak evaluasi ini?")) return;
+    setEvalKotak(evalKotak.filter((_, i) => i !== index));
+    setEditKotakIndex(null);
+  };
+
+  const handleBatalEval = () => {
+    const kosong = {};
+    fieldEvaluasiVendorList.forEach((f) => {
+      kosong[f.id] = f.tipe === "score" ? 5 : "";
+    });
+    setDraftEval(null);
+    setDraftKotak(null);
+    setEditKotakIndex(null);
+    setEvalValues(evalTersimpan?.fields || kosong);
+    setIsEditingEval(!evalTersimpan?.fields);
   };
 
   const handleSimpanEval = () => {
     if (!periodeAktif || !onUpdateVendor) return;
     const newEvaluasi = JSON.parse(JSON.stringify(vendor.evaluasi || {}));
     if (!newEvaluasi[activePeriode]) newEvaluasi[activePeriode] = {};
-    newEvaluasi[activePeriode][periodeAktif.key] = { periodeMulai: periodeAktif.periodeMulai, periodeSelesai: periodeAktif.periodeSelesai, label: periodeAktif.label, tipe: periodeAktif.tipe, fields: evalValues, updatedAt: new Date().toISOString() };
+    newEvaluasi[activePeriode][periodeAktif.key] = { periodeMulai: periodeAktif.periodeMulai, periodeSelesai: periodeAktif.periodeSelesai, label: periodeAktif.label, tipe: periodeAktif.tipe, fields: evalValues, kotak: evalKotak, updatedAt: new Date().toISOString() };
     onUpdateVendor({ ...vendor, evaluasi: newEvaluasi, updatedAt: new Date().toISOString() });
+    setDraftKotak(null);
+    setEditKotakIndex(null);
     setSavedEvalNotif(true); setIsEditingEval(false);
     setTimeout(() => setSavedEvalNotif(false), 2000);
   };
@@ -511,18 +599,95 @@ export default function VendorDetail({
                 <p className="text-[10px] text-gray-500 mt-1 flex items-center gap-1"><Calendar size={10}/> {formatTanggalPendek(periodeAktif.periodeMulai)} -- {formatTanggalPendek(periodeAktif.periodeSelesai)}</p>
               </div>
 
-              {isEditingEval && (
-                <div className="flex justify-end mb-2" data-html2canvas-ignore="true">
-                  <button className="btn btn-outline btn-xs text-gray-700" onClick={handleAutoGenerateEval} title="Isi otomatis: ringkasan kunjungan, penyebab delay, dan saran perbaikan dari log periode ini"><RefreshCw size={14} className="mr-1"/> Auto-generate dari Log Kunjungan</button>
+              <div className="flex flex-wrap justify-end items-center gap-2 mb-2" data-html2canvas-ignore="true">
+                {isEditingEval && (
+                  <button className="btn btn-ghost btn-xs text-gray-600" onClick={handleTambahKotak}><Plus size={14} className="mr-1"/> Tambah Kotak</button>
+                )}
+                <button className="btn btn-outline btn-xs text-gray-700" onClick={handleAutoGenerateEval} title="Buat kotak evaluasi otomatis dari log kunjungan: ringkasan periode, hasil tiap kunjungan, penyebab delay, dan langkah berikutnya"><RefreshCw size={14} className="mr-1"/> Auto-generate dari Log Kunjungan</button>
+              </div>
+
+              {evalKotak.length > 0 && (
+                <div className="mb-3 space-y-2">
+                  <p className="text-xs font-semibold text-stone-700 flex items-center gap-1"><List size={14}/> Rincian kunjungan ({evalKotak.length} kotak)</p>
+                  {evalKotak.map((kotak, index) => {
+                    const sedangEdit = editKotakIndex === index;
+                    return (
+                      <div key={kotak.id || index} className="rounded border border-stone-200 bg-white p-3">
+                        <div className="flex justify-between items-start gap-2 border-b border-gray-100 pb-2 mb-2">
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Calendar size={14} className="text-stone-500" />
+                              {sedangEdit ? (
+                                <input type="date" className="input input-bordered input-xs text-gray-800 bg-white" value={kotak.tanggal || ""} onChange={(e) => handleUpdateKotak(index, "tanggal", e.target.value)} aria-label="Tanggal kotak" />
+                              ) : (
+                                <span className="text-xs font-semibold text-gray-700">{formatTanggal(kotak.tanggal, "pendek")}</span>
+                              )}
+                            </div>
+                            {sedangEdit ? (
+                              <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="Judul kotak, mis. Kontrol Timeline — kunjungan langsung" value={kotak.judul || ""} onChange={(e) => handleUpdateKotak(index, "judul", e.target.value)} />
+                            ) : (
+                              <p className="text-sm font-bold text-gray-800">{kotak.judul || "Kotak evaluasi"}</p>
+                            )}
+                          </div>
+                          <div className="flex gap-1 shrink-0" data-html2canvas-ignore="true">
+                            {sedangEdit ? (
+                              <button className="btn btn-ghost btn-xs text-stone-800" onClick={() => setEditKotakIndex(null)} title="Selesai edit kotak"><CheckCircle2 size={15}/></button>
+                            ) : (
+                              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => setEditKotakIndex(index)} title="Edit kotak"><Pencil size={15}/></button>
+                            )}
+                            <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleHapusKotak(index)} title="Hapus kotak"><Trash2 size={15}/></button>
+                          </div>
+                        </div>
+                        {sedangEdit ? (
+                          <div className="space-y-2">
+                            <div>
+                              <label className="text-[10px] font-semibold text-gray-500 uppercase block mb-1">Hasil / ringkasan</label>
+                              <textarea className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white leading-relaxed" rows={barisTextarea(kotak.ringkasan)} value={kotak.ringkasan || ""} onChange={(e) => handleUpdateKotak(index, "ringkasan", e.target.value)} />
+                            </div>
+                            <div>
+                              <label className="text-[10px] font-semibold text-gray-500 uppercase block mb-1">Kendala / penyebab</label>
+                              <textarea className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white leading-relaxed" rows={barisTextarea(kotak.kendala)} value={kotak.kendala || ""} onChange={(e) => handleUpdateKotak(index, "kendala", e.target.value)} />
+                            </div>
+                            <div>
+                              <label className="text-[10px] font-semibold text-gray-500 uppercase block mb-1">Langkah berikutnya</label>
+                              <textarea className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white leading-relaxed" rows={barisTextarea(kotak.solusi)} value={kotak.solusi || ""} onChange={(e) => handleUpdateKotak(index, "solusi", e.target.value)} />
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            <TeksRapi teks={kotak.ringkasan} />
+                            {kotak.kendala && (
+                              <div>
+                                <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Kendala / penyebab</p>
+                                <TeksRapi teks={kotak.kendala} />
+                              </div>
+                            )}
+                            {kotak.solusi && (
+                              <div>
+                                <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">Langkah berikutnya</p>
+                                <TeksRapi teks={kotak.solusi} />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
               {!isEditingEval && evalTersimpan ? (
-                <div className="space-y-3 bg-gray-50 p-3 rounded border border-gray-200">
+                <div className="space-y-2">
                   {fieldEvaluasiVendorList.map((field) => (
-                    <div key={field.id}>
+                    <div key={field.id} className="rounded border border-stone-200 bg-white p-3">
                       <p className="text-xs font-semibold text-gray-600 mb-1">{field.label}</p>
-                      <p className="text-sm text-gray-800 whitespace-pre-wrap">{evalValues[field.id] || "-"}</p>
+                      {field.tipe === "score" ? (
+                        <p className="text-sm font-semibold text-gray-800">{evalValues[field.id] ?? 5}/10</p>
+                      ) : evalValues[field.id] ? (
+                        <TeksRapi teks={evalValues[field.id]} />
+                      ) : (
+                        <p className="text-xs text-gray-400 italic">Belum diisi.</p>
+                      )}
                     </div>
                   ))}
                   {evalTersimpan?.updatedAt && <p className="text-[10px] text-gray-500 mt-2 italic">Terakhir disimpan: {new Date(evalTersimpan.updatedAt).toLocaleString("id-ID")}</p>}
@@ -540,13 +705,13 @@ export default function VendorDetail({
                       ) : field.tipe === "text" ? (
                         <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder={`Isi ${field.label}...`} value={evalValues[field.id] || ""} onChange={(e) => handleUpdateEvalValue(field.id, e.target.value)} />
                       ) : (
-                        <textarea className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white" rows="2" placeholder={`Isi ${field.label}...`} value={evalValues[field.id] || ""} onChange={(e) => handleUpdateEvalValue(field.id, e.target.value)} />
+                        <textarea className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white leading-relaxed" rows={barisTextarea(evalValues[field.id])} placeholder={`Isi ${field.label}...`} value={evalValues[field.id] || ""} onChange={(e) => handleUpdateEvalValue(field.id, e.target.value)} />
                       )}
                     </div>
                   ))}
                   <div className="flex gap-2 mt-4" data-html2canvas-ignore="true">
                     <button className="btn btn-primary btn-sm flex-1" onClick={handleSimpanEval}><Save size={16} className="mr-1"/> Simpan Evaluasi</button>
-                    {evalTersimpan && <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setIsEditingEval(false)}>Batal</button>}
+                    <button className="btn btn-ghost btn-sm text-gray-700" onClick={handleBatalEval}>Batal</button>
                   </div>
                   {savedEvalNotif && <div className="alert alert-success py-2 mt-2 text-xs flex items-center gap-1" data-html2canvas-ignore="true"><CheckCircle2 size={14}/> Evaluasi vendor berhasil disimpan!</div>}
                 </div>
@@ -579,6 +744,14 @@ export default function VendorDetail({
                                   </div>
                                 );
                               })}
+                              {(ev.kotak || []).map((k, i) => (
+                                <div key={k.id || i} className="bg-gray-50 p-2 rounded border border-gray-100">
+                                  <p className="text-[10px] font-semibold text-gray-600">{formatTanggal(k.tanggal, "pendek")} · {k.judul}</p>
+                                  {k.ringkasan && <p className="text-xs text-gray-800 whitespace-pre-wrap">{k.ringkasan}</p>}
+                                  {k.kendala && <p className="text-xs text-gray-700 whitespace-pre-wrap mt-1">Kendala: {k.kendala}</p>}
+                                  {k.solusi && <p className="text-xs text-gray-700 whitespace-pre-wrap mt-1">Solusi: {k.solusi}</p>}
+                                </div>
+                              ))}
                             </div>
                           </details>
                         ))}
