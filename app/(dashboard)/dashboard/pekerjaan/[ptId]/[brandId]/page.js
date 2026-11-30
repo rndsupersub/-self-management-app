@@ -12,11 +12,12 @@ import VendorDetail from "@/components/VendorDetail";
 import LaporanPekerjaan from "@/components/LaporanPekerjaan";
 import EvaluasiPekerjaan from "@/components/EvaluasiPekerjaan";
 import DumpIdeas from "@/components/DumpIdeas";
+import BukuProyek from "@/components/BukuProyek";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN } from "@/lib/pekerjaanData";
 import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, SATUAN_MOQ } from "@/lib/vendorData";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
-import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Plus, Lightbulb } from "lucide-react";
+import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Plus, Lightbulb, BookOpen } from "lucide-react";
 
 export default function BrandPage() {
   const [user, setUser] = useState(null);
@@ -168,6 +169,11 @@ export default function BrandPage() {
     await simpanKeFirestore(updated);
   };
 
+  const handleUpdateBukuList = async (newBuku) => {
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, bukuList: newBuku } : b) } : p);
+    await simpanKeFirestore(updated);
+  };
+
   if (loading) return <div className="p-6">Loading...</div>;
 
   if (!pt || !brand) {
@@ -240,6 +246,9 @@ export default function BrandPage() {
         <button className={`tab ${activeTab === "ide" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("ide"); setSelectedVendorId(null); }}>
           <Lightbulb size={16} className="mr-2" /> Dump Ideas ({(brand.dumpIdeas || []).length})
         </button>
+        <button className={`tab ${activeTab === "buku" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("buku"); setSelectedVendorId(null); }}>
+          <BookOpen size={16} className="mr-2" /> Buku Proyek ({(brand.bukuList || []).length})
+        </button>
       </div>
 
       <div id="export-area-konten">
@@ -294,6 +303,17 @@ export default function BrandPage() {
 
         {activeTab === "ide" && (
           <DumpIdeas ideList={brand.dumpIdeas || []} onUpdate={handleUpdateDumpIdeas} brandNama={brand.nama} />
+        )}
+
+        {activeTab === "buku" && (
+          <BukuProyek
+            bukuList={brand.bukuList || []}
+            onUpdate={handleUpdateBukuList}
+            brandNama={brand.nama}
+            brand={brand}
+            vendorList={vendorList}
+            kegiatanList={brand.kegiatan || []}
+          />
         )}
       </div>
     </div>

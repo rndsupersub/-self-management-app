@@ -7,15 +7,17 @@ import {
   PenLine, Presentation, ChevronLeft, ChevronRight, Eraser, Undo2,
   Search, Calendar, ArrowLeft, Bold, Italic, Underline, List, ListOrdered,
   AlignLeft, AlignCenter, AlignRight, RemoveFormatting, StickyNote, Type,
-  Square, Circle, Minus, Move, Shapes, FileDown,
+  Square, Circle, Minus, Move, Shapes, FileDown, Copy, ArrowUp,
+  ArrowDown, ChevronUp, ChevronDown,
 } from "lucide-react";
 import { eksporSlideKePdf } from "@/lib/exportPdf";
 import {
   TIPE_IDE, normalisasiIde, mindmapKosong, slideKosong, susunMindmap,
   tambahAnak, ubahTeksNode, hapusNode, labelTipe, ringkasIde, idBaru,
   bersihkanHtml, isiSlideKeHtml, catatanBaru, WARNA_CATATAN,
-  BENTUK_SLIDE, WARNA_BENTUK, TEMPLATE_SLIDE, BENTUK_TAMBAHAN,
-  PALET_WARNA, PALET_GRADIEN,
+  BENTUK_SLIDE, TEMPLATE_SLIDE, BENTUK_TAMBAHAN,
+  PALET_GRADIEN, TEMA_SLIDE, SKALA_JUDUL, SKALA_TEKS,
+  posisiJudulSlide, posisiIsiSlide, duplikatSlide,
 } from "@/lib/dumpIdeas";
 
 const IKON_TIPE = { mindmap: Network, gambar: PenLine, catatan: StickyNote, slide: Presentation };
@@ -651,36 +653,83 @@ function EditorTeks({ html, onChange, onFokus }) {
 }
 
 // Satu slide dirender sama persis di editor, pratinjau, dan hasil baca (PDF).
-const UKURAN_JUDUL = { kecil: "text-lg", sedang: "text-xl", besar: "text-2xl" };
-const UKURAN_TEKS = { kecil: "text-xs", sedang: "text-sm", besar: "text-base" };
-// Versi baca/print: lebih besar biar nggak kekecilan waktu dilihat hasilnya.
-const UKURAN_JUDUL_BACA = { kecil: "text-2xl md:text-3xl", sedang: "text-3xl md:text-4xl", besar: "text-4xl md:text-5xl" };
-const UKURAN_TEKS_BACA = { kecil: "text-sm md:text-base", sedang: "text-base md:text-lg", besar: "text-lg md:text-xl" };
-const KELAS_TEKS_BACA =
-  "text-gray-800 leading-relaxed [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3";
+// Ukuran huruf memakai satuan cqw (persen lebar slide), jadi proporsinya sama
+// di layar kecil, layar besar, pratinjau, dan kertas A4.
 const PERATAAN = { kiri: "text-left", tengah: "text-center", kanan: "text-right" };
+const KELAS_ISI_SLIDE =
+  "leading-snug [&_h2]:text-[1.55em] [&_h2]:font-bold [&_h2]:mb-[0.35em] [&_h3]:text-[1.22em] [&_h3]:font-semibold [&_h3]:mb-[0.25em] [&_p]:mb-[0.45em] [&_ul]:list-disc [&_ul]:pl-[1.3em] [&_ol]:list-decimal [&_ol]:pl-[1.3em] [&_li]:mb-[0.15em]";
 
+const batasiPersen = (nilai, min, max) => Math.max(min, Math.min(max, nilai));
+const bulat1 = (n) => Math.round(n * 10) / 10;
 
-// Bentuk/ornamen bebas: posisi, ukuran, warna, gradasi, putaran, dan
-// transparansi diatur sendiri oleh user. Di editor, bentuk bisa langsung
-// digeser pakai mouse/jari — tidak perlu mengubah angka X/Y.
-function BentukBebas({ bentuk, interaktif = false, terpilih = false, onMulaiSeret, onPilih }) {
+// Isi bentuk dibuat pakai SVG supaya segitiga/bulat tetap benar di layar dan
+// ikut tersalin rapi ke hasil PDF (clip-path tidak didukung html2canvas).
+function BentukIsi({ bentuk }) {
+  const warna = bentuk.warna || "#2563eb";
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="block h-full w-full">
+      {bentuk.jenis === "bulat" && <ellipse cx="50" cy="50" rx="50" ry="50" fill={warna} />}
+      {bentuk.jenis === "kotak" && <rect x="0" y="0" width="100" height="100" rx="2" fill={warna} />}
+      {bentuk.jenis === "segitiga" && <polygon points="50,0 100,100 0,100" fill={warna} />}
+      {(bentuk.jenis === "garis" || !["bulat", "kotak", "segitiga"].includes(bentuk.jenis)) && (
+        <rect x="0" y="40" width="100" height="20" fill={warna} />
+      )}
+    </svg>
+  );
+}
+
+// Pegangan ala PowerPoint: 4 sudut untuk mengubah ukuran, satu pegangan di
+// atas untuk memutar. Hanya muncul saat elemen dipilih di editor.
+function Pegangan({ terpilih, onUbahUkuran, onPutar }) {
+  if (!terpilih) return null;
+  const sudut = [
+    { id: "kiri-atas", gaya: { left: -5, top: -5, cursor: "nwse-resize" } },
+    { id: "kanan-atas", gaya: { right: -5, top: -5, cursor: "nesw-resize" } },
+    { id: "kiri-bawah", gaya: { left: -5, bottom: -5, cursor: "nesw-resize" } },
+    { id: "kanan-bawah", gaya: { right: -5, bottom: -5, cursor: "nwse-resize" } },
+  ];
+  return (
+    <>
+      {sudut.map((s) => (
+        <span
+          key={s.id}
+          onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onUbahUkuran?.(e, s.id); }}
+          className="absolute rounded-full border border-stone-600 bg-white"
+          style={{ width: 10, height: 10, zIndex: 60, touchAction: "none", ...s.gaya }}
+        />
+      ))}
+      <span
+        onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onPutar?.(e); }}
+        title="Putar"
+        className="absolute rounded-full border border-stone-600 bg-white"
+        style={{ left: "50%", top: -26, marginLeft: -6, width: 12, height: 12, cursor: "grab", zIndex: 60, touchAction: "none" }}
+      />
+      <span className="absolute bg-stone-400" style={{ left: "50%", top: -14, width: 1, height: 14, zIndex: 59 }} />
+    </>
+  );
+}
+
+// Bentuk/ornamen bebas: bisa digeser, diperbesar, diputar, dan diatur
+// lapisannya (ke depan / ke belakang) seperti judul dan isi.
+function BentukBebas({
+  bentuk, interaktif = false, terpilih = false, onMulaiSeret, onPilih, onUbahUkuran, onPutar,
+}) {
   if (!bentuk) return null;
   const tinggi = bentuk.jenis === "garis" ? Math.max(0.6, Number(bentuk.h) || 1) : Number(bentuk.h) || 10;
   return (
-    <span
+    <div
       aria-hidden={!interaktif}
       onPointerDown={
         interaktif
           ? (e) => {
-              onPilih?.(bentuk.id);
+              onPilih?.({ jenis: "bentuk", id: bentuk.id });
               onMulaiSeret?.(e, bentuk);
             }
           : undefined
       }
-      className={`absolute ${bentuk.jenis === "bulat" ? "rounded-full" : "rounded-sm"} ${
+      className={`absolute ${
         interaktif
-          ? `z-20 cursor-move ${terpilih ? "outline outline-2 outline-offset-2 outline-stone-500" : "hover:outline hover:outline-1 hover:outline-stone-400"}`
+          ? `cursor-move ${terpilih ? "outline outline-2 outline-stone-500" : "hover:outline hover:outline-1 hover:outline-stone-400"}`
           : "pointer-events-none"
       }`}
       style={{
@@ -688,84 +737,107 @@ function BentukBebas({ bentuk, interaktif = false, terpilih = false, onMulaiSere
         top: `${bentuk.y ?? 8}%`,
         width: `${bentuk.w ?? 28}%`,
         height: `${tinggi}%`,
-        backgroundColor: bentuk.warna || "#2563eb",
-        backgroundImage: bentuk.gradien || undefined,
         opacity: bentuk.opasitas ?? 0.18,
         transform: `rotate(${bentuk.putar || 0}deg)`,
+        zIndex: bentuk.z ?? 10,
         touchAction: interaktif ? "none" : undefined,
       }}
-    />
+    >
+      <BentukIsi bentuk={bentuk} />
+      {interaktif && <Pegangan terpilih={terpilih} onUbahUkuran={onUbahUkuran} onPutar={onPutar} />}
+    </div>
   );
 }
-
-const batasiPersen = (nilai, min, max) => Math.max(min, Math.min(max, nilai));
 
 function SlideBlok({
   slide,
   label,
   tampilan = "normal",
   interaktif = false,
-  onPosisi,
-  onBentuk,
-  bentukAktif,
-  onPilihBentuk,
+  onUbahJudul,
+  onUbahIsi,
+  onUbahBentuk,
+  pilihan,
+  onPilih,
 }) {
   const baca = tampilan === "baca";
   const bentuk = slide.bentuk || "tidak";
   const warnaBentuk = slide.warnaBentuk || "#2563eb";
   const perataan = PERATAAN[slide.perataan] || PERATAAN.kiri;
-  const posJ = slide.posisiJudul;
-  const posI = slide.posisiIsi;
-  const manual = Boolean(posJ || posI);
+  const posJ = posisiJudulSlide(slide);
+  const posI = posisiIsiSlide(slide);
+  const manual = Boolean(slide.posisiJudul || slide.posisiIsi);
   const daftarBentuk = Array.isArray(slide.bentukList) ? slide.bentukList : [];
+  const zJ = slide.zJudul ?? 20;
+  const zI = slide.zIsi ?? 19;
+  const terpilihJ = pilihan?.jenis === "judul";
+  const terpilihI = pilihan?.jenis === "isi";
 
-  // Geser langsung di pratinjau. Posisi dihitung dalam persen dari ukuran
-  // kanvas, jadi hasilnya sama di layar kecil, layar besar, dan saat dicetak.
-  const mulaiSeret = (e, jenis, bentukItem = null) => {
+  // Satu fungsi untuk menggeser, mengubah ukuran, dan memutar. Posisi dihitung
+  // dalam persen dari kanvas, jadi hasilnya sama di layar kecil, besar, dan PDF.
+  const ubah = (e, jenis, pos, kirim, mode = "geser", sudut = "kanan-bawah", elemen = null, idSeleksi = null) => {
     if (!interaktif) return;
     const kanvas = e.currentTarget.closest("[data-slide-kanvas]");
     if (!kanvas) return;
     e.preventDefault();
     e.stopPropagation();
-    onPilihBentuk?.(jenis === "bentuk" ? bentukItem.id : null);
+    onPilih?.({ jenis, ...(idSeleksi ? { id: idSeleksi } : {}) });
 
     const kotak = kanvas.getBoundingClientRect();
-    const dasar =
-      jenis === "judul" || jenis === "semua"
-        ? { x: 8, y: 10, w: 84, ...(posJ || {}) }
-        : jenis === "isi"
-          ? { x: 8, y: 34, w: 84, ...(posI || {}) }
-          : { x: bentukItem.x ?? 60, y: bentukItem.y ?? 8 };
-    const awalX = e.clientX;
-    const awalY = e.clientY;
+    const awal = { x: e.clientX, y: e.clientY, pos: { ...pos }, rect: elemen?.getBoundingClientRect() || null };
 
     const gerak = (ev) => {
-      const dx = ((ev.clientX - awalX) / Math.max(1, kotak.width)) * 100;
-      const dy = ((ev.clientY - awalY) / Math.max(1, kotak.height)) * 100;
-      const x = Math.round(batasiPersen(dasar.x + dx, -20, 100) * 10) / 10;
-      const y = Math.round(batasiPersen(dasar.y + dy, -20, 100) * 10) / 10;
-      if (jenis === "bentuk") onBentuk?.(bentukItem.id, { x, y });
-      else onPosisi?.(jenis, { ...dasar, x, y });
-      // jenis "semua" dipakai slide lama (susunan otomatis): judul & isi
-      // ikut bergeser bersama, bukan cuma judulnya.
+      const dx = ((ev.clientX - awal.x) / Math.max(1, kotak.width)) * 100;
+      const dy = ((ev.clientY - awal.y) / Math.max(1, kotak.height)) * 100;
+
+      if (mode === "geser") {
+        kirim({
+          x: bulat1(batasiPersen(awal.pos.x + dx, -30, 110)),
+          y: bulat1(batasiPersen(awal.pos.y + dy, -30, 110)),
+        });
+        return;
+      }
+
+      if (mode === "ubah") {
+        const kiri = sudut.includes("kiri");
+        const atas = sudut.includes("atas");
+        const lebar = Math.max(6, awal.pos.w + (kiri ? -dx : dx));
+        const patch = { w: bulat1(lebar) };
+        if (kiri) patch.x = bulat1(awal.pos.x + (awal.pos.w - lebar));
+        if (jenis === "bentuk") {
+          const tinggi = Math.max(1, (awal.pos.h || 10) + (atas ? -dy : dy));
+          patch.h = bulat1(tinggi);
+          if (atas) patch.y = bulat1(awal.pos.y + ((awal.pos.h || 10) - tinggi));
+        } else {
+          const faktor = lebar / Math.max(1, awal.pos.w);
+          patch.skala = Math.max(0.4, Math.round((awal.pos.skala || 1) * faktor * 100) / 100);
+        }
+        kirim(patch);
+        return;
+      }
+
+      // mode "putar": sudut dihitung dari titik tengah elemen.
+      const r = awal.rect;
+      if (!r) return;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      let sudutBaru = (Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90;
+      if (sudutBaru > 180) sudutBaru -= 360;
+      const dekat = [0, 90, 180, -90, -180].find((n) => Math.abs(sudutBaru - n) < 4);
+      kirim({ putar: Math.round(dekat ?? sudutBaru) });
     };
-    const selesai = () => {
+
+    const lepas = () => {
       window.removeEventListener("pointermove", gerak);
-      window.removeEventListener("pointerup", selesai);
+      window.removeEventListener("pointerup", lepas);
     };
     window.addEventListener("pointermove", gerak);
-    window.addEventListener("pointerup", selesai);
+    window.addEventListener("pointerup", lepas);
   };
 
   const gayaSeret = interaktif
-    ? "cursor-move rounded outline-offset-2 hover:outline hover:outline-1 hover:outline-stone-300"
+    ? "cursor-move select-none touch-none outline-offset-2 hover:outline hover:outline-1 hover:outline-stone-300"
     : "";
-  const kelasJudul = baca
-    ? (UKURAN_JUDUL_BACA[slide.ukuranJudul] || UKURAN_JUDUL_BACA.besar)
-    : (UKURAN_JUDUL[slide.ukuranJudul] || UKURAN_JUDUL.besar);
-  const kelasIsi = baca
-    ? `${KELAS_TEKS_BACA} ${UKURAN_TEKS_BACA[slide.ukuranTeks] || UKURAN_TEKS_BACA.sedang}`
-    : `${KELAS_TEKS} ${UKURAN_TEKS[slide.ukuranTeks] || UKURAN_TEKS.sedang}`;
 
   return (
     <div
@@ -774,7 +846,12 @@ function SlideBlok({
       }`}
       data-slide-kanvas="slide"
       data-halaman-slide={baca ? "true" : undefined}
-      style={{ backgroundColor: slide.latar || "#ffffff", backgroundImage: slide.gradien || undefined }}
+      style={{
+        backgroundColor: slide.latar || "#ffffff",
+        backgroundImage: slide.gradien || undefined,
+        containerType: "inline-size",
+      }}
+      onPointerDown={interaktif ? () => onPilih?.(null) : undefined}
     >
       {bentuk === "kotak" && <div className="absolute right-0 top-0 w-24 h-24 rounded-bl-3xl opacity-80" style={{ backgroundColor: warnaBentuk }} />}
       {bentuk === "bulat" && <div className="absolute -right-10 -bottom-12 w-40 h-40 rounded-full opacity-30" style={{ backgroundColor: warnaBentuk }} />}
@@ -785,14 +862,49 @@ function SlideBlok({
           key={b.id}
           bentuk={b}
           interaktif={interaktif}
-          terpilih={bentukAktif === b.id}
-          onPilih={onPilihBentuk}
-          onMulaiSeret={(e, item) => mulaiSeret(e, "bentuk", item)}
+          terpilih={pilihan?.jenis === "bentuk" && pilihan?.id === b.id}
+          onPilih={onPilih}
+          onMulaiSeret={(e, item) =>
+            ubah(
+              e,
+              "bentuk",
+              { x: item.x, y: item.y, w: item.w, h: item.h },
+              (patch) => onUbahBentuk?.(item.id, patch),
+              "geser",
+              "kanan-bawah",
+              null,
+              item.id
+            )
+          }
+          onUbahUkuran={(e, sudut) =>
+            ubah(
+              e,
+              "bentuk",
+              { x: b.x, y: b.y, w: b.w, h: b.h },
+              (patch) => onUbahBentuk?.(b.id, patch),
+              "ubah",
+              sudut,
+              e.currentTarget.parentElement,
+              b.id
+            )
+          }
+          onPutar={(e) =>
+            ubah(
+              e,
+              "bentuk",
+              { x: b.x, y: b.y, w: b.w, h: b.h },
+              (patch) => onUbahBentuk?.(b.id, patch),
+              "putar",
+              "kanan-bawah",
+              e.currentTarget.parentElement,
+              b.id
+            )
+          }
         />
       ))}
 
       {label && (
-        <p className={`absolute left-3 top-2 text-[10px] font-semibold text-gray-400 ${manual ? "z-10" : "relative mb-1"}`}>
+        <p className={`absolute left-3 top-2 z-30 text-[10px] font-semibold text-gray-400 ${manual ? "" : "relative mb-1"}`}>
           {label}
         </p>
       )}
@@ -800,41 +912,73 @@ function SlideBlok({
       {manual ? (
         <>
           <div
-            className={`absolute z-10 ${perataan} ${gayaSeret}`}
+            className={`absolute ${perataan} ${gayaSeret} ${
+              interaktif && (terpilihJ ? "outline outline-1 outline-stone-500" : "")
+            }`}
             style={{
-              left: `${posJ?.x ?? 8}%`,
-              top: `${posJ?.y ?? 8}%`,
-              width: `${posJ?.w ?? 84}%`,
+              left: `${posJ.x}%`,
+              top: `${posJ.y}%`,
+              width: `${posJ.w}%`,
+              transform: `rotate(${posJ.putar || 0}deg)`,
+              transformOrigin: "top left",
+              zIndex: zJ,
               touchAction: interaktif ? "none" : undefined,
             }}
-            onPointerDown={interaktif ? (e) => mulaiSeret(e, "judul") : undefined}
+            onPointerDown={interaktif ? (e) => ubah(e, "judul", posJ, onUbahJudul) : undefined}
           >
-            <h4 className={`font-bold ${kelasJudul}`} style={{ color: slide.warnaJudul || "#1f2937" }}>
+            <h4
+              className="font-bold leading-tight whitespace-pre-wrap"
+              style={{ fontSize: `${posJ.skala}cqw`, color: slide.warnaJudul || "#1f2937" }}
+            >
               {slide.judul || "(tanpa judul)"}
             </h4>
+            {interaktif && (
+              <Pegangan
+                terpilih={terpilihJ}
+                onUbahUkuran={(e, sudut) => ubah(e, "judul", posJ, onUbahJudul, "ubah", sudut, e.currentTarget.parentElement)}
+                onPutar={(e) => ubah(e, "judul", posJ, onUbahJudul, "putar", "kanan-bawah", e.currentTarget.parentElement)}
+              />
+            )}
           </div>
           <div
-            className={`absolute z-10 overflow-hidden ${perataan} ${kelasIsi} ${gayaSeret}`}
+            className={`absolute ${perataan} ${gayaSeret} ${
+              interaktif && (terpilihI ? "outline outline-1 outline-stone-500" : "")
+            }`}
             style={{
-              left: `${posI?.x ?? 8}%`,
-              top: `${posI?.y ?? 30}%`,
-              width: `${posI?.w ?? 84}%`,
+              left: `${posI.x}%`,
+              top: `${posI.y}%`,
+              width: `${posI.w}%`,
+              transform: `rotate(${posI.putar || 0}deg)`,
+              transformOrigin: "top left",
+              zIndex: zI,
+              fontSize: `${posI.skala}cqw`,
               touchAction: interaktif ? "none" : undefined,
             }}
-            onPointerDown={interaktif ? (e) => mulaiSeret(e, "isi") : undefined}
-            dangerouslySetInnerHTML={{ __html: isiSlideKeHtml(slide.isi) }}
-          />
+            onPointerDown={interaktif ? (e) => ubah(e, "isi", posI, onUbahIsi) : undefined}
+          >
+            <div className={KELAS_ISI_SLIDE} dangerouslySetInnerHTML={{ __html: isiSlideKeHtml(slide.isi) }} />
+            {interaktif && (
+              <Pegangan
+                terpilih={terpilihI}
+                onUbahUkuran={(e, sudut) => ubah(e, "isi", posI, onUbahIsi, "ubah", sudut, e.currentTarget.parentElement)}
+                onPutar={(e) => ubah(e, "isi", posI, onUbahIsi, "putar", "kanan-bawah", e.currentTarget.parentElement)}
+              />
+            )}
+          </div>
         </>
       ) : (
-        <div
-          className={`relative ${perataan} ${gayaSeret}`}
-          onPointerDown={interaktif ? (e) => mulaiSeret(e, "semua") : undefined}
-          style={{ touchAction: interaktif ? "none" : undefined }}
-        >
-          <h4 className={`font-bold mb-4 ${kelasJudul}`} style={{ color: slide.warnaJudul || "#1f2937" }}>
+        <div className={`relative ${perataan}`} style={{ touchAction: "none" }}>
+          <h4
+            className="font-bold mb-4 whitespace-pre-wrap"
+            style={{ fontSize: `${posJ.skala}cqw`, color: slide.warnaJudul || "#1f2937" }}
+          >
             {slide.judul || "(tanpa judul)"}
           </h4>
-          <div className={kelasIsi} dangerouslySetInnerHTML={{ __html: isiSlideKeHtml(slide.isi) }} />
+          <div
+            style={{ fontSize: `${posI.skala}cqw` }}
+            className={KELAS_ISI_SLIDE}
+            dangerouslySetInnerHTML={{ __html: isiSlideKeHtml(slide.isi) }}
+          />
         </div>
       )}
     </div>
@@ -847,6 +991,7 @@ function SlideMini({ slide, nomor, aktif, onClick }) {
   const bentuk = slide.bentuk || "tidak";
   const warnaBentuk = slide.warnaBentuk || "#2563eb";
   const perataan = PERATAAN[slide.perataan] || PERATAAN.kiri;
+  const daftarBentuk = Array.isArray(slide.bentukList) ? slide.bentukList : [];
   return (
     <button
       onClick={onClick}
@@ -864,7 +1009,24 @@ function SlideMini({ slide, nomor, aktif, onClick }) {
         {bentuk === "bulat" && <span className="absolute -right-3 -bottom-4 w-12 h-12 rounded-full opacity-30" style={{ backgroundColor: warnaBentuk }} />}
         {bentuk === "garis" && <span className="absolute left-0 right-0 bottom-0 h-1.5" style={{ backgroundColor: warnaBentuk }} />}
         {bentuk === "miring" && <span className="absolute right-0 top-0 bottom-0 w-6 opacity-20" style={{ backgroundColor: warnaBentuk, transform: "skewX(-14deg)" }} />}
-        <div className={`relative ${perataan}`}>
+        {daftarBentuk.map((b, i) => (
+          <span
+            key={b.id || i}
+            className="absolute"
+            style={{
+              left: `${b.x ?? 60}%`,
+              top: `${b.y ?? 8}%`,
+              width: `${b.w ?? 28}%`,
+              height: `${b.h ?? 24}%`,
+              opacity: b.opasitas ?? 0.18,
+              transform: `rotate(${b.putar || 0}deg)`,
+              zIndex: b.z ?? 10 + i,
+            }}
+          >
+            <BentukIsi bentuk={b} />
+          </span>
+        ))}
+        <div className={`relative ${perataan}`} style={{ zIndex: slide.zJudul ?? 20 }}>
           <p className="text-[10px] font-bold leading-tight line-clamp-2" style={{ color: slide.warnaJudul || "#1f2937" }}>
             {nomor}. {slide.judul || "(tanpa judul)"}
           </p>
@@ -897,6 +1059,29 @@ function KontrolPosisi({ label, nilai, bawaan, onChange }) {
           />
         </label>
       ))}
+      <label className="text-[10px] text-gray-500 flex items-center gap-0.5">
+        Putar
+        <input
+          type="number"
+          min="-180"
+          max="180"
+          className="input input-bordered input-xs w-14 text-gray-800 bg-white"
+          value={Math.round(pos.putar || 0)}
+          onChange={(e) => ubah({ putar: Math.max(-180, Math.min(180, Number(e.target.value) || 0)) })}
+        />
+      </label>
+      <label className="text-[10px] text-gray-500 flex items-center gap-0.5">
+        Huruf
+        <input
+          type="number"
+          min="0.5"
+          max="12"
+          step="0.2"
+          className="input input-bordered input-xs w-14 text-gray-800 bg-white"
+          value={Math.round((pos.skala || 1) * 10) / 10}
+          onChange={(e) => ubah({ skala: Math.max(0.5, Math.min(12, Number(e.target.value) || 1)) })}
+        />
+      </label>
     </div>
   );
 }
@@ -904,7 +1089,7 @@ function KontrolPosisi({ label, nilai, bawaan, onChange }) {
 function SlideEditor({ value, onChange }) {
   const [aktif, setAktif] = useState(0);
   const [modePratinjau, setModePratinjau] = useState(false);
-  const [bentukAktif, setBentukAktif] = useState(null);
+  const [pilihan, setPilihan] = useState(null);
   const slides = value.slides || [];
   const index = Math.min(aktif, slides.length - 1);
   const slide = slides[index] || { id: idBaru("slide"), judul: "", isi: "" };
@@ -912,29 +1097,16 @@ function SlideEditor({ value, onChange }) {
   const ubah = (patch) => onChange({ slides: slides.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
   const bentukList = Array.isArray(slide.bentukList) ? slide.bentukList : [];
 
-  // Geser langsung di pratinjau: judul, isi, atau satu bentuk.
-  const ubahPosisi = (jenis, pos) => {
-    if (jenis === "semua") {
-      const pJ = { x: 8, y: 10, w: 84, ...(slide.posisiJudul || {}) };
-      const pI = { x: 8, y: 34, w: 84, ...(slide.posisiIsi || {}) };
-      const dx = pos.x - pJ.x;
-      const dy = pos.y - pJ.y;
-      ubah({
-        posisiJudul: {
-          ...pJ,
-          x: batasiPersen(pJ.x + dx, -20, 100),
-          y: batasiPersen(pJ.y + dy, -20, 100),
-        },
-        posisiIsi: {
-          ...pI,
-          x: batasiPersen(pI.x + dx, -20, 100),
-          y: batasiPersen(pI.y + dy, -20, 100),
-        },
-      });
-      return;
-    }
-    ubah({ [jenis === "judul" ? "posisiJudul" : "posisiIsi"]: pos });
-  };
+  // Posisi judul & isi selalu lengkap (x, y, lebar, putaran, skala huruf).
+  const ubahJudul = (patch) => ubah({ posisiJudul: { ...posisiJudulSlide(slide), ...patch } });
+  const ubahIsi = (patch) => ubah({ posisiIsi: { ...posisiIsiSlide(slide), ...patch } });
+
+  // Slide lama yang masih susunan otomatis bisa dipindah ke tata letak bebas.
+  const aktifkanPosisi = () =>
+    ubah({
+      posisiJudul: { ...posisiJudulSlide(slide) },
+      posisiIsi: { ...posisiIsiSlide(slide) },
+    });
 
   const terapkanTemplate = (id) => {
     const template = TEMPLATE_SLIDE.find((t) => t.id === id);
@@ -942,30 +1114,54 @@ function SlideEditor({ value, onChange }) {
     ubah({ ...template.patch, bentukList });
   };
 
+  const terapkanTema = (tema) =>
+    ubah({ latar: tema.latar, warnaJudul: tema.judul, warnaBentuk: tema.aksen, gradien: "" });
+
   const ubahBentuk = (id, patch) => {
     ubah({ bentukList: bentukList.map((b) => (b.id === id ? { ...b, ...patch } : b)) });
   };
 
-  const tambahBentuk = () => {
+  const tambahBentuk = (jenis = "kotak") => {
+    const zTeratas = Math.max(0, ...bentukList.map((b, i) => b.z ?? 10 + i), slide.zJudul ?? 20);
     ubah({
       bentukList: [
         ...bentukList,
         {
           id: idBaru("bentuk"),
-          jenis: "kotak",
+          jenis,
           x: 62,
           y: 8,
           w: 28,
           h: 24,
-          warna: "#2563eb",
+          warna: slide.warnaBentuk || "#2563eb",
           opasitas: 0.18,
           putar: 0,
+          z: zTeratas + 1,
         },
       ],
     });
   };
 
-  const hapusBentuk = (id) => ubah({ bentukList: bentukList.filter((b) => b.id !== id) });
+  const hapusBentuk = (id) => {
+    ubah({ bentukList: bentukList.filter((b) => b.id !== id) });
+    if (pilihan?.id === id) setPilihan(null);
+  };
+
+  // Lapisan: urutkan dari paling belakang ke paling depan.
+  const lapisan = [
+    { jenis: "judul", label: "Judul", z: slide.zJudul ?? 20 },
+    { jenis: "isi", label: "Isi", z: slide.zIsi ?? 19 },
+    ...bentukList.map((b, i) => ({ jenis: "bentuk", id: b.id, label: `Bentuk ${i + 1}`, z: b.z ?? 10 + i })),
+  ].sort((a, b) => a.z - b.z);
+  const zAtas = Math.max(0, ...lapisan.map((l) => l.z)) + 1;
+  const zBawah = Math.min(0, ...lapisan.map((l) => l.z)) - 1;
+  const aturLapisan = (item, arah) => {
+    const z = arah === "atas" ? zAtas : zBawah;
+    if (item.jenis === "judul") ubah({ zJudul: z });
+    else if (item.jenis === "isi") ubah({ zIsi: z });
+    else ubahBentuk(item.id, { z });
+    setPilihan({ jenis: item.jenis, id: item.id });
+  };
 
   const tambahSlide = () => {
     // Slide baru mengikuti susunan standar (judul di atas, isi di bawah) tapi
@@ -977,6 +1173,15 @@ function SlideEditor({ value, onChange }) {
     ];
     onChange({ slides: baru });
     setAktif(baru.length - 1);
+    setPilihan(null);
+  };
+
+  const duplikat = () => {
+    const salinan = duplikatSlide(slide);
+    const baru = [...slides.slice(0, index + 1), salinan, ...slides.slice(index + 1)];
+    onChange({ slides: baru });
+    setAktif(index + 1);
+    setPilihan(null);
   };
 
   const hapusSlide = () => {
@@ -984,6 +1189,7 @@ function SlideEditor({ value, onChange }) {
     if (!confirm("Hapus slide ini?")) return;
     onChange({ slides: slides.filter((_, i) => i !== index) });
     setAktif(Math.max(0, index - 1));
+    setPilihan(null);
   };
 
   return (
@@ -998,6 +1204,7 @@ function SlideEditor({ value, onChange }) {
           <button className="btn btn-outline btn-xs text-gray-700" onClick={() => setModePratinjau(!modePratinjau)}>
             {modePratinjau ? <><Pencil size={12} /> Tampilkan Editor</> : <><EyeOff size={12} /> Sembunyikan Editor</>}
           </button>
+          <button className="btn btn-outline btn-xs text-gray-700" onClick={duplikat} title="Salin slide ini beserta desainnya"><Copy size={12} /> Duplikat</button>
           <button className="btn btn-outline btn-xs text-gray-700" onClick={tambahSlide}><Plus size={12} /> Slide</button>
           <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={hapusSlide}><Trash2 size={12} /></button>
         </div>
@@ -1009,15 +1216,49 @@ function SlideEditor({ value, onChange }) {
         <SlideBlok
           slide={slide}
           interaktif
-          onPosisi={ubahPosisi}
-          onBentuk={ubahBentuk}
-          bentukAktif={bentukAktif}
-          onPilihBentuk={setBentukAktif}
+          onUbahJudul={ubahJudul}
+          onUbahIsi={ubahIsi}
+          onUbahBentuk={ubahBentuk}
+          pilihan={pilihan}
+          onPilih={setPilihan}
         />
-        <p className="text-[10px] text-gray-500 mt-1 flex items-center gap-1">
-          <Move size={11} /> Geser judul, isi, atau bentuk langsung di pratinjau ini. Angka X/Y di bawah ikut
-          berubah otomatis.
-        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-1" data-html2canvas-ignore="true">
+          <span className="text-[10px] text-gray-500 flex items-center gap-1 mr-1">
+            <Move size={11} /> Klik elemen lalu geser / tarik sudut / putar.
+          </span>
+          {pilihan && (
+            <>
+              <span className="text-[10px] font-semibold text-stone-700">
+                {pilihan.jenis === "bentuk" ? "Bentuk" : pilihan.jenis === "judul" ? "Judul" : "Isi"}
+              </span>
+              <button
+                className="btn btn-outline btn-xs text-gray-700"
+                onClick={() => {
+                  const item = lapisan.find((l) => l.jenis === pilihan.jenis && (l.id || null) === (pilihan.id || null));
+                  if (item) aturLapisan(item, "atas");
+                }}
+                title="Bawa ke paling depan"
+              >
+                <ArrowUp size={11} /> Ke depan
+              </button>
+              <button
+                className="btn btn-outline btn-xs text-gray-700"
+                onClick={() => {
+                  const item = lapisan.find((l) => l.jenis === pilihan.jenis && (l.id || null) === (pilihan.id || null));
+                  if (item) aturLapisan(item, "bawah");
+                }}
+                title="Kirim ke paling belakang"
+              >
+                <ArrowDown size={11} /> Ke belakang
+              </button>
+              {pilihan.jenis === "bentuk" && (
+                <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => hapusBentuk(pilihan.id)}>
+                  <Trash2 size={11} /> Hapus
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <input
@@ -1027,102 +1268,126 @@ function SlideEditor({ value, onChange }) {
         onChange={(e) => ubah({ judul: e.target.value })}
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-gray-50 border border-gray-200 rounded p-2" data-html2canvas-ignore="true">
-        <div className="text-[11px] text-gray-600 md:col-span-2">
-          Latar slide
-          <div className="flex flex-wrap items-center gap-1 mt-1">
-            {PALET_WARNA.map((w) => (
+      <div className="bg-gray-50 border border-gray-200 rounded p-2 space-y-2" data-html2canvas-ignore="true">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="text-[11px] font-semibold text-gray-600 mr-1">Tema</span>
+          {TEMA_SLIDE.map((t) => {
+            const aktif =
+              (slide.latar || "#ffffff") === t.latar && (slide.warnaJudul || "#1f2937") === t.judul;
+            return (
               <button
-                key={w.id}
+                key={t.id}
                 type="button"
-                title={`Latar ${w.label}`}
-                aria-label={`Latar ${w.label}`}
-                onClick={() => ubah({ latar: w.nilai, gradien: "" })}
-                className={`w-6 h-6 rounded-full border ${
-                  (slide.latar || "#ffffff") === w.nilai && !slide.gradien
-                    ? "border-stone-800 ring-2 ring-stone-300"
-                    : "border-stone-300"
+                onClick={() => terapkanTema(t)}
+                title={`Tema ${t.label}`}
+                className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${
+                  aktif
+                    ? "border-stone-800 bg-white font-semibold text-stone-800"
+                    : "border-stone-300 bg-white text-gray-600 hover:border-stone-400"
                 }`}
-                style={{ backgroundColor: w.nilai }}
-              />
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1 mt-1.5">
-            <span className="text-[10px] text-gray-400 mr-0.5">Gradasi</span>
-            {PALET_GRADIEN.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                title={g.label}
-                aria-label={`Gradasi ${g.label}`}
-                onClick={() => ubah({ gradien: g.nilai })}
-                className={`h-6 w-10 rounded border text-[9px] text-stone-600 ${
-                  (slide.gradien || "") === g.nilai
-                    ? "border-stone-800 ring-2 ring-stone-300"
-                    : "border-stone-300"
-                }`}
-                style={{ backgroundImage: g.nilai || "none" }}
               >
-                {g.nilai ? "" : "–"}
+                <span className="h-3 w-3 rounded-full border border-stone-300" style={{ backgroundColor: t.latar }} />
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: t.aksen }} />
+                {t.label}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
-        <div className="text-[11px] text-gray-600 md:col-span-2">
-          Warna judul
-          <div className="flex flex-wrap items-center gap-1 mt-1">
-            {PALET_WARNA.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                title={`Judul ${w.label}`}
-                aria-label={`Warna judul ${w.label}`}
-                onClick={() => ubah({ warnaJudul: w.nilai })}
-                className={`w-6 h-6 rounded-full border ${
-                  (slide.warnaJudul || "#1f2937") === w.nilai
-                    ? "border-stone-800 ring-2 ring-stone-300"
-                    : "border-stone-300"
-                }`}
-                style={{ backgroundColor: w.nilai }}
-              />
-            ))}
-          </div>
-        </div>
-        <label className="text-[11px] text-gray-600">
-          Bentuk hiasan
-          <select className="select select-bordered select-xs w-full mt-0.5 text-gray-800 bg-white" value={slide.bentuk || "tidak"} onChange={(e) => ubah({ bentuk: e.target.value })}>
-            {BENTUK_SLIDE.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
-          </select>
-        </label>
-        <label className="text-[11px] text-gray-600">
-          Warna bentuk
-          <select className="select select-bordered select-xs w-full mt-0.5 text-gray-800 bg-white" value={slide.warnaBentuk || "#2563eb"} onChange={(e) => ubah({ warnaBentuk: e.target.value })}>
-            {WARNA_BENTUK.map((w) => <option key={w.id} value={w.nilai}>{w.label}</option>)}
-          </select>
-        </label>
-        <label className="text-[11px] text-gray-600">
-          Ukuran judul
-          <select className="select select-bordered select-xs w-full mt-0.5 text-gray-800 bg-white" value={slide.ukuranJudul || "besar"} onChange={(e) => ubah({ ukuranJudul: e.target.value })}>
-            <option value="kecil">Kecil</option><option value="sedang">Sedang</option><option value="besar">Besar</option>
-          </select>
-        </label>
-        <label className="text-[11px] text-gray-600">
-          Ukuran teks
-          <select className="select select-bordered select-xs w-full mt-0.5 text-gray-800 bg-white" value={slide.ukuranTeks || "sedang"} onChange={(e) => ubah({ ukuranTeks: e.target.value })}>
-            <option value="kecil">Kecil</option><option value="sedang">Sedang</option><option value="besar">Besar</option>
-          </select>
-        </label>
-        <div className="text-[11px] text-gray-600 md:col-span-2">
-          Perataan
-          <div className="join mt-0.5">
-            {["kiri", "tengah", "kanan"].map((p) => {
-              const Ikon = p === "kiri" ? AlignLeft : p === "tengah" ? AlignCenter : AlignRight;
-              return (
-                <button key={p} type="button" className={`btn btn-xs join-item ${slide.perataan === p ? "btn-primary" : "btn-ghost text-gray-700"}`} onClick={() => ubah({ perataan: p })} title={`Rata ${p}`}>
-                  <Ikon size={12} /> <span className="hidden md:inline">{p}</span>
-                </button>
-              );
-            })}
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          <label className="text-[11px] text-gray-600">
+            Warna latar
+            <input
+              type="color"
+              value={slide.latar || "#ffffff"}
+              onChange={(e) => ubah({ latar: e.target.value, gradien: "" })}
+              className="mt-0.5 h-7 w-full cursor-pointer rounded border border-stone-300 bg-white p-0.5"
+            />
+          </label>
+          <label className="text-[11px] text-gray-600">
+            Warna judul
+            <input
+              type="color"
+              value={slide.warnaJudul || "#1f2937"}
+              onChange={(e) => ubah({ warnaJudul: e.target.value })}
+              className="mt-0.5 h-7 w-full cursor-pointer rounded border border-stone-300 bg-white p-0.5"
+            />
+          </label>
+          <label className="text-[11px] text-gray-600">
+            Warna aksen
+            <input
+              type="color"
+              value={slide.warnaBentuk || "#2563eb"}
+              onChange={(e) => ubah({ warnaBentuk: e.target.value })}
+              className="mt-0.5 h-7 w-full cursor-pointer rounded border border-stone-300 bg-white p-0.5"
+            />
+          </label>
+          <label className="text-[11px] text-gray-600">
+            Pola latar
+            <select
+              className="select select-bordered select-xs w-full mt-0.5 text-gray-800 bg-white"
+              value={slide.gradien || ""}
+              onChange={(e) => ubah({ gradien: e.target.value })}
+            >
+              {PALET_GRADIEN.map((g) => <option key={g.id} value={g.nilai}>{g.label}</option>)}
+            </select>
+          </label>
+          <label className="text-[11px] text-gray-600">
+            Ukuran judul
+            <select
+              className="select select-bordered select-xs w-full mt-0.5 text-gray-800 bg-white"
+              value={slide.ukuranJudul || "besar"}
+              onChange={(e) =>
+                ubah({
+                  ukuranJudul: e.target.value,
+                  ...(slide.posisiJudul
+                    ? { posisiJudul: { ...posisiJudulSlide(slide), skala: SKALA_JUDUL[e.target.value] } }
+                    : {}),
+                })
+              }
+            >
+              <option value="kecil">Kecil</option><option value="sedang">Sedang</option><option value="besar">Besar</option>
+            </select>
+          </label>
+          <label className="text-[11px] text-gray-600">
+            Ukuran teks
+            <select
+              className="select select-bordered select-xs w-full mt-0.5 text-gray-800 bg-white"
+              value={slide.ukuranTeks || "sedang"}
+              onChange={(e) =>
+                ubah({
+                  ukuranTeks: e.target.value,
+                  ...(slide.posisiIsi
+                    ? { posisiIsi: { ...posisiIsiSlide(slide), skala: SKALA_TEKS[e.target.value] } }
+                    : {}),
+                })
+              }
+            >
+              <option value="kecil">Kecil</option><option value="sedang">Sedang</option><option value="besar">Besar</option>
+            </select>
+          </label>
+          <label className="text-[11px] text-gray-600">
+            Hiasan sudut
+            <select
+              className="select select-bordered select-xs w-full mt-0.5 text-gray-800 bg-white"
+              value={slide.bentuk || "tidak"}
+              onChange={(e) => ubah({ bentuk: e.target.value })}
+            >
+              {BENTUK_SLIDE.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+            </select>
+          </label>
+          <div className="text-[11px] text-gray-600">
+            Perataan
+            <div className="join mt-0.5">
+              {["kiri", "tengah", "kanan"].map((p) => {
+                const Ikon = p === "kiri" ? AlignLeft : p === "tengah" ? AlignCenter : AlignRight;
+                return (
+                  <button key={p} type="button" className={`btn btn-xs join-item ${slide.perataan === p ? "btn-primary" : "btn-ghost text-gray-700"}`} onClick={() => ubah({ perataan: p })} title={`Rata ${p}`}>
+                    <Ikon size={12} /> <span className="hidden md:inline">{p}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -1148,21 +1413,25 @@ function SlideEditor({ value, onChange }) {
         <KontrolPosisi
           label="Judul"
           nilai={slide.posisiJudul}
-          bawaan={{ x: 8, y: 10, w: 84 }}
+          bawaan={posisiJudulSlide(slide)}
           onChange={(v) => ubah({ posisiJudul: v })}
         />
         <KontrolPosisi
           label="Isi"
           nilai={slide.posisiIsi}
-          bawaan={{ x: 8, y: 34, w: 84 }}
+          bawaan={posisiIsiSlide(slide)}
           onChange={(v) => ubah({ posisiIsi: v })}
         />
-        {(slide.posisiJudul || slide.posisiIsi) && (
+        {(slide.posisiJudul || slide.posisiIsi) ? (
           <button
             className="btn btn-ghost btn-xs text-gray-500"
             onClick={() => ubah({ posisiJudul: null, posisiIsi: null })}
           >
             Kembalikan ke susunan otomatis
+          </button>
+        ) : (
+          <button className="btn btn-outline btn-xs text-gray-700" onClick={aktifkanPosisi}>
+            <Move size={12} className="mr-1" /> Aktifkan geser, putar &amp; atur ukuran
           </button>
         )}
       </div>
@@ -1172,22 +1441,31 @@ function SlideEditor({ value, onChange }) {
           <p className="text-[11px] font-semibold text-gray-600 flex items-center gap-1">
             <Shapes size={12} /> Ornamen bentuk ({bentukList.length})
           </p>
-          <button className="btn btn-outline btn-xs text-gray-700" onClick={tambahBentuk}>
-            <Plus size={12} className="mr-1" /> Bentuk
-          </button>
+          <div className="flex flex-wrap gap-1">
+            {BENTUK_TAMBAHAN.map((x) => (
+              <button
+                key={x.id}
+                className="btn btn-outline btn-xs text-gray-700"
+                onClick={() => tambahBentuk(x.id)}
+                title={`Tambah ${x.label}`}
+              >
+                <Plus size={11} /> {x.label}
+              </button>
+            ))}
+          </div>
         </div>
         {bentukList.length === 0 && (
           <p className="text-[11px] text-gray-400">
-            Belum ada ornamen. Klik &quot;Bentuk&quot;, lalu geser langsung di pratinjau (atau atur angkanya di
-            sini).
+            Belum ada ornamen. Pilih jenis bentuk di atas, lalu geser / tarik sudut / putar langsung di
+            pratinjau — sama seperti judul dan isi.
           </p>
         )}
-        {bentukList.map((b) => (
+        {bentukList.map((b, i) => (
           <div
             key={b.id}
-            onClick={() => setBentukAktif(b.id)}
+            onClick={() => setPilihan({ jenis: "bentuk", id: b.id })}
             className={`flex flex-wrap items-center gap-1 border-b border-gray-100 pb-1 last:border-0 ${
-              bentukAktif === b.id ? "bg-stone-50 rounded" : ""
+              pilihan?.jenis === "bentuk" && pilihan?.id === b.id ? "bg-stone-50 rounded" : ""
             }`}
           >
             <select
@@ -1209,24 +1487,14 @@ function SlideEditor({ value, onChange }) {
                 />
               </label>
             ))}
-            <select
-              className="select select-bordered select-xs w-20 text-gray-800 bg-white"
+            <input
+              type="color"
+              className="h-6 w-8 cursor-pointer rounded border border-stone-300 bg-white p-0.5"
               value={b.warna || "#2563eb"}
               onChange={(e) => ubahBentuk(b.id, { warna: e.target.value })}
               aria-label="Warna bentuk"
-            >
-              {WARNA_BENTUK.map((w) => <option key={w.id} value={w.nilai}>{w.label}</option>)}
-            </select>
-            <select
-              className="select select-bordered select-xs w-24 text-gray-800 bg-white"
-              value={b.gradien || ""}
-              onChange={(e) => ubahBentuk(b.id, { gradien: e.target.value })}
-              aria-label="Gradasi bentuk"
-            >
-              {PALET_GRADIEN.map((g) => (
-                <option key={g.id} value={g.nilai}>{g.label}</option>
-              ))}
-            </select>
+              title="Warna bentuk"
+            />
             <label className="text-[10px] text-gray-500 flex items-center gap-0.5">
               Putar
               <input
@@ -1246,6 +1514,20 @@ function SlideEditor({ value, onChange }) {
               <option value="0.35">Sedang</option>
               <option value="0.7">Kuat</option>
             </select>
+            <button
+              className="btn btn-ghost btn-xs px-1 text-gray-600"
+              onClick={() => aturLapisan({ jenis: "bentuk", id: b.id }, "atas")}
+              title="Bawa ke depan"
+            >
+              <ChevronUp size={13} />
+            </button>
+            <button
+              className="btn btn-ghost btn-xs px-1 text-gray-600"
+              onClick={() => aturLapisan({ jenis: "bentuk", id: b.id }, "bawah")}
+              title="Kirim ke belakang"
+            >
+              <ChevronDown size={13} />
+            </button>
             <button
               className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
               onClick={() => hapusBentuk(b.id)}
