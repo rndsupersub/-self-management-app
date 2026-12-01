@@ -7,6 +7,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { DEFAULT_KATEGORI, generateId } from "@/lib/belajarData";
+import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Pencil, Trash2, ArrowRight } from "lucide-react";
 
 export default function BelajarPage() {
@@ -84,12 +85,15 @@ export default function BelajarPage() {
         </ul>
       </div>
 
-      <div className="flex justify-between items-center mb-6" data-html2canvas-ignore="true">
-        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <BookOpen className="text-primary" size={24} /> Belajar
-        </h1>
-        <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>+ Tambah Kategori</button>
-      </div>
+      <PageHeader
+        icon={BookOpen}
+        title="Belajar"
+        actions={
+          <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
+            + Tambah Kategori
+          </button>
+        }
+      />
 
       {showForm && (
         <div className="card bg-white shadow border border-gray-200 mb-4" data-html2canvas-ignore="true">

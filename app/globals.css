@@ -66,10 +66,10 @@
 }
 
 body {
-  background-color: #f7f6f4;
+  background-color: #f5f4f1;
   background-image:
-    radial-gradient(1100px 520px at 8% -12%, rgba(120, 113, 108, 0.08), transparent 60%),
-    radial-gradient(900px 460px at 100% 0%, rgba(168, 162, 158, 0.09), transparent 55%);
+    radial-gradient(1000px 480px at 6% -14%, rgba(120, 113, 108, 0.10), transparent 62%),
+    radial-gradient(820px 400px at 100% -4%, rgba(168, 162, 158, 0.11), transparent 58%);
   background-attachment: fixed;
   color: var(--color-base-content);
   font-family: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -154,6 +154,61 @@ progress {
 
   .modal-box {
     border-radius: 1.25rem;
+  }
+
+  .btn {
+    transition:
+      transform 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:focus-visible,
+  .input:focus-visible,
+  .select:focus-visible,
+  .textarea:focus-visible {
+    outline: 2px solid rgba(87, 83, 78, 0.25);
+    outline-offset: 2px;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .input:focus,
+  .select:focus,
+  .textarea:focus {
+    border-color: #a8a29e;
+    box-shadow: 0 0 0 3px rgba(120, 113, 108, 0.1);
+  }
+
+  .tabs-boxed {
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(214, 211, 209, 0.75);
+    padding: 0.25rem;
+  }
+
+  .table thead th {
+    background: #fafaf9;
+    color: #57534e;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .table tbody tr {
+    transition: background-color 0.12s ease;
+  }
+
+  .table tbody tr:hover {
+    background: #fafaf9;
   }
 }
 

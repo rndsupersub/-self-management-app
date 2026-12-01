@@ -203,7 +203,7 @@ export default function Login() {
                 {loading && mode === "viewer" ? "Menghubungkan..." : "Masuk sebagai Viewer"}
               </button>
 
-              <p className="text-xs text-gray-400 mt-4">Login aman menggunakan Google + Password.</p>
+              <p className="text-xs text-gray-400 mt-4">Masuk dengan Google dan password akun.</p>
 
               <div className="divider text-xs text-gray-400">ATAU</div>
 
@@ -226,7 +226,7 @@ export default function Login() {
                 Halo, <b className="text-gray-800">{userData.nama || userData.email}</b>!
               </p>
               <p className="text-xs text-gray-400 mb-4">
-                Masukin password akun lo.
+                Masukkan password akun Anda.
               </p>
 
               <div className="relative w-full">
@@ -281,7 +281,7 @@ export default function Login() {
                 Bikin password baru buat <b className="text-gray-800">{userData.nama || userData.email}</b>.
               </p>
               <p className="text-xs text-gray-400 mb-4">
-                Pastiin lo inget password barunya ya.
+                Pastikan password baru Anda diingat.
               </p>
 
               <div className="space-y-2 w-full">

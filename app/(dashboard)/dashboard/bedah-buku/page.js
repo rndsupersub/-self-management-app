@@ -8,6 +8,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderBedahBuku from "@/components/KalenderBedahBuku";
 import { DEFAULT_BEDAH_BUKU, DEFAULT_KATEGORI, generateId, getProgressBuku, getStreak, getTotalHalamanBuku, cekBukuSelesai } from "@/lib/bedahBukuData";
+import PageHeader from "@/components/PageHeader";
 import { BookOpen, Library, Home, Pencil, Trash2, Calendar, Plus, FileText, Target, Flame, CheckCircle2, User, X, Save } from "lucide-react";
 
 export default function BedahBukuPage() {
@@ -86,12 +87,15 @@ export default function BedahBukuPage() {
         </ul>
       </div>
 
-      <div className="flex justify-between items-center mb-4" data-html2canvas-ignore="true">
-        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <Library className="text-primary" size={24} /> Bedah Buku
-        </h1>
-        <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}><Plus size={16} className="mr-1" /> Tambah Buku</button>
-      </div>
+      <PageHeader
+        icon={Library}
+        title="Bedah Buku"
+        actions={
+          <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
+            <Plus size={16} className="mr-1" /> Tambah Buku
+          </button>
+        }
+      />
 
       {/* FORM TAMBAH BUKU */}
       {showForm && (

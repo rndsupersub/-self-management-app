@@ -10,6 +10,7 @@ import BelajarUpload from "@/components/BelajarUpload";
 import KaryaMingguan from "@/components/KaryaMingguan";
 import KalenderBelajar from "@/components/KalenderBelajar";
 import { DEFAULT_KATEGORI, DEFAULT_TARGET_HARIAN, WARNA_OPTIONS, findItem, updateItem, addItem, deleteItem, generateId, kategoriPunyaKaryaMingguan, syncLogToMateri, getWarnaStyle, getSubKategoriSiblings } from "@/lib/belajarData";
+import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Pencil, Trash2, ArrowRight, Palette, Folder, Link, FileText, ChevronRight, CheckCircle2 } from "lucide-react";
 
 export default function BelajarDetailPage() {
@@ -366,15 +367,18 @@ export default function BelajarDetailPage() {
   return (
     <div className="max-w-6xl mx-auto">
       {renderBreadcrumb()}
-      <div className="mb-6 flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2"><BookOpen className="text-primary" size={24}/> {cleanItemName}</h1>
-        {level === 3 && (
-           <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded px-2 py-1">
-             <span className={`w-3 h-3 rounded-full ${getWarnaStyle(item.warna || "gray").bg}`} />
-             <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => setShowColorPicker(!showColorPicker)}><Palette size={14} /> Warna</button>
-           </div>
-        )}
-      </div>
+      <PageHeader
+        icon={BookOpen}
+        title={cleanItemName}
+        actions={
+          level === 3 ? (
+            <div className="flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2 py-1">
+              <span className={`w-3 h-3 rounded-full ${getWarnaStyle(item.warna || "gray").bg}`} />
+              <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => setShowColorPicker(!showColorPicker)}><Palette size={14} /> Warna</button>
+            </div>
+          ) : null
+        }
+      />
 
       {showForm && (
         <div className="card bg-white shadow border border-gray-200 mb-4" data-html2canvas-ignore="true">

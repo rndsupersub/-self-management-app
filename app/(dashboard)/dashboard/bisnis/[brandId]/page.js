@@ -13,6 +13,7 @@ import LaporanPekerjaan from "@/components/LaporanPekerjaan";
 import EvaluasiPekerjaan from "@/components/EvaluasiPekerjaan";
 import DumpIdeas from "@/components/DumpIdeas";
 import ExportPDFButton from "@/components/ExportPDFButton";
+import PageHeader from "@/components/PageHeader";
 import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_PRIORITAS, DEFAULT_BISNIS_SUMBER, DEFAULT_BISNIS_SECTIONS, DEFAULT_BISNIS_KATEGORI, DEFAULT_BISNIS_VENDOR_KATEGORI, DEFAULT_BISNIS_VENDOR_PERTANYAAN, DEFAULT_BISNIS_VENDOR_TUJUAN, DEFAULT_BISNIS_VENDOR_SATUAN_MOQ, DEFAULT_BISNIS_FIELD_EVALUASI, DEFAULT_BISNIS_FIELD_EVALUASI_VENDOR, DEFAULT_BISNIS_PERIODE_EVALUASI } from "@/lib/bisnisData";
 import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Lightbulb } from "lucide-react";
 
@@ -153,21 +154,29 @@ export default function BisnisBrandPage() {
         </ul>
       </div>
 
-      <div className="flex flex-wrap justify-between items-center mb-4 gap-2" data-html2canvas-ignore="true">
-        {editMode ? (
-          <div className="flex gap-2 items-center flex-1">
-            <input type="text" className="input input-bordered text-gray-800 bg-white flex-1 max-w-md" value={editNama} onChange={(e) => setEditNama(e.target.value)} autoFocus />
-            <button className="btn btn-primary btn-sm" onClick={handleSimpanNamaBrand}>Simpan</button>
-            <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => { setEditMode(false); setEditNama(brand.nama); }}>Batal</button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2"><Tag className="text-primary" size={24} /> {brand.nama}</h1>
-            <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => { setEditNamaDraft(null); setEditMode(true); }}><Pencil size={16} /></button>
-            <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => setConfirmHapusBrand(true)}><Trash2 size={16} /></button>
-          </div>
-        )}
-      </div>
+      {editMode ? (
+        <div className="mb-4 flex flex-1 items-center gap-2" data-html2canvas-ignore="true">
+          <input type="text" className="input input-bordered text-gray-800 bg-white flex-1 max-w-md" value={editNama} onChange={(e) => setEditNama(e.target.value)} autoFocus />
+          <button className="btn btn-primary btn-sm" onClick={handleSimpanNamaBrand}>Simpan</button>
+          <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => { setEditMode(false); setEditNama(brand.nama); }}>Batal</button>
+        </div>
+      ) : (
+        <PageHeader
+          icon={Tag}
+          title={brand.nama}
+          actions={
+            <>
+              <ExportPDFButton
+                targetId="export-area-konten"
+                fileName={`Bisnis_${brand.nama}_${activeTab}.pdf`}
+                title={`Bisnis - ${brand.nama}`}
+              />
+              <button className="btn btn-ghost btn-sm text-stone-400 hover:text-stone-800" onClick={() => { setEditNamaDraft(null); setEditMode(true); }} title="Edit Nama"><Pencil size={16} /></button>
+              <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={() => setConfirmHapusBrand(true)} title="Hapus Brand"><Trash2 size={16} /></button>
+            </>
+          }
+        />
+      )}
 
       {confirmHapusBrand && (
         <div className="bg-red-50 border border-red-200 rounded p-3 mb-4" data-html2canvas-ignore="true">
@@ -188,10 +197,6 @@ export default function BisnisBrandPage() {
       </div>
 
       <div id="export-area-konten">
-        <div className="flex justify-end mb-4" data-html2canvas-ignore="true">
-          <ExportPDFButton targetId="export-area-konten" fileName={`Bisnis_${brand.nama}_${activeTab}.pdf`} title={`Bisnis - ${brand.nama}`} />
-        </div>
-
         {activeTab === "kalender" && (
           <>
             <KalenderPekerjaan 

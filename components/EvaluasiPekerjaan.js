@@ -668,10 +668,6 @@ export default function EvaluasiPekerjaan({
               </div>
             </div>
 
-            <p className="text-[11px] text-gray-500 leading-relaxed mb-3">
-              Tiap kotak menjelaskan: apa yang dikerjakan, sudah sampai mana, kendalanya apa, dan langkah berikutnya. Ditulis dengan bahasa sehari-hari supaya bisa dibaca divisi lain, manajemen, dan BOD tanpa perlu tahu istilah internal.
-            </p>
-
             {evaluationReports.length === 0 ? (
               <div className="text-center py-10 border-2 border-dashed border-gray-200 rounded-lg">
                 <FileText size={40} className="mx-auto mb-2 text-gray-300"/>

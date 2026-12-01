@@ -8,6 +8,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import ExportPDFButton from "@/components/ExportPDFButton";
+import PageHeader from "@/components/PageHeader";
 import { YOUTUBE_CHANNELS } from "@/lib/youtubeData";
 import { Video, Pencil, Trash2, ArrowRight, Home } from "lucide-react"; // Youtube diganti Video
 
@@ -83,12 +84,22 @@ export default function YouTubePage() {
         </ul>
       </div>
 
-      <div className="flex justify-between items-center mb-6" data-html2canvas-ignore="true">
-        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <Video className="text-primary" size={24} /> YouTube
-        </h1>
-        <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>+ Tambah Channel</button>
-      </div>
+      <PageHeader
+        icon={Video}
+        title="YouTube"
+        actions={
+          <>
+            <ExportPDFButton
+              targetId="export-area-konten"
+              fileName={`YouTube_Channels_${today}.pdf`}
+              title="Daftar Channel YouTube"
+            />
+            <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
+              + Tambah Channel
+            </button>
+          </>
+        }
+      />
 
       {showForm && (
         <div className="card bg-white shadow border border-gray-200 mb-4" data-html2canvas-ignore="true">
@@ -104,10 +115,6 @@ export default function YouTubePage() {
       )}
 
       <div id="export-area-konten">
-        <div className="flex justify-end mb-4" data-html2canvas-ignore="true">
-          <ExportPDFButton targetId="export-area-konten" fileName={`YouTube_Channels_${today}.pdf`} title="Daftar Channel YouTube" />
-        </div>
-
         {channels.length === 0 ? (
           <div className="card bg-white shadow border border-gray-200">
             <div className="card-body p-8 text-center text-gray-400">

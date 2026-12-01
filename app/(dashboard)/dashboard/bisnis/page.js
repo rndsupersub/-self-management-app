@@ -8,6 +8,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import ExportPDFButton from "@/components/ExportPDFButton";
+import PageHeader from "@/components/PageHeader";
 import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_PRIORITAS, DEFAULT_BISNIS_SUMBER, DEFAULT_BISNIS_SECTIONS, DEFAULT_BISNIS_KATEGORI, DEFAULT_BISNIS_VENDOR_KATEGORI, DEFAULT_BISNIS_VENDOR_PERTANYAAN, DEFAULT_BISNIS_VENDOR_TUJUAN, DEFAULT_BISNIS_VENDOR_SATUAN_MOQ, DEFAULT_BISNIS_FIELD_EVALUASI, DEFAULT_BISNIS_FIELD_EVALUASI_VENDOR, DEFAULT_BISNIS_PERIODE_EVALUASI, generateId, migrasiBisnisLama } from "@/lib/bisnisData";
 import { Briefcase, Tag, Pencil, Trash2, ArrowRight, Home } from "lucide-react";
 
@@ -96,18 +97,24 @@ export default function BisnisPage() {
         </div>
       )}
 
+      <PageHeader
+        icon={Briefcase}
+        title="Bisnis"
+        actions={
+          <>
+            <ExportPDFButton
+              targetId="export-area-konten"
+              fileName={`Daftar_Bisnis_${today}.pdf`}
+              title="Daftar Bisnis"
+            />
+            <button className="btn btn-primary btn-sm" onClick={handleBukaForm}>
+              + Tambah Brand
+            </button>
+          </>
+        }
+      />
+
       <div id="export-area-konten">
-        <div className="flex justify-end mb-4" data-html2canvas-ignore="true">
-          <ExportPDFButton targetId="export-area-konten" fileName={`Daftar_Bisnis_${today}.pdf`} title="Daftar Bisnis" />
-        </div>
-
-        <div className="flex flex-wrap justify-between items-center mb-6 gap-2" data-html2canvas-ignore="true">
-          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Briefcase className="text-primary" size={24} /> Bisnis
-          </h1>
-          <button className="btn btn-primary btn-sm" onClick={handleBukaForm}>+ Tambah Brand</button>
-        </div>
-
         {showForm && (
           <div className="card bg-white shadow border border-stone-300 mb-4" data-html2canvas-ignore="true">
             <div className="card-body p-4">

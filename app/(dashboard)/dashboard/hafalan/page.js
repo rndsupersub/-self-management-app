@@ -10,6 +10,7 @@ import KalenderMembaca from "@/components/KalenderMembaca";
 import MurajaahMingguan from "@/components/MurajaahMingguan";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
 import { DEFAULT_TARGET_HARIAN, DEFAULT_JENIS_KESALAHAN, hitungProgressSemuaJuz, hitungTotalHalamanJuz } from "@/lib/hafalanData";
+import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Target, Calendar, RefreshCw, Library } from "lucide-react";
 
 export default function HafalanPage() {
@@ -77,24 +78,29 @@ export default function HafalanPage() {
         </ul>
       </div>
 
-      <div className="flex flex-wrap justify-between items-center mb-6 gap-2" data-html2canvas-ignore="true">
-        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2"><BookOpen className="text-primary" size={24} /> Hafalan Qur&apos;an</h1>
-        <div className="flex items-center gap-2 bg-white rounded px-3 py-2 shadow border border-gray-200">
-          <span className="text-xs font-semibold text-gray-600 flex items-center gap-1"><Target size={14} /> Target Harian:</span>
-          {!editTarget ? (
-            <>
-              <span className="text-sm font-bold text-gray-800">{targetHarian} halaman</span>
-              <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => { setTargetInput(targetHarian); setEditTarget(true); }}>✏️</button>
-            </>
-          ) : (
-            <>
-              <input type="number" min="1" className="input input-bordered input-xs w-16 text-gray-800 bg-white" value={targetInput} onChange={(e) => setTargetInput(e.target.value)} autoFocus />
-              <button className="btn btn-primary btn-xs" onClick={handleSimpanTarget}>✓</button>
-              <button className="btn btn-ghost btn-xs" onClick={() => setEditTarget(false)}>✕</button>
-            </>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        icon={BookOpen}
+        title="Hafalan Qur'an"
+        actions={
+          <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-sm">
+            <span className="flex items-center gap-1 text-xs font-semibold text-stone-600">
+              <Target size={14} /> Target Harian
+            </span>
+            {!editTarget ? (
+              <>
+                <span className="text-sm font-bold text-stone-800">{targetHarian} halaman</span>
+                <button className="btn btn-ghost btn-xs text-stone-500" onClick={() => { setTargetInput(targetHarian); setEditTarget(true); }}>✏️</button>
+              </>
+            ) : (
+              <>
+                <input type="number" min="1" className="input input-bordered input-xs w-16 text-gray-800 bg-white" value={targetInput} onChange={(e) => setTargetInput(e.target.value)} autoFocus />
+                <button className="btn btn-primary btn-xs" onClick={handleSimpanTarget}>✓</button>
+                <button className="btn btn-ghost btn-xs" onClick={() => setEditTarget(false)}>✕</button>
+              </>
+            )}
+          </div>
+        }
+      />
 
       <div className="tabs tabs-boxed bg-white shadow border border-gray-200 mb-4 p-1 w-fit" data-html2canvas-ignore="true">
         <button className={`tab ${activeTab === "membaca" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("membaca")}><Calendar size={16} className="mr-2" /> Kalender Membaca</button>

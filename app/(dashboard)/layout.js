@@ -141,14 +141,9 @@ export default function DashboardLayout({ children }) {
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-stone-900 text-white shadow-sm shadow-stone-900/20">
                 <Brain size={18} />
               </span>
-              <div className="leading-tight">
-                <h1 className="text-sm font-bold tracking-tight text-stone-800 md:text-base">
-                  Self Management
-                </h1>
-                <p className="hidden text-[11px] text-stone-400 sm:block">
-                  Personal OS · satu tempat buat semua progres
-                </p>
-              </div>
+              <h1 className="text-sm font-bold tracking-tight text-stone-800 md:text-base">
+                Self Management
+              </h1>
             </div>
           </div>
 

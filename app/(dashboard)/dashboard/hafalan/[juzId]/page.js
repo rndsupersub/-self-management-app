@@ -10,6 +10,7 @@ import MurajaahMingguan from "@/components/MurajaahMingguan";
 import TalaqyMilestone from "@/components/TalaqyMilestone";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
 import { DEFAULT_JENIS_KESALAHAN, hitungProgressJuz, hitungTotalHalamanJuz } from "@/lib/hafalanData";
+import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Library, Target, RefreshCw, List, ChevronLeft, ChevronRight } from "lucide-react";
 
 export default function HafalanJuzPage() {
@@ -78,16 +79,19 @@ export default function HafalanJuzPage() {
         </ul>
       </div>
 
-      <div className="flex flex-wrap justify-between items-center mb-4 gap-2" data-html2canvas-ignore="true">
-        <div className="flex items-center gap-2">
-          <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => juzPrev && router.push(`/dashboard/hafalan/${juzPrev.id}`)} disabled={!juzPrev}><ChevronLeft size={18} /></button>
-          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2"><Library className="text-primary" size={24} /> {juzData.label}</h1>
-          <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => juzNext && router.push(`/dashboard/hafalan/${juzNext.id}`)} disabled={!juzNext}><ChevronRight size={18} /></button>
-        </div>
-        <select className="select select-bordered select-sm text-gray-800 bg-white" value={juzId} onChange={(e) => router.push(`/dashboard/hafalan/${e.target.value}`)}>
-          {allJuz.map((j) => <option key={j.id} value={j.id}>{j.label}</option>)}
-        </select>
-      </div>
+      <PageHeader
+        icon={Library}
+        title={juzData.label}
+        actions={
+          <>
+            <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => juzPrev && router.push(`/dashboard/hafalan/${juzPrev.id}`)} disabled={!juzPrev}><ChevronLeft size={18} /></button>
+            <select className="select select-bordered select-sm text-gray-800 bg-white" value={juzId} onChange={(e) => router.push(`/dashboard/hafalan/${e.target.value}`)}>
+              {allJuz.map((j) => <option key={j.id} value={j.id}>{j.label}</option>)}
+            </select>
+            <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => juzNext && router.push(`/dashboard/hafalan/${juzNext.id}`)} disabled={!juzNext}><ChevronRight size={18} /></button>
+          </>
+        }
+      />
 
       <div className="card bg-white shadow border border-gray-200 mb-4">
         <div className="card-body p-4">

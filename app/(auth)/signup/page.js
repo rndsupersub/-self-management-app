@@ -215,7 +215,7 @@ export default function Signup() {
                 <input
                   type="text"
                   className="input input-bordered input-sm"
-                  placeholder="Nama lo"
+                  placeholder="Nama panggilan"
                   value={nama}
                   onChange={(e) => setNama(e.target.value)}
                 />

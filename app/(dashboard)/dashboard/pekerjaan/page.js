@@ -7,6 +7,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { DEFAULT_PT, generateId } from "@/lib/pekerjaanData";
+import PageHeader from "@/components/PageHeader";
 import { Building2, Briefcase, Pencil, Trash2, ArrowRight, Home } from "lucide-react";
 
 export default function PekerjaanPage() {
@@ -73,12 +74,15 @@ export default function PekerjaanPage() {
         </ul>
       </div>
 
-      <div className="flex justify-between items-center mb-6" data-html2canvas-ignore="true">
-        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <Briefcase className="text-primary" size={24} /> Pekerjaan
-        </h1>
-        <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>+ Tambah PT</button>
-      </div>
+      <PageHeader
+        icon={Briefcase}
+        title="Pekerjaan"
+        actions={
+          <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
+            + Tambah PT
+          </button>
+        }
+      />
 
       {showForm && (
         <div className="card bg-white shadow border border-gray-200 mb-4" data-html2canvas-ignore="true">

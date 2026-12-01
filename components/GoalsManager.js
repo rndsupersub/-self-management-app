@@ -55,10 +55,6 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
 
   return (
     <div className="space-y-4">
-      <div className="alert alert-info py-2 text-xs flex items-center gap-2">
-        <Target size={16} /> Goal = target keuangan yang lo mau capai. Progress dihitung otomatis dari tabungan yang masuk ke wallet sumber.
-      </div>
-
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-4">

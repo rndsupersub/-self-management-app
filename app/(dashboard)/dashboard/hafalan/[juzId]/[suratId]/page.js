@@ -8,6 +8,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
 import { DEFAULT_JENIS_KESALAHAN, formatTanggal, formatTanggalPendek, getTotalKesalahan, formatKesalahan } from "@/lib/hafalanData";
+import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Library, FileText, Play, Square, Mic, Trash2, CheckCircle2, Clock, Pencil, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react"; // <-- RefreshCw UDAH DITAMBAHIN
 
 // Tanggal lokal (WIB), bukan UTC. Dulu `toISOString()` bikin status hafal yang
@@ -168,13 +169,16 @@ export default function HafalanSuratPage() {
         </ul>
       </div>
 
-      <div className="flex flex-wrap justify-between items-center mb-4 gap-2">
-        <div className="flex items-center gap-2">
-          <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => suratPrev && router.push(`/dashboard/hafalan/${juzId}/${suratPrev.id}`)} disabled={!suratPrev}><ChevronLeft size={18} /></button>
-          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2"><FileText className="text-primary" size={24} /> {suratData.label}</h1>
-          <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => suratNext && router.push(`/dashboard/hafalan/${juzId}/${suratNext.id}`)} disabled={!suratNext}><ChevronRight size={18} /></button>
-        </div>
-      </div>
+      <PageHeader
+        icon={FileText}
+        title={suratData.label}
+        actions={
+          <>
+            <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => suratPrev && router.push(`/dashboard/hafalan/${juzId}/${suratPrev.id}`)} disabled={!suratPrev}><ChevronLeft size={18} /></button>
+            <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => suratNext && router.push(`/dashboard/hafalan/${juzId}/${suratNext.id}`)} disabled={!suratNext}><ChevronRight size={18} /></button>
+          </>
+        }
+      />
 
       <div className="card bg-white shadow border border-gray-200 mb-4">
         <div className="card-body p-4">

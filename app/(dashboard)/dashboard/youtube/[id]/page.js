@@ -8,6 +8,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import KalenderYouTube from "@/components/KalenderYouTube";
 import ExportPDFButton from "@/components/ExportPDFButton";
+import PageHeader from "@/components/PageHeader";
 import { YOUTUBE_CHANNELS, KONTEN_STATUS } from "@/lib/youtubeData";
 import { Video, Home, Calendar, List, Smartphone, Monitor } from "lucide-react";
 
@@ -67,11 +68,17 @@ export default function YouTubeDetailPage() {
         </ul>
       </div>
       
-      <div className="mb-6 flex justify-between items-center" data-html2canvas-ignore="true">
-        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <Video className="text-error" size={24} /> {currentChannel.nama}
-        </h1>
-      </div>
+      <PageHeader
+        icon={Video}
+        title={currentChannel.nama}
+        actions={
+          <ExportPDFButton
+            targetId="export-area-konten"
+            fileName={`YouTube_${currentChannel.nama}_${activeTab}.pdf`}
+            title={`YouTube - ${currentChannel.nama}`}
+          />
+        }
+      />
 
       <div className="tabs tabs-boxed bg-white shadow border border-gray-200 mb-4 p-1 w-fit" data-html2canvas-ignore="true">
         <button className={`tab ${activeTab === "kalender" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("kalender")}>
@@ -83,10 +90,6 @@ export default function YouTubeDetailPage() {
       </div>
 
       <div id="export-area-konten">
-        <div className="flex justify-end mb-4" data-html2canvas-ignore="true">
-          <ExportPDFButton targetId="export-area-konten" fileName={`YouTube_${currentChannel.nama}_${activeTab}.pdf`} title={`YouTube - ${currentChannel.nama}`} />
-        </div>
-
         {activeTab === "kalender" && (
           <KalenderYouTube channelId={channelId} channelNama={currentChannel.nama} logs={logs} onUpdateLog={saveLogsToFirestore} />
         )}

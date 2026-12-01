@@ -13,6 +13,7 @@ import WalletManager from "@/components/WalletManager";
 import GoalsManager from "@/components/GoalsManager";
 import SettingKeuangan from "@/components/SettingKeuangan";
 import ExportPDFButton from "@/components/ExportPDFButton";
+import PageHeader from "@/components/PageHeader";
 import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_KATEGORI, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
 import { Home, Wallet, BarChart3, Pencil, Target, Settings, History } from "lucide-react";
 
@@ -116,9 +117,17 @@ export default function KeuanganPage() {
         </ul>
       </div>
 
-      <div className="flex flex-wrap justify-between items-center mb-4 gap-2" data-html2canvas-ignore="true">
-        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2"><Wallet className="text-primary" size={24}/> Keuangan</h1>
-      </div>
+      <PageHeader
+        icon={Wallet}
+        title="Keuangan"
+        actions={
+          <ExportPDFButton
+            targetId="export-area-konten"
+            fileName={`Keuangan_${activeTab}_${today}.pdf`}
+            title={`Keuangan - ${activeTab}`}
+          />
+        }
+      />
 
       <div className="tabs tabs-boxed bg-white shadow border border-gray-200 mb-4 p-1 w-fit flex-wrap" data-html2canvas-ignore="true">
         <button className={`tab ${activeTab === "dashboard" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("dashboard")}><BarChart3 size={14} className="mr-1"/> Dashboard</button>
@@ -130,10 +139,6 @@ export default function KeuanganPage() {
       </div>
 
       <div id="export-area-konten">
-        <div className="flex justify-end mb-4" data-html2canvas-ignore="true">
-          <ExportPDFButton targetId="export-area-konten" fileName={`Keuangan_${activeTab}_${today}.pdf`} title={`Keuangan - ${activeTab}`} />
-        </div>
-
         {activeTab === "dashboard" && <DashboardKeuangan dompetList={dompetList} goalsList={goalsList} keuanganTransaksi={keuanganTransaksi} setting={setting} kategoriList={kategoriList} />}
         {activeTab === "transaksi" && <KalenderTransaksi keuanganTransaksi={keuanganTransaksi} dompetList={dompetList} kategoriList={kategoriList} onSimpanTransaksi={simpanAksiTransaksi} />}
         {activeTab === "riwayat" && <RiwayatKeuangan keuanganTransaksi={keuanganTransaksi} kategoriList={kategoriList} dompetList={dompetList} />}

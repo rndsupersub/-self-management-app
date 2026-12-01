@@ -9,6 +9,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderOlahraga from "@/components/KalenderOlahraga";
 import EvaluasiMingguan from "@/components/EvaluasiMingguan";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_JENIS_OLAHRAGA, normalisasiJenis } from "@/lib/olahragaData";
+import PageHeader from "@/components/PageHeader";
 import { Activity, Home, Calendar } from "lucide-react";
 
 export default function OlahragaPage() {
@@ -72,16 +73,7 @@ export default function OlahragaPage() {
         </ul>
       </div>
 
-      <div className="flex justify-between items-center mb-4" data-html2canvas-ignore="true">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Activity className="text-primary" size={24} /> Olahraga
-          </h1>
-          <p className="text-xs text-gray-500">
-            Catat olahraga harian, atur sendiri jenis dan targetnya, lalu evaluasi tiap minggu.
-          </p>
-        </div>
-      </div>
+      <PageHeader icon={Activity} title="Olahraga" description="Kalender latihan dan evaluasi mingguan." />
 
       <div className="tabs tabs-boxed bg-white shadow border border-gray-200 mb-4 p-1 w-fit" data-html2canvas-ignore="true">
         <button

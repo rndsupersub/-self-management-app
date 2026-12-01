@@ -1647,28 +1647,41 @@ function SlideBaca({ isi }) {
 function LihatIde({ ide, onKembali, onEdit, onSembunyikan, onHapus }) {
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2" data-html2canvas-ignore="true">
-        <button className="btn btn-ghost btn-sm text-gray-600 flex items-center gap-1" onClick={onKembali}>
-          <ArrowLeft size={16} /> Kembali ke daftar ide
-        </button>
-        <div className="flex flex-wrap items-center justify-end gap-1">
+      {/* Header ini hanya untuk layar. Saat export PDF, judul ide tidak ikut
+          dicetak; yang masuk PDF hanya isi mindmap/gambar/catatan/slide. */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm"
+        data-html2canvas-ignore="true"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            className="btn btn-ghost btn-sm gap-1 px-2 text-stone-600 hover:bg-stone-100"
+            onClick={onKembali}
+            title="Kembali ke daftar ide"
+          >
+            <ArrowLeft size={16} />
+            <span className="hidden sm:inline">Kembali</span>
+          </button>
+          <span className="mx-0.5 h-6 w-px bg-stone-200" />
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600">
+            <Lightbulb size={17} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-semibold tracking-tight text-stone-900 md:text-lg">
+              {ide.judul}
+            </h3>
+            <p className="truncate text-[11px] text-stone-500">
+              {labelTipe(ide.tipe)} · diubah {formatTanggal(ide.updatedAt)}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           {ide.tipe === "slide" && <TombolExportSlide ide={ide} />}
-          <button className="btn btn-ghost btn-sm text-gray-600" onClick={onSembunyikan}>
+          <button className="btn btn-ghost btn-sm text-stone-600" onClick={onSembunyikan}>
             {ide.disembunyikan ? <><Eye size={14} /> Tampilkan</> : <><EyeOff size={14} /> Sembunyikan</>}
           </button>
-          <button className="btn btn-outline btn-sm text-gray-700" onClick={onEdit}><Pencil size={14} /> Edit</button>
+          <button className="btn btn-outline btn-sm text-stone-700" onClick={onEdit}><Pencil size={14} /> Edit</button>
           <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={onHapus}><Trash2 size={14} /> Hapus</button>
-        </div>
-      </div>
-
-      <div className="card bg-white shadow border border-gray-200">
-        <div className="card-body p-4 space-y-1">
-          <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-            <Lightbulb size={20} className="text-amber-500" /> {ide.judul}
-          </h3>
-          <p className="text-xs text-gray-500">
-            {labelTipe(ide.tipe)} · diubah {formatTanggal(ide.updatedAt)}
-          </p>
         </div>
       </div>
 
@@ -1767,7 +1780,7 @@ function EditorIde({ awal, onSimpan, onBatal }) {
 function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus }) {
   const Ikon = IKON_TIPE[ide.tipe] || Lightbulb;
   return (
-    <div className={`rounded-lg border p-3 bg-white ${ide.disembunyikan ? "border-dashed border-gray-300 opacity-70" : "border-gray-200"}`}>
+    <div className={`rounded-xl border bg-white p-3.5 transition hover:border-stone-300 hover:shadow-sm ${ide.disembunyikan ? "border-dashed border-gray-300 opacity-70" : "border-gray-200"}`}>
       <div className="flex items-start justify-between gap-2">
         <button className="flex items-start gap-2 text-left flex-1" onClick={onBuka}>
           <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><Ikon size={16} /></span>
@@ -1863,7 +1876,6 @@ export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "" }) {
               <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
                 <Lightbulb size={18} className="text-amber-500" /> Dump Ideas {brandNama ? `— ${brandNama}` : ""}
               </h3>
-              <p className="text-xs text-gray-500 mt-0.5">Tempat nampung ide mentah: mindmap, papan tulis, sticky notes, atau slide. Simpan dulu, rapikan nanti.</p>
             </div>
             <div className="flex flex-wrap gap-1" data-html2canvas-ignore="true">
               <button className="btn btn-primary btn-sm" onClick={() => ideBaru("mindmap")}><Plus size={14} /> Mindmap</button>
