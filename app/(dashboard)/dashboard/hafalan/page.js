@@ -9,7 +9,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderMembaca from "@/components/KalenderMembaca";
 import MurajaahMingguan from "@/components/MurajaahMingguan";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
-import { DEFAULT_TARGET_HARIAN, DEFAULT_JENIS_KESALAHAN, hitungProgressSemuaJuz, hitungTotalHalamanJuz } from "@/lib/hafalanData";
+import { DEFAULT_TARGET_HARIAN, DEFAULT_JENIS_KESALAHAN, progresJuz } from "@/lib/hafalanData";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Target, Calendar, RefreshCw, Library } from "lucide-react";
 
@@ -22,6 +22,7 @@ export default function HafalanPage() {
   const [hafalanMembaca, setHafalanMembaca] = useState({});
   const [hafalanMurajaah, setHafalanMurajaah] = useState({});
   const [hafalanTalaqy, setHafalanTalaqy] = useState({});
+  const [hafalanSuratSelesai, setHafalanSuratSelesai] = useState({});
   const [jenisKesalahanList, setJenisKesalahanList] = useState(DEFAULT_JENIS_KESALAHAN);
   const [editTarget, setEditTarget] = useState(false);
   const [targetInput, setTargetInput] = useState(DEFAULT_TARGET_HARIAN);
@@ -44,9 +45,10 @@ export default function HafalanPage() {
         if (data.hafalanMembaca) setHafalanMembaca(data.hafalanMembaca);
         if (data.hafalanMurajaah) setHafalanMurajaah(data.hafalanMurajaah);
         if (data.hafalanTalaqy) setHafalanTalaqy(data.hafalanTalaqy);
+        if (data.hafalanSuratSelesai) setHafalanSuratSelesai(data.hafalanSuratSelesai);
         if (data.hafalanJenisKesalahan) setJenisKesalahanList(data.hafalanJenisKesalahan);
       } else {
-        await setDoc(docRef, { hafalanTargetHarian: DEFAULT_TARGET_HARIAN, hafalanJuzAktif: "juz_1", hafalanMembaca: {}, hafalanMurajaah: {}, hafalanTalaqy: {}, hafalanJenisKesalahan: DEFAULT_JENIS_KESALAHAN });
+        await setDoc(docRef, { hafalanTargetHarian: DEFAULT_TARGET_HARIAN, hafalanJuzAktif: "juz_1", hafalanMembaca: {}, hafalanMurajaah: {}, hafalanTalaqy: {}, hafalanSuratSelesai: {}, hafalanJenisKesalahan: DEFAULT_JENIS_KESALAHAN });
       }
       setLoading(false);
     });
@@ -67,7 +69,6 @@ export default function HafalanPage() {
   };
 
   if (loading) return <div className="p-6">Loading...</div>;
-  const progressSemuaJuz = hitungProgressSemuaJuz(hafalanMembaca);
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -88,7 +89,7 @@ export default function HafalanPage() {
             </span>
             {!editTarget ? (
               <>
-                <span className="text-sm font-bold text-stone-800">{targetHarian} halaman</span>
+                <span className="text-sm font-bold text-stone-800">{targetHarian} bagian</span>
                 <button className="btn btn-ghost btn-xs text-stone-500" onClick={() => { setTargetInput(targetHarian); setEditTarget(true); }}>✏️</button>
               </>
             ) : (
@@ -107,16 +108,15 @@ export default function HafalanPage() {
         <button className={`tab ${activeTab === "murajaah" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("murajaah")}><RefreshCw size={16} className="mr-2" /> Murajaah Mingguan</button>
       </div>
 
-      {activeTab === "membaca" && <KalenderMembaca hafalanMembaca={hafalanMembaca} targetHarian={targetHarian} juzAktif={juzAktif} onUpdateMembaca={(u) => { setHafalanMembaca(u); simpanSettings({ hafalanMembaca: u }); }} />}
+      {activeTab === "membaca" && <KalenderMembaca hafalanMembaca={hafalanMembaca} hafalanSuratSelesai={hafalanSuratSelesai} targetHarian={targetHarian} juzAktif={juzAktif} onUpdateMembaca={(u) => { setHafalanMembaca(u); simpanSettings({ hafalanMembaca: u }); }} />}
       {activeTab === "murajaah" && <MurajaahMingguan hafalanMurajaah={hafalanMurajaah} jenisKesalahanList={jenisKesalahanList} onUpdateMurajaah={(u) => { setHafalanMurajaah(u); simpanSettings({ hafalanMurajaah: u }); }} />}
 
       <div className="mt-8">
         <h2 className="text-lg font-bold text-gray-800 mb-3 flex items-center gap-2"><Library size={18} /> Daftar Juz</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {allJuz.map((juz) => {
-            const halamanSelesai = progressSemuaJuz[juz.id] || 0;
-            const totalHalaman = hitungTotalHalamanJuz(juz.id);
-            const pct = totalHalaman > 0 ? Math.min(100, Math.round((halamanSelesai / totalHalaman) * 100)) : 0;
+            const progress = progresJuz(hafalanMembaca, juz.id, hafalanSuratSelesai);
+            const pct = progress.persen;
             const isAktif = juz.id === juzAktif;
 
             return (
@@ -127,8 +127,8 @@ export default function HafalanPage() {
                     {isAktif && <span className="badge badge-primary badge-sm">Aktif</span>}
                   </div>
                   <progress className="progress progress-primary w-full h-2" value={pct} max="100" />
-                  <p className="text-xs text-gray-500 mt-1">{halamanSelesai} / {totalHalaman} halaman ({pct}%)</p>
-                  <p className="text-xs text-gray-500">{juz.children?.length || 0} bagian</p>
+                  <p className="text-xs text-gray-500 mt-1">{progress.selesai} / {progress.total} bagian ({pct}%)</p>
+                  <p className="text-xs text-gray-500">Sampai {progress.terakhir || "-"}</p>
                 </div>
               </div>
             );

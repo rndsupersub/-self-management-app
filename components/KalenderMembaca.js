@@ -1,26 +1,53 @@
 // components/KalenderMembaca.js
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { HOLIDAYS } from "@/lib/holidays";
-import { getSuratListByJuz, hitungHalamanBerikutnya, formatTanggal } from "@/lib/hafalanData";
+import {
+  cariSegmen,
+  formatTanggal,
+  getBagianIdsEntri,
+  getSegmenSelesai,
+  getSuratListByJuz,
+} from "@/lib/hafalanData";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
-import { BookOpen, Calendar, Target, Pin, Trash2, Pencil, Library, FileText, CheckCircle2, Clock, MessageSquare, AlertTriangle, Save, Plus } from "lucide-react";
+import {
+  BookOpen, Calendar, Target, Pin, Trash2, Pencil, Library, FileText,
+  CheckCircle2, Clock, MessageSquare, AlertTriangle, Save, Plus, X,
+} from "lucide-react";
+
+const localDate = (date = new Date()) => {
+  const tahun = date.getFullYear();
+  const bulan = String(date.getMonth() + 1).padStart(2, "0");
+  const hari = String(date.getDate()).padStart(2, "0");
+  return `${tahun}-${bulan}-${hari}`;
+};
 
 export default function KalenderMembaca({
   hafalanMembaca = {},
-  targetHarian = 5,
+  hafalanSuratSelesai = {},
+  targetHarian = 1,
   juzAktif = "juz_1",
   onUpdateMembaca,
 }) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({ juzId: juzAktif, suratId: "", halamanMulai: "", halamanSelesai: "", sudah: false, catatan: "" });
+  const [formData, setFormData] = useState({
+    juzId: juzAktif,
+    mulaiSuratId: "",
+    jumlah: targetHarian || 1,
+    sudah: true,
+    catatan: "",
+  });
   const [errorMsg, setErrorMsg] = useState("");
 
   const hafalanActivity = DEFAULT_ACTIVITIES.find((a) => a.id === "hafalan");
   const allJuz = hafalanActivity?.children || [];
+  const selesaiSet = useMemo(
+    () => getSegmenSelesai(hafalanMembaca, hafalanSuratSelesai),
+    [hafalanMembaca, hafalanSuratSelesai]
+  );
 
   const generateCalendar = () => {
     const year = currentMonth.getFullYear();
@@ -32,8 +59,10 @@ export default function KalenderMembaca({
     const days = [];
     for (let i = 0; i < startDay; i++) days.push(null);
     for (let d = 1; d <= totalDays; d++) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      days.push({ day: d, date: dateStr });
+      days.push({
+        day: d,
+        date: `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+      });
     }
     return days;
   };
@@ -42,44 +71,104 @@ export default function KalenderMembaca({
   const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1));
   const nextYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() + 1, currentMonth.getMonth(), 1));
   const prevYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() - 1, currentMonth.getMonth(), 1));
-  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(now.toISOString().split("T")[0]); };
+  const goToToday = () => {
+    const now = new Date();
+    setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+    setSelectedDate(localDate(now));
+  };
   const handleMonthChange = (e) => setCurrentMonth(new Date(currentMonth.getFullYear(), parseInt(e.target.value), 1));
   const handleYearChange = (e) => setCurrentMonth(new Date(parseInt(e.target.value), currentMonth.getMonth(), 1));
 
-  const handleDateClick = (date) => {
-    if (date === selectedDate) { setSelectedDate(null); setShowForm(false); return; }
-    setSelectedDate(date); setShowForm(true); setErrorMsg("");
+  const pilihMulaiBerikutnya = (juzId) => {
+    const list = getSuratListByJuz(juzId);
+    return (list.find((s) => !selesaiSet.has(s.id)) || list[0])?.id || "";
+  };
 
-    const existing = hafalanMembaca[date];
-    if (existing) {
-      setFormData({ juzId: existing.juzId || juzAktif, suratId: existing.suratId || "", halamanMulai: existing.halamanMulai || "", halamanSelesai: existing.halamanSelesai || "", sudah: existing.sudah || false, catatan: existing.catatan || "" });
-    } else {
-      const tanggalList = Object.keys(hafalanMembaca || {}).sort();
-      let halamanSaran = { mulai: 1, selesai: targetHarian };
-      if (tanggalList.length > 0) {
-        const terakhir = tanggalList[tanggalList.length - 1];
-        const entryTerakhir = hafalanMembaca[terakhir];
-        if (entryTerakhir?.halamanSelesai) halamanSaran = hitungHalamanBerikutnya(entryTerakhir.halamanSelesai);
-      }
-      setFormData({ juzId: juzAktif, suratId: "", halamanMulai: halamanSaran.mulai, halamanSelesai: halamanSaran.selesai, sudah: false, catatan: "" });
+  const isiFormDari = (entry, juzId = juzAktif) => {
+    const ids = getBagianIdsEntri(entry);
+    const pertama = ids[0] || "";
+    const info = cariSegmen(pertama);
+    const juz = info?.juzId || entry?.juzId || juzId;
+    setFormData({
+      juzId: juz,
+      mulaiSuratId: pertama || pilihMulaiBerikutnya(juz),
+      jumlah: Math.max(1, ids.length || targetHarian || 1),
+      sudah: entry ? entry.sudah !== false : true,
+      catatan: entry?.catatan || "",
+    });
+  };
+
+  const handleDateClick = (date) => {
+    if (date === selectedDate) {
+      setSelectedDate(null);
+      setShowForm(false);
+      return;
     }
+    setSelectedDate(date);
+    setShowForm(true);
+    setErrorMsg("");
+    isiFormDari(hafalanMembaca[date], juzAktif);
   };
 
   const suratListForm = getSuratListByJuz(formData.juzId);
+  const mulaiIndex = Math.max(0, suratListForm.findIndex((s) => s.id === formData.mulaiSuratId));
+  const maksBagian = Math.max(0, suratListForm.length - mulaiIndex);
+  const jumlahDiminta = Math.max(0, parseInt(formData.jumlah, 10) || 0);
+  const jumlahAkhir = Math.min(jumlahDiminta, maksBagian);
+  const bagianBaru = suratListForm.slice(mulaiIndex, mulaiIndex + jumlahAkhir);
+  const labelAwal = cariSegmen(bagianBaru[0]?.id)?.label || "-";
+  const labelAkhir = cariSegmen(bagianBaru[bagianBaru.length - 1]?.id)?.label || "-";
 
   const handleSimpan = () => {
     setErrorMsg("");
-    if (!formData.suratId) { setErrorMsg("Pilih surat dulu."); return; }
-    const mulai = parseInt(formData.halamanMulai);
-    const selesai = parseInt(formData.halamanSelesai);
-    if (!mulai || !selesai) { setErrorMsg("Isi halaman mulai dan selesai."); return; }
-    if (selesai < mulai) { setErrorMsg("Halaman selesai harus lebih besar."); return; }
+    if (!selectedDate) return;
+    if (!formData.mulaiSuratId) {
+      setErrorMsg("Pilih bagian awal dulu.");
+      return;
+    }
+    if (jumlahAkhir < 1) {
+      setErrorMsg("Jumlah bagian minimal 1.");
+      return;
+    }
 
-    onUpdateMembaca({
-      ...hafalanMembaca,
-      [selectedDate]: { juzId: formData.juzId, suratId: formData.suratId, halamanMulai: mulai, halamanSelesai: selesai, sudah: formData.sudah, catatan: formData.catatan, updatedAt: new Date().toISOString() }
-    });
+    const ids = bagianBaru.map((s) => s.id);
+    const info = cariSegmen(ids[0]);
+    const entry = {
+      ...(hafalanMembaca[selectedDate] || {}),
+      juzId: info?.juzId || formData.juzId,
+      bagianIds: ids,
+      jumlahBagian: ids.length,
+      mulaiSuratId: ids[0],
+      selesaiSuratId: ids[ids.length - 1],
+      sudah: formData.sudah,
+      catatan: (formData.catatan || "").trim(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    onUpdateMembaca({ ...hafalanMembaca, [selectedDate]: entry });
     setShowForm(false);
+  };
+
+  const handleHapusBagian = (suratId) => {
+    if (!selectedDate) return;
+    const entry = hafalanMembaca[selectedDate];
+    if (!entry) return;
+    const ids = getBagianIdsEntri(entry).filter((id) => id !== suratId);
+    if (ids.length === 0) {
+      handleHapus();
+      return;
+    }
+    const updated = { ...hafalanMembaca };
+    updated[selectedDate] = {
+      ...entry,
+      bagianIds: ids,
+      jumlahBagian: ids.length,
+      mulaiSuratId: ids[0],
+      selesaiSuratId: ids[ids.length - 1],
+      updatedAt: new Date().toISOString(),
+    };
+    onUpdateMembaca(updated);
+    isiFormDari(updated[selectedDate], formData.juzId);
   };
 
   const handleHapus = () => {
@@ -88,37 +177,36 @@ export default function KalenderMembaca({
     const updated = { ...hafalanMembaca };
     delete updated[selectedDate];
     onUpdateMembaca(updated);
-    setShowForm(false); setSelectedDate(null);
+    setShowForm(false);
+    setSelectedDate(null);
   };
 
   const dayNames = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
   const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const currentYear = new Date().getFullYear();
-  const years = []; for (let y = currentYear - 1; y <= currentYear + 5; y++) years.push(y);
-  const todayStr = new Date().toISOString().split("T")[0];
+  const years = [];
+  for (let y = currentYear - 1; y <= currentYear + 5; y++) years.push(y);
+  const todayStr = localDate();
 
-  const hasEntry = (date) => !!hafalanMembaca[date];
   const selectedEntry = selectedDate ? hafalanMembaca[selectedDate] : null;
-
-  const getSuratLabel = (suratId) => {
-    for (const juz of allJuz) {
-      const found = juz.children?.find((s) => s.id === suratId);
-      if (found) return found.label;
-    }
-    return suratId;
-  };
+  const selectedIds = getBagianIdsEntri(selectedEntry);
+  const getSuratLabel = (suratId) => cariSegmen(suratId)?.label || suratId;
 
   return (
     <div className="space-y-4">
       <div className="alert alert-info py-2 text-xs flex items-center gap-2">
-        <Target size={16} /> Target: <strong>{targetHarian} halaman/hari</strong>. Klik tanggal untuk input hafalan.
+        <Target size={16} />
+        <span>
+          Target: <strong>{targetHarian} bagian/hari</strong> (1 bagian = satu potongan; umumnya 5 ayat).
+          Bisa lebih banyak, lebih sedikit, atau kosong — yang penting tetap tercatat.
+        </span>
       </div>
 
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
             <div className="flex items-center gap-1">
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevYear} title="Tahun sebelumnya">«</button>
+              <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevYear} title="Tahun sebelumnya">Â«</button>
               <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevMonth} title="Bulan sebelumnya">‹</button>
             </div>
             <div className="flex items-center gap-2">
@@ -131,7 +219,7 @@ export default function KalenderMembaca({
             </div>
             <div className="flex items-center gap-1">
               <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextMonth} title="Bulan berikutnya">›</button>
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextYear} title="Tahun berikutnya">»</button>
+              <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextYear} title="Tahun berikutnya">Â»</button>
             </div>
           </div>
 
@@ -148,7 +236,7 @@ export default function KalenderMembaca({
               if (!item) return <div key={idx} className="aspect-square" />;
               const isSelected = item.date === selectedDate;
               const isToday = item.date === todayStr;
-              const adaEntry = hasEntry(item.date);
+              const jumlahHari = getBagianIdsEntri(hafalanMembaca[item.date]).length;
               const holiday = HOLIDAYS[item.date];
               const isHolidayDate = !!holiday;
 
@@ -160,7 +248,11 @@ export default function KalenderMembaca({
               return (
                 <button key={item.date} className={`aspect-square rounded border ${boxClass} relative transition text-sm`} onClick={() => handleDateClick(item.date)} title={holiday || ""}>
                   <span className="absolute top-1 left-2">{item.day}</span>
-                  {adaEntry && <span className={`absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full ${hafalanMembaca[item.date]?.sudah ? "bg-green-500" : "bg-orange-500"}`} />}
+                  {jumlahHari > 0 && (
+                    <span className={`absolute bottom-1 right-1 min-w-4 rounded-full px-1 text-center text-[9px] font-bold text-white ${hafalanMembaca[item.date]?.sudah === false ? "bg-orange-500" : "bg-green-500"}`}>
+                      {jumlahHari}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -170,8 +262,8 @@ export default function KalenderMembaca({
             <div className="flex items-center gap-1"><span className="w-4 h-4 rounded bg-error border border-error" /><span>Libur Nasional</span></div>
             <div className="flex items-center gap-1"><span className="w-4 h-4 rounded bg-yellow-50 border border-yellow-300" /><span>Hari Ini</span></div>
             <div className="flex items-center gap-1"><span className="w-4 h-4 rounded bg-stone-200 border-2 border-stone-800" /><span>Tanggal Dipilih</span></div>
-            <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500" /><span>Sudah Hafal</span></div>
-            <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500" /><span>Belum Selesai</span></div>
+            <div className="flex items-center gap-1"><span className="w-4 h-4 rounded-full bg-green-500" /><span>Bagian sudah</span></div>
+            <div className="flex items-center gap-1"><span className="w-4 h-4 rounded-full bg-orange-500" /><span>Belum selesai</span></div>
           </div>
         </div>
       </div>
@@ -181,43 +273,96 @@ export default function KalenderMembaca({
           <div className="card-body p-4">
             <div className="flex justify-between items-center mb-3">
               <h3 className="text-base font-bold text-gray-800 flex items-center gap-1"><Pin size={16}/> {formatTanggal(selectedDate)}</h3>
-              {selectedEntry && <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={handleHapus}><Trash2 size={14} className="mr-1"/> Hapus</button>}
+              {selectedEntry && <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={handleHapus}><Trash2 size={14} className="mr-1"/> Hapus hari ini</button>}
             </div>
+
+            {selectedEntry && (
+              <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-stone-800">
+                    {selectedIds.length} bagian tercatat
+                  </p>
+                  <span className={`badge badge-sm ${selectedEntry.sudah === false ? "badge-warning" : "badge-success"}`}>
+                    {selectedEntry.sudah === false ? "Belum selesai" : "Sudah hafal"}
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {selectedIds.map((id) => (
+                    <span key={id} className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-0.5 text-[10px] text-stone-700">
+                      {getSuratLabel(id)}
+                      <button className="text-stone-400 hover:text-error" onClick={() => handleHapusBagian(id)} title="Hapus bagian ini"><X size={10} /></button>
+                    </span>
+                  ))}
+                </div>
+                {selectedEntry.catatan && <p className="mt-2 whitespace-pre-wrap text-xs text-gray-600">{selectedEntry.catatan}</p>}
+              </div>
+            )}
 
             {showForm && (
               <div className="bg-stone-100 rounded p-3 space-y-3 border border-stone-200">
-                <p className="text-xs font-semibold text-stone-700 flex items-center gap-1"><Pencil size={14}/> Input Hafalan</p>
-                
+                <p className="text-xs font-semibold text-stone-700 flex items-center gap-1">
+                  <Pencil size={14}/> {selectedEntry ? "Ubah hafalan hari ini" : "Input hafalan"}
+                </p>
+
                 <div>
                   <label className="text-xs font-semibold text-gray-600 mb-1 block flex items-center gap-1"><Library size={14}/> Juz</label>
-                  <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.juzId} onChange={(e) => { setFormData({ ...formData, juzId: e.target.value, suratId: "" }); setErrorMsg(""); }}>
+                  <select
+                    className="select select-bordered select-sm w-full text-gray-800 bg-white"
+                    value={formData.juzId}
+                    onChange={(e) => {
+                      const juzId = e.target.value;
+                      setFormData({ ...formData, juzId, mulaiSuratId: pilihMulaiBerikutnya(juzId) });
+                      setErrorMsg("");
+                    }}
+                  >
                     {allJuz.map((juz) => <option key={juz.id} value={juz.id}>{juz.label}</option>)}
                   </select>
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block flex items-center gap-1"><BookOpen size={14}/> Surat / Bagian</label>
-                  <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.suratId} onChange={(e) => { setFormData({ ...formData, suratId: e.target.value }); setErrorMsg(""); }}>
-                    <option value="">-- Pilih Surat --</option>
-                    {suratListForm.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block flex items-center gap-1"><BookOpen size={14}/> Mulai dari bagian</label>
+                  <select
+                    className="select select-bordered select-sm w-full text-gray-800 bg-white"
+                    value={formData.mulaiSuratId}
+                    onChange={(e) => { setFormData({ ...formData, mulaiSuratId: e.target.value }); setErrorMsg(""); }}
+                  >
+                    {suratListForm.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label} {selesaiSet.has(s.id) ? "✓" : ""}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block flex items-center gap-1"><FileText size={14}/> Halaman (Range)</label>
-                  <div className="flex gap-2 items-center">
-                    <input type="number" min="1" className="input input-bordered input-sm flex-1 text-gray-800 bg-white" placeholder="Mulai" value={formData.halamanMulai} onChange={(e) => setFormData({ ...formData, halamanMulai: e.target.value })} />
-                    <span className="text-gray-600">sampai</span>
-                    <input type="number" min="1" className="input input-bordered input-sm flex-1 text-gray-800 bg-white" placeholder="Selesai" value={formData.halamanSelesai} onChange={(e) => setFormData({ ...formData, halamanSelesai: e.target.value })} />
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block flex items-center gap-1"><FileText size={14}/> Jumlah bagian hari ini</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      className="input input-bordered input-sm w-28 text-gray-800 bg-white"
+                      value={formData.jumlah}
+                      onChange={(e) => setFormData({ ...formData, jumlah: e.target.value })}
+                    />
+                    <span className="text-xs text-gray-500">bagian (1 bagian = satu potongan; umumnya 5 ayat)</span>
                   </div>
-                  {formData.halamanMulai && formData.halamanSelesai && <p className="text-xs text-gray-500 mt-1">= {parseInt(formData.halamanSelesai) - parseInt(formData.halamanMulai) + 1} halaman</p>}
+                  <p className="mt-1 text-xs text-gray-500">
+                    {bagianBaru.length > 0
+                      ? `${labelAwal}${bagianBaru.length > 1 ? ` → ${labelAkhir}` : ""} · ${bagianBaru.length} bagian`
+                      : "Pilih bagian awal dulu."}
+                  </p>
+                  {jumlahDiminta > maksBagian && (
+                    <p className="mt-1 text-[11px] text-amber-700">
+                      Juz ini cuma sisa {maksBagian} bagian. Simpan dulu, lalu tambah dari juz berikutnya kalau perlu.
+                    </p>
+                  )}
                 </div>
 
                 <div>
                   <label className="text-xs font-semibold text-gray-600 mb-1 block flex items-center gap-1"><CheckCircle2 size={14}/> Status</label>
                   <div className="flex gap-2">
-                    <button className={`btn btn-xs flex-1 ${formData.sudah ? "btn-success" : "btn-outline"}`} onClick={() => setFormData({ ...formData, sudah: true })}><CheckCircle2 size={14} className="mr-1"/> Sudah Hafal</button>
-                    <button className={`btn btn-xs flex-1 ${!formData.sudah ? "btn-warning" : "btn-outline"}`} onClick={() => setFormData({ ...formData, sudah: false })}><Clock size={14} className="mr-1"/> Belum Selesai</button>
+                    <button className={`btn btn-xs flex-1 ${formData.sudah ? "btn-success" : "btn-outline"}`} onClick={() => setFormData({ ...formData, sudah: true })}><CheckCircle2 size={14} className="mr-1"/> Sudah hafal</button>
+                    <button className={`btn btn-xs flex-1 ${!formData.sudah ? "btn-warning" : "btn-outline"}`} onClick={() => setFormData({ ...formData, sudah: false })}><Clock size={14} className="mr-1"/> Belum selesai</button>
                   </div>
                 </div>
 
@@ -230,19 +375,8 @@ export default function KalenderMembaca({
 
                 <div className="flex gap-2">
                   <button className="btn btn-primary btn-sm flex-1" onClick={handleSimpan}><Save size={16} className="mr-1"/> Simpan</button>
-                  <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => { setShowForm(false); setSelectedDate(null); }}>Batal</button>
+                  <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setShowForm(false)}>Batal</button>
                 </div>
-              </div>
-            )}
-
-            {!showForm && selectedEntry && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm"><span className="font-semibold text-gray-600 w-32 flex items-center gap-1"><Library size={14}/> Juz:</span><span className="text-gray-800">{allJuz.find((j) => j.id === selectedEntry.juzId)?.label || selectedEntry.juzId}</span></div>
-                <div className="flex items-center gap-2 text-sm"><span className="font-semibold text-gray-600 w-32 flex items-center gap-1"><BookOpen size={14}/> Surat:</span><span className="text-gray-800">{getSuratLabel(selectedEntry.suratId)}</span></div>
-                <div className="flex items-center gap-2 text-sm"><span className="font-semibold text-gray-600 w-32 flex items-center gap-1"><FileText size={14}/> Halaman:</span><span className="text-gray-800">{selectedEntry.halamanMulai}--{selectedEntry.halamanSelesai}</span></div>
-                <div className="flex items-center gap-2 text-sm"><span className="font-semibold text-gray-600 w-32 flex items-center gap-1"><CheckCircle2 size={14}/> Status:</span><span className={`badge badge-sm ${selectedEntry.sudah ? "badge-success" : "badge-warning"}`}>{selectedEntry.sudah ? "Sudah Hafal" : "Belum Selesai"}</span></div>
-                {selectedEntry.catatan && <div className="mt-2"><p className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1"><MessageSquare size={14}/> Catatan:</p><p className="text-sm text-gray-800 whitespace-pre-wrap bg-gray-50 p-2 rounded border border-gray-200">{selectedEntry.catatan}</p></div>}
-                <button className="btn btn-ghost btn-xs text-gray-600 mt-2" onClick={() => { setShowForm(true); setFormData({ juzId: selectedEntry.juzId || juzAktif, suratId: selectedEntry.suratId || "", halamanMulai: selectedEntry.halamanMulai || "", halamanSelesai: selectedEntry.halamanSelesai || "", sudah: selectedEntry.sudah || false, catatan: selectedEntry.catatan || "" }); }}><Pencil size={14} className="mr-1"/> Edit</button>
               </div>
             )}
 
@@ -250,8 +384,16 @@ export default function KalenderMembaca({
               <div className="text-center py-6 text-gray-400">
                 <BookOpen size={32} className="mx-auto mb-2 opacity-50" />
                 <p className="text-sm">Belum ada hafalan di tanggal ini.</p>
-                <button className="btn btn-outline btn-sm mt-3 text-gray-700" onClick={() => setShowForm(true)}><Plus size={16} className="mr-1"/> Input Hafalan</button>
+                <button className="btn btn-outline btn-sm mt-3 text-gray-700" onClick={() => { setShowForm(true); isiFormDari(null, juzAktif); }}>
+                  <Plus size={16} className="mr-1"/> Input Hafalan
+                </button>
               </div>
+            )}
+
+            {!showForm && selectedEntry && (
+              <button className="btn btn-outline btn-sm text-gray-700 mt-2" onClick={() => { setShowForm(true); isiFormDari(selectedEntry, formData.juzId); }}>
+                <Pencil size={14} className="mr-1"/> Edit jumlah / status
+              </button>
             )}
           </div>
         </div>

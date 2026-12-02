@@ -49,7 +49,7 @@ import {
 
 // === TAMBAHAN BARU: Import helper buat reminder proyek ===
 import { REMINDER_PROYEK_CONFIG } from "@/lib/telegramReminderProyek";
-import { cariJuzSurat } from "@/lib/hafalanData";
+import { cariJuzSurat, getSuratListByJuz, getBagianIdsEntri } from "@/lib/hafalanData";
 import { verifyTelegramWebhook } from "@/lib/telegramSecurity";
 import { syncUserToSheets } from "@/lib/sheetsSync";
 import { deriveWalletId, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
@@ -580,7 +580,7 @@ async function handleWizardCallback(firestore, chatId, data, state, userData, me
 
   if (action === "wiz_save") {
     try {
-      await saveWizard(firestore, userData, state);
+      const hasilSimpan = await saveWizard(firestore, userData, state);
       await clearState(firestore, chatId);
 
       // Hafalan: langsung buka mode voice note, biar user nggak perlu nebak
@@ -598,8 +598,9 @@ async function handleWizardCallback(firestore, chatId, data, state, userData, me
         });
       }
 
+      const jumlahTersimpan = hasilSimpan?.jumlahBagian || state.fields?.jumlahBagian || 1;
       const teks = vnInfo
-        ? `<b>✅ Tersimpan!</b>\n\nMenu: <b>${config.label}</b>\n\n🎙️ <b>Sekarang lo bisa langsung kirim voice note</b> buat surat <b>${vnInfo.surat.label}</b>.\nTekan ikon 🎙️ dan rekam hafalan lo — hasilnya muncul di web (Hafalan → surat → Rekaman Hafalan).\n\nMau backup ke Google Sheets juga?`
+        ? `<b>✅ Tersimpan!</b>\n\nMenu: <b>${config.label}</b>\n📖 ${jumlahTersimpan} bagian (1 bagian = satu potongan; umumnya 5 ayat).\n\n🎙️ <b>Sekarang lo bisa langsung kirim voice note</b> buat bagian <b>${vnInfo.surat.label}</b>.\nRekaman masuk ke <b>Rekaman Hafalan</b> surat, <b>bukan</b> ke progress talaqy.\n\nMau backup ke Google Sheets juga?`
         : `<b>✅ Tersimpan!</b>\n\nMenu: <b>${config.label}</b>\n\nData udah masuk ke website. Mau backup ke Google Sheets sekarang?`;
 
       await editTelegramMessage(
@@ -807,18 +808,31 @@ async function saveWizard(firestore, userData, state) {
 
   // HAFALAN
   if (menuId === "hafalan") {
+    const info = cariJuzSurat(f.suratId);
+    if (!info) throw new Error("Surat/bagian nggak ketemu");
+    const daftar = getSuratListByJuz(info.juzId);
+    const mulaiIndex = daftar.findIndex((s) => s.id === f.suratId);
+    if (mulaiIndex < 0) throw new Error("Bagian awal nggak ketemu");
+    const jumlah = Math.max(1, parseInt(f.jumlahBagian) || 1);
+    const idsBaru = daftar.slice(mulaiIndex, mulaiIndex + jumlah).map((s) => s.id);
+
     const membaca = userData.hafalanMembaca || {};
+    const sebelumnya = membaca[todayStr] || {};
+    const idsLama = getBagianIdsEntri(sebelumnya);
+    const bagianIds = [...new Set([...idsLama, ...idsBaru])];
     membaca[todayStr] = {
-      juzId: f.juzId,
-      suratId: f.suratId,
-      halamanMulai: f.halamanMulai || 0,
-      halamanSelesai: f.halamanSelesai || 0,
+      ...sebelumnya,
+      juzId: info.juzId,
+      bagianIds,
+      jumlahBagian: bagianIds.length,
+      mulaiSuratId: bagianIds[0],
+      selesaiSuratId: bagianIds[bagianIds.length - 1],
       sudah: true,
-      catatan: f.catatan || "",
+      catatan: [sebelumnya.catatan, f.catatan].filter(Boolean).join(" · "),
       updatedAt: new Date().toISOString(),
     };
     await userRef.update({ hafalanMembaca: membaca });
-    return;
+    return { jumlahBagian: bagianIds.length };
   }
 
   // YOUTUBE
@@ -1643,7 +1657,7 @@ async function handleTextMessage(firestore, chatId, text, userData, messageId, f
     if (!text.startsWith("/")) {
       await sendTelegramMessage(
         chatId,
-        `🎙️ <b>Mode voice note hafalan</b>\n\n📖 Surat: <b>${state.suratLabel || state.suratId}</b>\n\nKirim voice note (ikon 🎙️) buat simpan rekaman. Ketik /help kalau mau keluar dari mode ini.`
+        `🎙️ <b>Mode voice note hafalan</b>\n\n📖 Bagian: <b>${state.suratLabel || state.suratId}</b>\n\nKirim voice note (ikon 🎙️) buat simpan rekaman. Ketik /help kalau mau keluar dari mode ini.`
       );
       return;
     }
@@ -1743,7 +1757,7 @@ async function handleTextMessage(firestore, chatId, text, userData, messageId, f
     if (!suratId) {
       await sendTelegramMessage(
         chatId,
-        `🎙️ <b>Voice Note Hafalan</b>\n\nKirim VN lewat menu /hafalan (paling gampang), atau pakai format:\n<code>/vn SURAT_ID</code>\n\nContoh: <code>/vn juz30_annaba</code>\n\n<i>ID surat kelihatan di link web: /dashboard/hafalan/juz_30/juz30_annaba</i>`
+        `🎙️ <b>Voice Note Hafalan</b>\n\nVoice note di sini masuk ke <b>Rekaman Hafalan</b> surat, bukan ke talaqy.\n\nKirim VN lewat menu /hafalan (paling gampang), atau pakai format:\n<code>/vn SURAT_ID</code>\n\nContoh: <code>/vn juz30_annaba</code>\n\n<i>ID surat kelihatan di link web: /dashboard/hafalan/juz_30/juz30_annaba</i>`
       );
       return;
     }
@@ -1766,7 +1780,7 @@ async function handleTextMessage(firestore, chatId, text, userData, messageId, f
     });
     await sendTelegramMessage(
       chatId,
-      `🎙️ <b>Siap terima voice note</b>\n\n📖 Surat: <b>${info.surat.label}</b>\n📚 ${info.juzLabel}\n\nSekarang tekan ikon 🎙️ dan kirim rekaman hafalan lo. Bisa kirim beberapa kali.`
+      `🎙️ <b>Siap terima voice note</b>\n\n📖 Bagian: <b>${info.surat.label}</b>\n📚 ${info.juzLabel}\n\nSekarang tekan ikon 🎙️ dan kirim rekaman hafalan lo. Bisa kirim beberapa kali.\nRekaman disimpan di <b>Rekaman Hafalan</b>, bukan talaqy.`
     );
     return;
   }
@@ -2712,7 +2726,7 @@ export async function POST(req) {
         if (!suratId || !juzId) {
           await sendTelegramMessage(
             chatId,
-            `⚠️ <b>Pilih surat dulu.</b>\n\nKetik /hafalan → pilih Juz & Surat → baru kirim voice note.\nAtau langsung: <code>/vn juz30_annaba</code>`
+            `⚠️ <b>Pilih bagian dulu.</b>\n\nKetik /hafalan → pilih Juz & bagian awal → baru kirim voice note.\nAtau langsung: <code>/vn juz30_annaba</code>`
           );
           return NextResponse.json({ ok: true });
         }
@@ -2743,15 +2757,14 @@ export async function POST(req) {
         const suratInfo = cariJuzSurat(suratId);
         await sendTelegramWithButtons(
           chatId,
-          `✅ <b>Voice Note tersimpan!</b>\n\n📖 Surat: <b>${suratInfo?.surat?.label || suratId}</b>\n⏱️ Durasi: ${duration} detik\n📅 ${todayLocal}\n\nBuka web → <b>Hafalan</b> → surat ini → <b>Rekaman Hafalan</b>.\n\nKirim VN lagi kalau mau, atau tekan Selesai.`,
+          `✅ <b>Voice Note tersimpan!</b>\n\n📖 Bagian: <b>${suratInfo?.surat?.label || suratId}</b>\n⏱️ Durasi: ${duration} detik\n📅 ${todayLocal}\n\nBuka web → <b>Hafalan</b> → bagian ini → <b>Rekaman Hafalan</b>.\nRekaman ini tidak mengubah progress talaqy.\n\nKirim VN lagi kalau mau, atau tekan Selesai.`,
           [[{ text: "✅ Selesai", callback_data: "vn_selesai" }]]
         );
         return NextResponse.json({ ok: true });
       } else {
         await sendTelegramMessage(
           chatId,
-          `🎙️ <b>Voice note hafalan</b>\n\nCara paling gampang:\n1. Ketik /hafalan\n2. Pilih Juz & Surat\n3. Setelah tersimpan, langsung kirim voice note\n\nAtau tanpa wizard:\n<code>/vn juz30_annaba</code>\n
-<i>ID surat kelihatan di link web Hafalan.</i>`
+          `🎙️ <b>Voice note hafalan</b>\n\nVoice note masuk ke <b>Rekaman Hafalan</b> per bagian, bukan talaqy.\n\nCara paling gampang:\n1. Ketik /hafalan\n2. Pilih Juz & bagian awal\n3. Isi jumlah bagian (1 bagian = satu potongan; umumnya 5 ayat)\n4. Setelah tersimpan, langsung kirim voice note\n\nAtau tanpa wizard:\n<code>/vn juz30_annaba</code>\n\n<i>ID surat kelihatan di link web Hafalan.</i>`
         );
         return NextResponse.json({ ok: true });
       }

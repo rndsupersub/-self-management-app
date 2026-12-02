@@ -9,7 +9,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import MurajaahMingguan from "@/components/MurajaahMingguan";
 import TalaqyMilestone from "@/components/TalaqyMilestone";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
-import { DEFAULT_JENIS_KESALAHAN, hitungProgressJuz, hitungTotalHalamanJuz } from "@/lib/hafalanData";
+import { DEFAULT_JENIS_KESALAHAN, getSegmenSelesai, progresJuz } from "@/lib/hafalanData";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Library, Target, RefreshCw, List, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -20,6 +20,7 @@ export default function HafalanJuzPage() {
   const [hafalanMembaca, setHafalanMembaca] = useState({});
   const [hafalanMurajaah, setHafalanMurajaah] = useState({});
   const [hafalanTalaqy, setHafalanTalaqy] = useState({});
+  const [hafalanSuratSelesai, setHafalanSuratSelesai] = useState({});
   const [jenisKesalahanList, setJenisKesalahanList] = useState(DEFAULT_JENIS_KESALAHAN);
 
   const router = useRouter();
@@ -45,6 +46,7 @@ export default function HafalanJuzPage() {
         if (data.hafalanMembaca) setHafalanMembaca(data.hafalanMembaca);
         if (data.hafalanMurajaah) setHafalanMurajaah(data.hafalanMurajaah);
         if (data.hafalanTalaqy) setHafalanTalaqy(data.hafalanTalaqy);
+        if (data.hafalanSuratSelesai) setHafalanSuratSelesai(data.hafalanSuratSelesai);
         if (data.hafalanJenisKesalahan) setJenisKesalahanList(data.hafalanJenisKesalahan);
       }
       setLoading(false);
@@ -57,14 +59,16 @@ export default function HafalanJuzPage() {
     await setDoc(doc(db, "users", user.uid), updates, { merge: true });
   };
 
-  const halamanSelesai = useMemo(() => hitungProgressJuz(hafalanMembaca, juzId), [hafalanMembaca, juzId]);
-  const totalHalaman = hitungTotalHalamanJuz(juzId);
-  const persen = totalHalaman > 0 ? Math.min(100, Math.round((halamanSelesai / totalHalaman) * 100)) : 0;
+  const progress = useMemo(
+    () => progresJuz(hafalanMembaca, juzId, hafalanSuratSelesai),
+    [hafalanMembaca, juzId, hafalanSuratSelesai]
+  );
+  const selesaiSet = useMemo(
+    () => getSegmenSelesai(hafalanMembaca, hafalanSuratSelesai),
+    [hafalanMembaca, hafalanSuratSelesai]
+  );
 
-  const getStatusSurat = (suratId) => {
-    const entries = Object.values(hafalanMembaca || {});
-    return !!entries.find((e) => e.suratId === suratId && e.sudah === true);
-  };
+  const getStatusSurat = (suratId) => selesaiSet.has(suratId);
 
   if (loading) return <div className="p-6">Loading...</div>;
   if (!juzData) return <div className="p-6 text-center">Juz tidak ditemukan.</div>;
@@ -97,10 +101,11 @@ export default function HafalanJuzPage() {
         <div className="card-body p-4">
           <div className="flex justify-between items-center mb-2">
             <h3 className="text-sm font-bold text-gray-800">Progress Juz</h3>
-            <span className="badge badge-primary badge-sm font-bold">{persen}%</span>
+            <span className="badge badge-primary badge-sm font-bold">{progress.persen}%</span>
           </div>
-          <progress className="progress progress-primary w-full h-3" value={persen} max="100" />
-          <p className="text-xs text-gray-500 mt-2">{halamanSelesai} / {totalHalaman} halaman</p>
+          <progress className="progress progress-primary w-full h-3" value={progress.persen} max="100" />
+          <p className="text-xs text-gray-500 mt-2">{progress.selesai} / {progress.total} bagian</p>
+          <p className="text-xs text-gray-500">Selesai sampai {progress.terakhir || "-"}</p>
         </div>
       </div>
 
@@ -128,7 +133,7 @@ export default function HafalanJuzPage() {
         </div>
       )}
       {activeTab === "murajaah" && <MurajaahMingguan hafalanMurajaah={hafalanMurajaah} jenisKesalahanList={jenisKesalahanList} onUpdateMurajaah={(u) => { setHafalanMurajaah(u); simpanSettings({ hafalanMurajaah: u }); }} />}
-      {activeTab === "talaqy" && <TalaqyMilestone juzId={juzId} hafalanMembaca={hafalanMembaca} hafalanTalaqy={hafalanTalaqy} jenisKesalahanList={jenisKesalahanList} onUpdateTalaqy={(u) => { setHafalanTalaqy(u); simpanSettings({ hafalanTalaqy: u }); }} />}
+      {activeTab === "talaqy" && <TalaqyMilestone juzId={juzId} hafalanMembaca={hafalanMembaca} hafalanSuratSelesai={hafalanSuratSelesai} hafalanTalaqy={hafalanTalaqy} jenisKesalahanList={jenisKesalahanList} onUpdateTalaqy={(u) => { setHafalanTalaqy(u); simpanSettings({ hafalanTalaqy: u }); }} />}
     </div>
   );
 }

@@ -239,8 +239,8 @@ export default function MurajaahMingguan({
       {/* REMINDER */}
       <div className="alert alert-warning py-2 text-xs">
         <span>
-          📌 Murajaah diisi mingguan. Rekam voice note, kirim ke Telegram bot
-          (nanti), catat kesalahan (harakaat, lupa ayat, dll).
+          📌 Murajaah dicatat mingguan, terpisah dari progress surat dan talaqy.
+          Isi jumlah halaman/bagian yang diulang, kesalahan, dan catatan.
         </span>
       </div>
 
@@ -470,26 +470,6 @@ export default function MurajaahMingguan({
               </div>
             </div>
 
-            {/* Voice Note URL */}
-            <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                🎙️ Link Voice Note (Telegram)
-              </label>
-              <input
-                type="url"
-                className="input input-bordered input-sm w-full text-gray-800 bg-white"
-                placeholder="https://telegra.ph/file/... (nanti otomatis dari Telegram)"
-                value={formData.voiceNoteUrl}
-                onChange={(e) =>
-                  setFormData({ ...formData, voiceNoteUrl: e.target.value })
-                }
-              />
-              <p className="text-[10px] text-gray-500 mt-1">
-                📸 Nanti otomatis keisi kalau lo kirim voice note ke Telegram
-                bot.
-              </p>
-            </div>
-
             {/* Kesalahan */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
@@ -604,7 +584,7 @@ export default function MurajaahMingguan({
                           rel="noopener noreferrer"
                           className="text-xs link link-primary mt-1 inline-block"
                         >
-                          🎙️ Voice Note
+                          🎙️ Rekaman murajaah (lama)
                         </a>
                       )}
                     </div>

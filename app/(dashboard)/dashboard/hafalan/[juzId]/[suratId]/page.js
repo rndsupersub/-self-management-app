@@ -1,4 +1,4 @@
-// app/(dashboard)/dashboard/hafalan/[juzId]/[suratId]/page.js
+﻿// app/(dashboard)/dashboard/hafalan/[juzId]/[suratId]/page.js
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
@@ -7,27 +7,16 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
-import { DEFAULT_JENIS_KESALAHAN, formatTanggal, formatTanggalPendek, getTotalKesalahan, formatKesalahan } from "@/lib/hafalanData";
+import { formatTanggalPendek, getBagianIdsEntri, getSegmenSelesai, cariSegmen } from "@/lib/hafalanData";
 import PageHeader from "@/components/PageHeader";
-import { BookOpen, Home, Library, FileText, Play, Square, Mic, Trash2, CheckCircle2, Clock, Pencil, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react"; // <-- RefreshCw UDAH DITAMBAHIN
-
-// Tanggal lokal (WIB), bukan UTC. Dulu `toISOString()` bikin status hafal yang
-// ditandai jam 00:00–06:59 WIB tercatat di tanggal kemarin.
-function tanggalLokal() {
-  const d = new Date();
-  const tahun = d.getFullYear();
-  const bulan = String(d.getMonth() + 1).padStart(2, "0");
-  const hari = String(d.getDate()).padStart(2, "0");
-  return `${tahun}-${bulan}-${hari}`;
-}
+import { BookOpen, Home, Library, FileText, Play, Square, Mic, Trash2, CheckCircle2, Clock, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
 
 export default function HafalanSuratPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [hafalanMembaca, setHafalanMembaca] = useState({});
-  const [hafalanMurajaah, setHafalanMurajaah] = useState({});
+  const [hafalanSuratSelesai, setHafalanSuratSelesai] = useState({});
   const [hafalanVoiceNotes, setHafalanVoiceNotes] = useState({});
-  const [jenisKesalahanList, setJenisKesalahanList] = useState(DEFAULT_JENIS_KESALAHAN);
   const [catatanSurat, setCatatanSurat] = useState("");
   const [editCatatan, setEditCatatan] = useState(false);
   const [catatanInput, setCatatanInput] = useState("");
@@ -58,9 +47,8 @@ export default function HafalanSuratPage() {
       if (docSnap.exists()) {
         const data = docSnap.data();
         if (data.hafalanMembaca) setHafalanMembaca(data.hafalanMembaca);
-        if (data.hafalanMurajaah) setHafalanMurajaah(data.hafalanMurajaah);
+        if (data.hafalanSuratSelesai) setHafalanSuratSelesai(data.hafalanSuratSelesai);
         if (data.hafalanVoiceNotes) setHafalanVoiceNotes(data.hafalanVoiceNotes);
-        if (data.hafalanJenisKesalahan) setJenisKesalahanList(data.hafalanJenisKesalahan);
         const catatanMap = data.hafalanCatatanSurat || {};
         setCatatanSurat(catatanMap[suratId] || "");
         setCatatanInput(catatanMap[suratId] || "");
@@ -86,17 +74,12 @@ export default function HafalanSuratPage() {
   };
 
   const handleToggleHafal = async () => {
-    const entries = Object.entries(hafalanMembaca || {});
-    const found = entries.find((e) => e[1]?.suratId === suratId && e[1]?.sudah === true);
-    const updated = { ...hafalanMembaca };
-    if (found) {
-      updated[found[0]] = { ...found[1], sudah: false };
-    } else {
-      const today = tanggalLokal();
-      updated[today] = updated[today] ? { ...updated[today], suratId, juzId, sudah: true } : { juzId, suratId, halamanMulai: 0, halamanSelesai: 0, sudah: true, catatan: "", updatedAt: new Date().toISOString() };
-    }
-    setHafalanMembaca(updated);
-    await simpanSettings({ hafalanMembaca: updated });
+    const updated = {
+      ...hafalanSuratSelesai,
+      [suratId]: !sudahHafal,
+    };
+    setHafalanSuratSelesai(updated);
+    await simpanSettings({ hafalanSuratSelesai: updated });
   };
 
   const handleHapusVN = async (vnId) => {
@@ -150,9 +133,15 @@ export default function HafalanSuratPage() {
 
   useEffect(() => () => stopAudio(), []);
 
-  const sudahHafal = useMemo(() => Object.values(hafalanMembaca || {}).some((e) => e.suratId === suratId && e.sudah === true), [hafalanMembaca, suratId]);
-  const riwayatMembaca = useMemo(() => Object.entries(hafalanMembaca || {}).map(([tgl, e]) => ({ tanggal: tgl, ...e })).filter((e) => e.suratId === suratId).sort((a, b) => b.tanggal.localeCompare(a.tanggal)), [hafalanMembaca, suratId]);
-  const riwayatMurajaah = useMemo(() => Object.entries(hafalanMurajaah || {}).map(([tgl, e]) => ({ tanggal: tgl, ...e })).filter((e) => e.suratId === suratId).sort((a, b) => b.tanggal.localeCompare(a.tanggal)), [hafalanMurajaah, suratId]);
+  const sudahHafal = getSegmenSelesai(hafalanMembaca, hafalanSuratSelesai).has(suratId);
+  const riwayatMembaca = useMemo(
+    () =>
+      Object.entries(hafalanMembaca || {})
+        .map(([tgl, e]) => ({ tanggal: tgl, ...e }))
+        .filter((e) => getBagianIdsEntri(e).includes(suratId))
+        .sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
+    [hafalanMembaca, suratId]
+  );
   const voiceNotesSuratIni = hafalanVoiceNotes?.[suratId] || [];
 
   if (loading) return <div className="p-6">Loading...</div>;
@@ -184,7 +173,7 @@ export default function HafalanSuratPage() {
         <div className="card-body p-4">
           <div className="flex justify-between items-center">
             <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2"><BookOpen size={16} /> Status Hafalan</h3>
-            <span className={`badge badge-sm ${sudahHafal ? "badge-success" : "badge-ghost"}`}>{sudahHafal ? "✅ Sudah Hafal" : "⏳ Belum"}</span>
+            <span className={`badge badge-sm ${sudahHafal ? "badge-success" : "badge-ghost"}`}>{sudahHafal ? "âœ… Sudah Hafal" : "â³ Belum"}</span>
           </div>
           <button className={`btn btn-sm mt-3 ${sudahHafal ? "btn-ghost text-gray-700" : "btn-primary"}`} onClick={handleToggleHafal}>
             {sudahHafal ? <><Clock size={16} className="mr-2"/> Batalkan Status Hafal</> : <><CheckCircle2 size={16} className="mr-2"/> Tandai Sudah Hafal</>}
@@ -218,40 +207,23 @@ export default function HafalanSuratPage() {
           <h3 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-2"><CheckCircle2 size={16} /> Riwayat Membaca ({riwayatMembaca.length})</h3>
           {riwayatMembaca.length === 0 ? <p className="text-xs text-gray-400 italic text-center py-4">Belum ada riwayat membaca.</p> : (
             <div className="space-y-2 max-h-64 overflow-y-auto">
-              {riwayatMembaca.map((entry) => (
-                <div key={entry.tanggal} className="p-2 rounded border border-gray-200 bg-gray-50 flex items-start gap-2">
-                  <div className="flex-1">
-                    <div className="flex justify-between items-center">
-                      <p className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Clock size={14} /> {formatTanggalPendek(entry.tanggal)}</p>
-                      <span className={`badge badge-xs ${entry.sudah ? "badge-success" : "badge-warning"}`}>{entry.sudah ? "Sudah" : "Belum"}</span>
+              {riwayatMembaca.map((entry) => {
+                const ids = getBagianIdsEntri(entry);
+                const label = ids.map((id) => cariSegmen(id)?.label || id).join(", ");
+                return (
+                  <div key={entry.tanggal} className="p-2 rounded border border-gray-200 bg-gray-50 flex items-start gap-2">
+                    <div className="flex-1">
+                      <div className="flex justify-between items-center">
+                        <p className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Clock size={14} /> {formatTanggalPendek(entry.tanggal)}</p>
+                        <span className={`badge badge-xs ${entry.sudah === false ? "badge-warning" : "badge-success"}`}>{entry.sudah === false ? "Belum" : "Sudah"}</span>
+                      </div>
+                      <p className="text-xs text-gray-600 mt-1">{ids.length} bagian Â· {label || "-"}</p>
+                      {entry.catatan && <p className="text-xs text-gray-600 mt-1 whitespace-pre-wrap">{entry.catatan}</p>}
                     </div>
-                    <p className="text-xs text-gray-600 mt-1">Halaman {entry.halamanMulai}--{entry.halamanSelesai}</p>
-                    {entry.catatan && <p className="text-xs text-gray-600 mt-1 whitespace-pre-wrap">{entry.catatan}</p>}
+                    <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => { if(confirm("Hapus?")) { const up = {...hafalanMembaca}; delete up[entry.tanggal]; setHafalanMembaca(up); simpanSettings({hafalanMembaca: up}); } }}><Trash2 size={14} /></button>
                   </div>
-                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => { if(confirm("Hapus?")) { const up = {...hafalanMembaca}; delete up[entry.tanggal]; setHafalanMembaca(up); simpanSettings({hafalanMembaca: up}); } }}><Trash2 size={14} /></button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Riwayat Murajaah */}
-      <div className="card bg-white shadow border border-gray-200 mb-4">
-        <div className="card-body p-4">
-          <h3 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-2"><RefreshCw size={16} /> Riwayat Murajaah ({riwayatMurajaah.length})</h3>
-          {riwayatMurajaah.length === 0 ? <p className="text-xs text-gray-400 italic text-center py-4">Belum ada riwayat murajaah.</p> : (
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {riwayatMurajaah.map((entry) => (
-                <div key={entry.tanggal} className="p-2 rounded border border-gray-200 bg-gray-50 flex items-start gap-2">
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Clock size={14} /> {formatTanggalPendek(entry.tanggal)}</p>
-                    <p className="text-xs text-gray-600 mt-1">Halaman {entry.halamanMulai}--{entry.halamanSelesai}</p>
-                    {getTotalKesalahan(entry.kesalahan) > 0 && <p className="text-xs text-error mt-1">{formatKesalahan(entry.kesalahan)}</p>}
-                  </div>
-                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => { if(confirm("Hapus?")) { const up = {...hafalanMurajaah}; delete up[entry.tanggal]; setHafalanMurajaah(up); simpanSettings({hafalanMurajaah: up}); } }}><Trash2 size={14} /></button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -274,7 +246,7 @@ export default function HafalanSuratPage() {
                     {loadingFileId === vn.id ? "..." : playingId === vn.id ? <Square size={14} /> : <Play size={14} />}
                   </button>
                   <div className="flex-1">
-                    <p className="text-sm text-gray-800 flex items-center gap-1"><Clock size={14} /> {formatTanggalPendek(vn.tanggal)} • {vn.duration} detik</p>
+                    <p className="text-sm text-gray-800 flex items-center gap-1"><Clock size={14} /> {formatTanggalPendek(vn.tanggal)} â€¢ {vn.duration} detik</p>
                   </div>
                   <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleHapusVN(vn.id)}><Trash2 size={14} /></button>
                 </div>

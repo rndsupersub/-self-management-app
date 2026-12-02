@@ -7,8 +7,7 @@ import {
   DEFAULT_JENIS_KESALAHAN,
   formatTanggal,
   formatTanggalPendek,
-  hitungProgressJuz,
-  hitungTotalHalamanJuz,
+  progresJuz,
   getMilestoneStatus,
   getTotalKesalahan,
   formatKesalahan,
@@ -17,6 +16,7 @@ import {
 export default function TalaqyMilestone({
   juzId,
   hafalanMembaca = {},
+  hafalanSuratSelesai = {},
   hafalanTalaqy = {},
   jenisKesalahanList = DEFAULT_JENIS_KESALAHAN,
   onUpdateTalaqy,
@@ -31,19 +31,19 @@ export default function TalaqyMilestone({
   });
   const [errorMsg, setErrorMsg] = useState("");
 
-  // ========== HITUNG PROGRESS JUZ ==========
-  const halamanSelesai = useMemo(() => {
-    return hitungProgressJuz(hafalanMembaca, juzId);
-  }, [hafalanMembaca, juzId]);
+  // ========== PROGRESS BACAAN (KESISAPAN) ==========
+  const progressBacaan = useMemo(() => {
+    return progresJuz(hafalanMembaca, juzId, hafalanSuratSelesai);
+  }, [hafalanMembaca, juzId, hafalanSuratSelesai]);
 
-  const totalHalaman = hitungTotalHalamanJuz(juzId);
-
-  const { persen, milestones } = useMemo(() => {
-    return getMilestoneStatus(juzId, halamanSelesai);
-  }, [juzId, halamanSelesai]);
+  const { milestones } = useMemo(() => {
+    return getMilestoneStatus(juzId, progressBacaan.selesai);
+  }, [juzId, progressBacaan.selesai]);
 
   // ========== DATA TALAQY JUZ INI ==========
   const talaqyJuz = hafalanTalaqy?.[juzId] || {};
+  const jumlahTalaqy = Object.keys(talaqyJuz).length;
+  const persenTalaqy = Math.min(100, Math.round((jumlahTalaqy / DEFAULT_MILESTONE.length) * 100));
 
   // ========== BUKA FORM ==========
   const handleBukaForm = (milestoneId) => {
@@ -123,29 +123,34 @@ export default function TalaqyMilestone({
       {/* REMINDER */}
       <div className="alert alert-info py-2 text-xs">
         <span>
-          📌 Talaqy diisi per milestone (1/4 juz, 1/2 juz, 1 juz). Rekam voice
-          note, kirim ke Telegram bot, catat kesalahan.
+          📌 Talaqy = setoran ke guru, terpisah dari progress surat. Rekaman
+          voice note Telegram masuk ke <b>Rekaman Hafalan</b> per surat, bukan
+          otomatis ke talaqy. Isi talaqy di sini setelah benar-benar setoran.
         </span>
       </div>
 
-      {/* PROGRESS JUZ */}
+      {/* PROGRESS TALAQY */}
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <div className="flex justify-between items-center mb-2">
             <h3 className="text-sm font-bold text-gray-800">
-              📊 Progress Juz
+              🎯 Progress Talaqy
             </h3>
             <span className="badge badge-primary badge-sm font-bold">
-              {persen}%
+              {persenTalaqy}%
             </span>
           </div>
           <progress
             className="progress progress-primary w-full h-3"
-            value={persen}
+            value={persenTalaqy}
             max="100"
           />
           <p className="text-xs text-gray-500 mt-2">
-            {halamanSelesai} / {totalHalaman} halaman
+            {jumlahTalaqy} / {DEFAULT_MILESTONE.length} milestone talaqy sudah diisi.
+          </p>
+          <p className="text-xs text-gray-500">
+            Kesiapan bacaan: {progressBacaan.selesai} / {progressBacaan.total} bagian ({progressBacaan.persen}%)
+            {progressBacaan.terakhir ? ` · sampai ${progressBacaan.terakhir}` : ""}.
           </p>
         </div>
       </div>
@@ -160,8 +165,10 @@ export default function TalaqyMilestone({
             <div
               key={m.id}
               className={`card shadow border ${
-                m.tercapai
+                sudahDiisi
                   ? "bg-gradient-to-br from-green-50 to-stone-100 border-green-300"
+                  : m.tercapai
+                  ? "bg-amber-50 border-amber-200"
                   : "bg-white border-gray-200"
               }`}
             >
@@ -170,14 +177,18 @@ export default function TalaqyMilestone({
                   <h4 className="text-sm font-bold text-gray-800">
                     🎯 {m.label}
                   </h4>
-                  {m.tercapai && (
+                  {sudahDiisi ? (
                     <span className="text-xs badge badge-success badge-sm">
-                      ✅ Tercapai
+                      ✅ Sudah talaqy
                     </span>
-                  )}
+                  ) : m.tercapai ? (
+                    <span className="text-xs badge badge-warning badge-sm">
+                      Siap
+                    </span>
+                  ) : null}
                 </div>
                 <p className="text-xs text-gray-500 mb-2">
-                  Target: {m.persen}% progress juz
+                  Target bacaan: {m.persen}% juz
                 </p>
 
                 {sudahDiisi ? (
@@ -197,7 +208,7 @@ export default function TalaqyMilestone({
                         rel="noopener noreferrer"
                         className="text-xs link link-primary inline-block"
                       >
-                        🎙️ Voice Note
+                        🎙️ Rekaman talaqy
                       </a>
                     )}
                     <div className="flex gap-1 mt-2">
@@ -222,11 +233,11 @@ export default function TalaqyMilestone({
                     disabled={!m.tercapai}
                     title={
                       !m.tercapai
-                        ? "Milestone belum tercapai"
+                        ? `Bacaan juz belum sampai ${m.persen}%`
                         : "Isi talaqy"
                     }
                   >
-                    {m.tercapai ? "➕ Isi Talaqy" : "🔒 Belum Tercapai"}
+                    {m.tercapai ? "➕ Isi Talaqy" : "🔒 Belum siap"}
                   </button>
                 )}
               </div>
@@ -272,20 +283,21 @@ export default function TalaqyMilestone({
             {/* Voice Note URL */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                🎙️ Link Voice Note (Telegram)
+                🎙️ Link rekaman talaqy (opsional)
               </label>
               <input
                 type="url"
                 className="input input-bordered input-sm w-full text-gray-800 bg-white"
-                placeholder="https://telegra.ph/file/... (nanti otomatis dari Telegram)"
+                placeholder="https://..."
                 value={formData.voiceNoteUrl}
                 onChange={(e) =>
                   setFormData({ ...formData, voiceNoteUrl: e.target.value })
                 }
               />
               <p className="text-[10px] text-gray-500 mt-1">
-                📸 Nanti otomatis keisi kalau lo kirim voice note talaqy ke
-                Telegram bot.
+                Rekaman Telegram otomatis masuk ke <b>Rekaman Hafalan</b> surat,
+                bukan ke talaqy. Isi link ini hanya untuk rekaman setoran talaqy
+                khusus.
               </p>
             </div>
 
@@ -404,7 +416,7 @@ export default function TalaqyMilestone({
                           rel="noopener noreferrer"
                           className="text-xs link link-primary mt-1 inline-block"
                         >
-                          🎙️ Voice Note
+                          🎙️ Rekaman talaqy
                         </a>
                       )}
                     </div>
