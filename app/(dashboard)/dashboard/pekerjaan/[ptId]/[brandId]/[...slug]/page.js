@@ -145,7 +145,7 @@ export default function DetailKegiatanPage() {
             ...p,
             brands: (p.brands || []).map((b) =>
               b.id === brandId
-                ? { ...b, kegiatan: b.kegiatan.filter((k) => k.id !== kegId) }
+                ? { ...b, kegiatan: (b.kegiatan || []).filter((k) => k.id !== kegId) }
                 : b
             ),
           }

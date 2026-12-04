@@ -600,13 +600,15 @@ export default function DetailKegiatan({
                           </p>
                           <p className="text-[11px] text-stone-600 mt-0.5">{saran.alasan}</p>
                           <div className="flex flex-wrap gap-1 mt-1">
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-primary"
-                              onClick={() => onUpdate(kegiatan.id, { vendorId: saran.vendor.id, vendorMode: "manual" })}
-                            >
-                              {vendorTerkait ? `Ganti ke ${saran.vendor.nama}` : `Hubungkan ke ${saran.vendor.nama}`}
-                            </button>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-primary"
+                                onClick={() => onUpdate(kegiatan.id, { vendorId: saran.vendor.id, vendorMode: "manual" })}
+                              >
+                                {vendorTerkait ? `Ganti ke ${saran.vendor.nama}` : `Hubungkan ke ${saran.vendor.nama}`}
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="btn btn-xs btn-ghost text-stone-600"
@@ -697,12 +699,14 @@ export default function DetailKegiatan({
           <Info size={13} />
           Section = tempat nyatet kerjaan per tahap (analisis → desain → vendor).
         </p>
-        <button
-          className="btn btn-ghost btn-xs text-gray-600"
-          onClick={bukaKelolaSection}
-        >
-          <Settings size={14} className="mr-1" /> Kelola Section
-        </button>
+        {canEdit && (
+          <button
+            className="btn btn-ghost btn-xs text-gray-600"
+            onClick={bukaKelolaSection}
+          >
+            <Settings size={14} className="mr-1" /> Kelola Section
+          </button>
+        )}
       </div>
 
       {sections.length === 0 && (
@@ -797,30 +801,32 @@ export default function DetailKegiatan({
                                 {cat.updatedAt ? " · diedit" : ""}
                               </p>
                             </div>
-                            <div className="flex gap-1 shrink-0">
-                              <button
-                                className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800"
-                                title="Edit catatan"
-                                onClick={() =>
-                                  setEditCatatan({
-                                    sectionId: section.id,
-                                    catatanId: cat.id,
-                                    teks: cat.teks,
-                                  })
-                                }
-                              >
-                                <Pencil size={12} />
-                              </button>
-                              <button
-                                className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
-                                title="Hapus catatan"
-                                onClick={() =>
-                                  handleHapusCatatan(section.id, cat.id)
-                                }
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
+                            {canEdit && (
+                              <div className="flex gap-1 shrink-0">
+                                <button
+                                  className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800"
+                                  title="Edit catatan"
+                                  onClick={() =>
+                                    setEditCatatan({
+                                      sectionId: section.id,
+                                      catatanId: cat.id,
+                                      teks: cat.teks,
+                                    })
+                                  }
+                                >
+                                  <Pencil size={12} />
+                                </button>
+                                <button
+                                  className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
+                                  title="Hapus catatan"
+                                  onClick={() =>
+                                    handleHapusCatatan(section.id, cat.id)
+                                  }
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -830,28 +836,30 @@ export default function DetailKegiatan({
               )}
 
               {/* Form Tambah Catatan */}
-              <div className="flex gap-2">
-                <textarea
-                  className="textarea textarea-bordered text-sm flex-1 text-gray-800 bg-white"
-                  rows="2"
-                  placeholder={`Tambah catatan ${section.label}...`}
-                  value={formTambah[section.id] || ""}
-                  onChange={(e) =>
-                    setFormTambah({
-                      ...formTambah,
-                      [section.id]: e.target.value,
-                    })
-                  }
-                />
-                <button
-                  className="btn btn-primary btn-sm self-end"
-                  onClick={() => handleTambahCatatan(section.id)}
-                  disabled={!formTambah[section.id]?.trim()}
-                  title="Tambah catatan"
-                >
-                  <Plus size={16} />
-                </button>
-              </div>
+              {canEdit && (
+                <div className="flex gap-2">
+                  <textarea
+                    className="textarea textarea-bordered text-sm flex-1 text-gray-800 bg-white"
+                    rows="2"
+                    placeholder={`Tambah catatan ${section.label}...`}
+                    value={formTambah[section.id] || ""}
+                    onChange={(e) =>
+                      setFormTambah({
+                        ...formTambah,
+                        [section.id]: e.target.value,
+                      })
+                    }
+                  />
+                  <button
+                    className="btn btn-primary btn-sm self-end"
+                    onClick={() => handleTambahCatatan(section.id)}
+                    disabled={!formTambah[section.id]?.trim()}
+                    title="Tambah catatan"
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         );

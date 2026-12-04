@@ -21,7 +21,16 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
 
   const ringkasan = useMemo(() => {
     const totalTarget = goalsData.reduce((s, g) => s + (g.target || 0), 0);
-    const totalTerkumpul = goalsData.reduce((s, g) => s + (g.saldo || 0), 0);
+    // Beberapa goal boleh memakai dompet yang sama. Saldo dompet itu cuma
+    // satu, jadi total terkumpul dihitung unik per dompet (bukan dijumlah
+    // berkali-kali untuk tiap goal).
+    const saldoPerDompet = new Map();
+    goalsData.forEach((g) => {
+      if (!saldoPerDompet.has(g.walletId)) {
+        saldoPerDompet.set(g.walletId, g.saldo || 0);
+      }
+    });
+    const totalTerkumpul = [...saldoPerDompet.values()].reduce((s, n) => s + n, 0);
     const persen = totalTarget > 0 ? Math.round((totalTerkumpul / totalTarget) * 100) : 0;
     const selesai = goalsData.filter((g) => g.persen >= 100).length;
     return { totalTarget, totalTerkumpul, persen, selesai };

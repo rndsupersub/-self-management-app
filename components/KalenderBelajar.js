@@ -8,6 +8,7 @@ import { Target, CheckCircle2, Pencil, Save, X, Link as LinkIcon, Calendar, File
 import FilterMulti from "@/components/FilterMulti";
 import { cocokPilihan, daftarPilihan } from "@/lib/filterMulti";
 import { generateId } from "@/lib/pekerjaanData";
+import { formatTanggalLokal, getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 
 export default function KalenderBelajar({
   kategoriId = "design",
@@ -59,12 +60,18 @@ export default function KalenderBelajar({
   const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1));
   const nextYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() + 1, currentMonth.getMonth(), 1));
   const prevYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() - 1, currentMonth.getMonth(), 1));
-  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(now.toISOString().split("T")[0]); };
+  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(formatTanggalLokal(now)); };
   const handleMonthChange = (e) => setCurrentMonth(new Date(currentMonth.getFullYear(), parseInt(e.target.value), 1));
   const handleYearChange = (e) => setCurrentMonth(new Date(parseInt(e.target.value), currentMonth.getMonth(), 1));
 
   const logDiTanggal = selectedDate ? logHarian[selectedDate] || [] : [];
-  const logDiTanggalByKategori = logDiTanggal.filter((l) => l.kategoriId === kategoriId && l.subKategoriId === subKategoriId);
+  const logDiTanggalByKategori = logDiTanggal.filter(
+    (l) =>
+      l &&
+      l.kategoriId === kategoriId &&
+      // Di level kategori, semua sub-kategori harus ikut terhitung.
+      (!subKategoriId || l.subKategoriId === subKategoriId)
+  );
 
   const logBulanIni = useMemo(() => {
     const year = currentMonth.getFullYear();
@@ -128,7 +135,7 @@ export default function KalenderBelajar({
     const updated = JSON.parse(JSON.stringify(logHarian || {}));
     if (!updated[selectedDate]) updated[selectedDate] = [];
 
-    const newLog = { id: editingLogId || generateId("log"), kategoriId, subKategoriId: formData.subKategoriId, toolId: formData.toolId, fiturId: formData.fiturId || "", partId: formData.partId || "", catatan: formData.catatan, gdriveUrl: formData.gdriveUrl, telegramMessageId: "", sumber: "kalender", updatedAt: new Date().toISOString() };
+    const newLog = { id: editingLogId || generateId("log"), tanggal: selectedDate, kategoriId, subKategoriId: formData.subKategoriId, toolId: formData.toolId, fiturId: formData.fiturId || "", partId: formData.partId || "", catatan: formData.catatan, gdriveUrl: formData.gdriveUrl, telegramMessageId: "", sumber: "kalender", updatedAt: new Date().toISOString() };
 
     if (editingLogId) updated[selectedDate] = updated[selectedDate].map((l) => (l && l.id === editingLogId) ? newLog : l);
     else updated[selectedDate].push(newLog);
@@ -160,7 +167,7 @@ export default function KalenderBelajar({
   const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const currentYear = new Date().getFullYear();
   const years = []; for (let y = currentYear - 1; y <= currentYear + 5; y++) years.push(y);
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getTanggalHariIniLokal();
 
   const getLogsByDate = (date) => {
     const logs = logHarian[date] || [];

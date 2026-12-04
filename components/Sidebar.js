@@ -21,17 +21,22 @@ import {
   ChevronsLeft,
 } from "lucide-react";
 
-export default function Sidebar({ collapsed, setCollapsed, onCloseMobile }) {
+export default function Sidebar({ menus: menusProp, collapsed, setCollapsed, onCloseMobile }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const [menus, setMenus] = useState(DEFAULT_MENUS);
-  const [loadingMenus, setLoadingMenus] = useState(true);
+  const [menusLokal, setMenusLokal] = useState(DEFAULT_MENUS);
+  const [loadingMenus, setLoadingMenus] = useState(!Array.isArray(menusProp));
+  // Kalau layout sudah mengirim menus, pakai prop langsung supaya rename /
+  // hide / tambah menu langsung kelihatan tanpa reload.
+  const menus = Array.isArray(menusProp) ? menusProp : menusLokal;
 
   useEffect(() => {
+    if (Array.isArray(menusProp)) return;
+
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
-        setMenus(DEFAULT_MENUS);
+        setMenusLokal(DEFAULT_MENUS);
         setLoadingMenus(false);
         return;
       }
@@ -40,24 +45,20 @@ export default function Sidebar({ collapsed, setCollapsed, onCloseMobile }) {
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           const data = docSnap.data();
-          if (Array.isArray(data.menus) && data.menus.length > 0) {
-            setMenus(data.menus);
-          } else {
-            setMenus(DEFAULT_MENUS);
-          }
+          setMenusLokal(Array.isArray(data.menus) && data.menus.length > 0 ? data.menus : DEFAULT_MENUS);
         } else {
-          setMenus(DEFAULT_MENUS);
+          setMenusLokal(DEFAULT_MENUS);
         }
       } catch (err) {
         console.error("[Sidebar] Gagal fetch menus:", err);
-        setMenus(DEFAULT_MENUS);
+        setMenusLokal(DEFAULT_MENUS);
       }
       setLoadingMenus(false);
     });
     return () => unsubscribe();
-  }, []);
+  }, [menusProp]);
 
-  const visibleMenus = menus
+  const visibleMenus = (Array.isArray(menus) ? menus : DEFAULT_MENUS)
     .filter((m) => m.visible !== false)
     .sort((a, b) => (a.order || 0) - (b.order || 0));
 

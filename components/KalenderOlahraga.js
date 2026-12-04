@@ -69,8 +69,11 @@ export default function KalenderOlahraga({
   const prevYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() - 1, currentMonth.getMonth(), 1));
   const goToToday = () => {
     const now = new Date();
+    const tanggal = tanggalLokal(now);
     setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1));
-    setSelectedDate(tanggalLokal(now));
+    setSelectedDate(tanggal);
+    setShowForm(true);
+    setDraft(muatDraft(harian[tanggal]));
   };
 
   const muatDraft = (data) => {

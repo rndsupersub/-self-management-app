@@ -35,6 +35,7 @@ export default function KeuanganPage() {
   const [setting, setSetting] = useState(DEFAULT_SETTING);
   const [sumberPemasukanList, setSumberPemasukanList] = useState(DEFAULT_SUMBER_PEMASUKAN);
   const [kategoriList, setKategoriList] = useState(DEFAULT_KATEGORI);
+  const [simpanError, setSimpanError] = useState("");
 
   const router = useRouter();
 
@@ -61,7 +62,24 @@ export default function KeuanganPage() {
 
   const simpanKeuangan = async (updates) => {
     if (!user) return;
-    await setDoc(doc(db, "users", user.uid), updates, { merge: true });
+    try {
+      await setDoc(doc(db, "users", user.uid), updates, { merge: true });
+      setSimpanError("");
+    } catch (err) {
+      console.error("[keuangan] gagal simpan setting:", err);
+      setSimpanError(`Gagal menyimpan: ${err?.message || "koneksi bermasalah"}. Data di layar disamakan lagi dengan server.`);
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        const data = snap.data() || {};
+        if (data.keuanganDompet) setDompetList(data.keuanganDompet);
+        if (data.keuanganGoals) setGoalsList(data.keuanganGoals);
+        if (data.keuanganSetting) setSetting({ ...DEFAULT_SETTING, ...data.keuanganSetting });
+        if (data.keuanganSumberPemasukan) setSumberPemasukanList(data.keuanganSumberPemasukan);
+        if (data.keuanganKategori) setKategoriList(getKategoriList(data.keuanganKategori));
+      } catch (e) {
+        console.error("[keuangan] gagal ambil ulang setting:", e);
+      }
+    }
   };
 
   // Transaksi disimpan sebagai aksi di dalam transaksi Firestore, dibaca dari
@@ -137,6 +155,10 @@ export default function KeuanganPage() {
         <button className={`tab ${activeTab === "riwayat" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("riwayat")}><History size={14} className="mr-1"/> Riwayat</button>
         <button className={`tab ${activeTab === "setting" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("setting")}><Settings size={14} className="mr-1"/> Setting</button>
       </div>
+
+      {simpanError && (
+        <div className="alert alert-error py-2 mb-4 text-xs" role="alert">{simpanError}</div>
+      )}
 
       <div id="export-area-konten">
         {activeTab === "dashboard" && <DashboardKeuangan dompetList={dompetList} goalsList={goalsList} keuanganTransaksi={keuanganTransaksi} setting={setting} kategoriList={kategoriList} />}

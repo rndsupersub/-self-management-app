@@ -45,7 +45,7 @@ function LabelStatus({ status }) {
 }
 
 // ======================= TAMPILAN BACA =======================
-function LihatBuku({ buku, onKembali, onEdit, onHapus }) {
+function LihatBuku({ buku, onKembali, onEdit, onHapus, canEdit = true }) {
   const data = useMemo(() => normalisasiBuku(buku), [buku]);
   const progres = progresBuku(data);
 
@@ -61,12 +61,16 @@ function LihatBuku({ buku, onKembali, onEdit, onHapus }) {
             fileName={`Buku_${namaAman(data.judul)}.pdf`}
             title={data.judul}
           />
-          <button className="btn btn-outline btn-sm text-gray-700" onClick={onEdit}>
-            <Pencil size={14} /> Edit
-          </button>
-          <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={onHapus}>
-            <Trash2 size={14} /> Hapus
-          </button>
+          {canEdit && (
+            <button className="btn btn-outline btn-sm text-gray-700" onClick={onEdit}>
+              <Pencil size={14} /> Edit
+            </button>
+          )}
+          {canEdit && (
+            <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={onHapus}>
+              <Trash2 size={14} /> Hapus
+            </button>
+          )}
         </div>
       </div>
 
@@ -398,6 +402,7 @@ export default function BukuProyek({
   brand = {},
   vendorList = [],
   kegiatanList = [],
+  canEdit = true,
 }) {
   const [editor, setEditor] = useState(null);
   const [dilihatId, setDilihatId] = useState(null);
@@ -433,11 +438,12 @@ export default function BukuProyek({
       <>
         <LihatBuku
           buku={dilihat}
+          canEdit={canEdit}
           onKembali={() => setDilihatId(null)}
           onEdit={() => setEditor({ mode: "edit", buku: dilihat })}
           onHapus={() => hapus(dilihat)}
         />
-        {editor && (
+        {canEdit && editor && (
           <EditorBuku
             awal={editor.buku}
             brand={brand}
@@ -465,13 +471,15 @@ export default function BukuProyek({
                 selama pengerjaan, dipakai jadi panduan saat produk selesai.
               </p>
             </div>
-            <button
-              className="btn btn-primary btn-sm"
-              onClick={() => setEditor({ mode: "baru", buku: null })}
-              data-html2canvas-ignore="true"
-            >
-              <Plus size={14} /> Buku Baru
-            </button>
+            {canEdit && (
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => setEditor({ mode: "baru", buku: null })}
+                data-html2canvas-ignore="true"
+              >
+                <Plus size={14} /> Buku Baru
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -520,20 +528,24 @@ export default function BukuProyek({
                         <button className="btn btn-outline btn-xs text-gray-700" onClick={() => setDilihatId(b.id)}>
                           <Eye size={12} /> Lihat
                         </button>
-                        <button
-                          className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800"
-                          onClick={() => setEditor({ mode: "edit", buku: b })}
-                          title="Edit"
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
-                          onClick={() => hapus(b)}
-                          title="Hapus"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canEdit && (
+                          <>
+                            <button
+                              className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800"
+                              onClick={() => setEditor({ mode: "edit", buku: b })}
+                              title="Edit"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
+                              onClick={() => hapus(b)}
+                              title="Hapus"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="mt-2 space-y-1">

@@ -9,8 +9,9 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import BelajarUpload from "@/components/BelajarUpload";
 import KaryaMingguan from "@/components/KaryaMingguan";
 import KalenderBelajar from "@/components/KalenderBelajar";
-import { DEFAULT_KATEGORI, DEFAULT_TARGET_HARIAN, WARNA_OPTIONS, findItem, updateItem, addItem, deleteItem, generateId, kategoriPunyaKaryaMingguan, syncLogToMateri, getWarnaStyle, getSubKategoriSiblings } from "@/lib/belajarData";
+import { DEFAULT_KATEGORI, DEFAULT_TARGET_HARIAN, WARNA_OPTIONS, findItem, updateItem, addItem, deleteItem, generateId, kategoriPunyaKaryaMingguan, syncLogToMateri, hapusLogDariMateri, getWarnaStyle, getSubKategoriSiblings } from "@/lib/belajarData";
 import PageHeader from "@/components/PageHeader";
+import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import { BookOpen, Home, Pencil, Trash2, ArrowRight, Palette, Folder, Link, FileText, ChevronRight, CheckCircle2 } from "lucide-react";
 
 export default function BelajarDetailPage() {
@@ -89,6 +90,8 @@ export default function BelajarDetailPage() {
     let newKategori = kategori;
     if ((action === "add" || action === "edit") && log && log.sumber !== "materi" && kategori) {
       newKategori = syncLogToMateri(kategori, log);
+    } else if (action === "delete" && log && log.sumber !== "materi" && kategori) {
+      newKategori = hapusLogDariMateri(kategori, log);
     }
     setLogHarian(newLogHarian);
     if (newKategori !== kategori) setKategori(newKategori);
@@ -107,6 +110,21 @@ export default function BelajarDetailPage() {
   const subKategoriUtama = path[1] || null;
   const punyaKaryaMingguan = kategoriPunyaKaryaMingguan(kategoriUtama);
   const subKategoriSiblings = getSubKategoriSiblings(kategori, kategoriUtama, subKategoriUtama);
+
+  // Deep link ke kategori custom bisa selesai loading setelah effect path
+  // pertama jalan. Validasi tab sekali lagi saat data sudah siap supaya
+  // halaman leaf tidak kosong karena activeTab masih "materi".
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (loading || !item) return;
+    const hasParts = Array.isArray(item.parts) && item.parts.length > 0;
+    const hasFitur = Array.isArray(item.fitur) && item.fitur.length > 0;
+    const isGroup = hasParts || hasFitur;
+    const isLeaf = (level === 4 || level >= 5) && !isGroup;
+    if (isLeaf && activeTab === "materi") setActiveTab("hasil-belajar");
+    else if (!isLeaf && activeTab === "hasil-belajar") setActiveTab("materi");
+  }, [loading, item, activeTab, level]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleTambah = async () => {
     if (!formData.nama.trim() || !item) return;
@@ -350,7 +368,7 @@ export default function BelajarDetailPage() {
           </div>
           {renderTabs([{ id: "hasil-belajar", label: "Hasil Belajar", icon: <CheckCircle2 size={16}/> }, { id: "kalender", label: "Kalender", icon: <FileText size={16}/> }])}
           {activeTab === "hasil-belajar" && (
-            <BelajarUpload item={item} onUpdate={handleUpdateItem} path={path} kategoriId={kategoriUtama} kategoriData={kategori} logHarian={logHarian} onUpdateLog={handleUpdateLog} today={new Date().toISOString().split("T")[0]} mode="hasil-belajar" />
+            <BelajarUpload item={item} onUpdate={handleUpdateItem} path={path} kategoriId={kategoriUtama} kategoriData={kategori} logHarian={logHarian} onUpdateLog={handleUpdateLog} today={getTanggalHariIniLokal()} mode="hasil-belajar" />
           )}
           {activeTab === "kalender" && (
             <KalenderBelajar kategoriId={kategoriUtama} subKategoriId={subKategoriUtama} kategoriData={kategori} logHarian={logHarian} targetHarian={targetHarian} onUpdateLog={handleUpdateLog} onUpdateTarget={handleUpdateTarget} subKategoriSiblings={subKategoriSiblings} onPindahSubKategori={(id) => router.push(`/dashboard/belajar/${kategoriUtama}/${id}`)} />

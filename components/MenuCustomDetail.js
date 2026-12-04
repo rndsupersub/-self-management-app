@@ -7,6 +7,7 @@ import KalenderBelajar from "@/components/KalenderBelajar";
 import BelajarUpload from "@/components/BelajarUpload";
 import KaryaMingguan from "@/components/KaryaMingguan";
 import { WARNA_OPTIONS, getWarnaStyle, findItem, updateItem, addItem, deleteItem, generateId, getSubKategoriSiblings } from "@/lib/belajarData";
+import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 
 export default function MenuCustomDetail({
   customMenu,
@@ -454,7 +455,7 @@ export default function MenuCustomDetail({
             kategoriData={kategoriArr}
             logHarian={logHarian}
             onUpdateLog={handleUpdateLog}
-            today={new Date().toISOString().split("T")[0]}
+            today={getTanggalHariIniLokal()}
             mode="hasil-belajar"
           />
         )}

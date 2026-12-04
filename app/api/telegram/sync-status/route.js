@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { sendTelegramMessage } from "@/lib/telegramData";
+import { sendTelegramMessage, escapeHtml } from "@/lib/telegramData";
 import { REMINDER_CONFIG, todayStr } from "@/lib/telegramReminder";
 
 let adminApp = null;
@@ -65,7 +65,7 @@ export async function POST(req) {
     }
 
     const config = REMINDER_CONFIG[aktivitasId];
-    const label = aktivitasLabel || config?.label || aktivitasId;
+    const label = escapeHtml(aktivitasLabel || config?.label || aktivitasId);
     const emoji = config?.emoji || "📌";
     const tanggal = todayStr();
     const waktuStr = formatJam(waktu || new Date().toISOString());

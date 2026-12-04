@@ -12,6 +12,7 @@ import {
   getTotalKesalahan,
   formatKesalahan,
 } from "@/lib/hafalanData";
+import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 
 export default function TalaqyMilestone({
   juzId,
@@ -24,7 +25,7 @@ export default function TalaqyMilestone({
   const [showForm, setShowForm] = useState(false);
   const [activeMilestone, setActiveMilestone] = useState(null);
   const [formData, setFormData] = useState({
-    tanggal: new Date().toISOString().split("T")[0],
+    tanggal: getTanggalHariIniLokal(),
     voiceNoteUrl: "",
     kesalahan: {},
     catatan: "",
@@ -51,14 +52,14 @@ export default function TalaqyMilestone({
     const existing = talaqyJuz[milestoneId];
     if (existing) {
       setFormData({
-        tanggal: existing.tanggal || new Date().toISOString().split("T")[0],
+        tanggal: existing.tanggal || getTanggalHariIniLokal(),
         voiceNoteUrl: existing.voiceNoteUrl || "",
         kesalahan: existing.kesalahan || {},
         catatan: existing.catatan || "",
       });
     } else {
       setFormData({
-        tanggal: new Date().toISOString().split("T")[0],
+        tanggal: getTanggalHariIniLokal(),
         voiceNoteUrl: "",
         kesalahan: {},
         catatan: "",

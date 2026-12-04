@@ -3,11 +3,12 @@
 
 import { useState, useEffect } from "react";
 import { HOLIDAYS } from "@/lib/holidays";
+import { formatTanggalLokal, getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import { Calendar, ChevronLeft, ChevronRight, Pin, Plus, Pencil, Save, Trash2, Inbox, MousePointerClick, PartyPopper, CheckCircle2, Circle } from "lucide-react";
 
 export default function BisnisCalendar({ user, db, onUpdate, onDelete }) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+  const [selectedDate, setSelectedDate] = useState(getTanggalHariIniLokal());
   const [kegiatan, setKegiatan] = useState({});
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -79,7 +80,7 @@ export default function BisnisCalendar({ user, db, onUpdate, onDelete }) {
   const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1));
   const nextYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() + 1, currentMonth.getMonth(), 1));
   const prevYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() - 1, currentMonth.getMonth(), 1));
-  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(now.toISOString().split("T")[0]); setShowForm(false); setEditingId(null); };
+  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(formatTanggalLokal(now)); setShowForm(false); setEditingId(null); };
   const handleMonthChange = (e) => setCurrentMonth(new Date(currentMonth.getFullYear(), parseInt(e.target.value), 1));
   const handleYearChange = (e) => setCurrentMonth(new Date(parseInt(e.target.value), currentMonth.getMonth(), 1));
 
@@ -87,7 +88,7 @@ export default function BisnisCalendar({ user, db, onUpdate, onDelete }) {
   const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const currentYear = new Date().getFullYear();
   const years = []; for (let y = currentYear - 1; y <= currentYear + 5; y++) years.push(y);
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getTanggalHariIniLokal();
 
   const getHolidaysInMonth = () => {
     const prefix = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, "0")}`;

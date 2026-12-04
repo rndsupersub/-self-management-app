@@ -1,7 +1,7 @@
 // components/EvaluasiPekerjaan.js
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { getPeriodeRange, formatTanggalPendek, normalizeEvaluasiData, analisisKunjunganVendor } from "@/lib/evaluasiData";
 import { narasiKegiatan, narasiRingkasanPeriode, narasiKunjunganVendor, normalizeLaporanData } from "@/lib/laporanData";
 import { Calendar, AlertTriangle, CalendarDays, Pencil, Plus, Save, Trash2, Settings, RefreshCw, List, FileText, Factory, Eye, EyeOff, CheckCircle2, X, Inbox, Link as LinkIcon, Building, ThumbsUp, ThumbsDown, Clock, Monitor, FolderOpen, HelpCircle } from "lucide-react";
@@ -18,11 +18,17 @@ const getTodayLocalDate = () => {
 
 const adjustDate = (dateStr, type, amount) => {
   const [y, m, d] = dateStr.split("-").map(Number);
-  const dateObj = new Date(y, m - 1, d);
-  
-  if (type === "days") dateObj.setDate(dateObj.getDate() + amount);
-  else if (type === "months") dateObj.setMonth(dateObj.getMonth() + amount);
-  else if (type === "years") dateObj.setFullYear(dateObj.getFullYear() + amount);
+  const dateObj = new Date(y, m - 1, 1);
+
+  if (type === "days") {
+    dateObj.setDate(d + amount);
+  } else {
+    if (type === "months") dateObj.setMonth(dateObj.getMonth() + amount);
+    else if (type === "years") dateObj.setFullYear(dateObj.getFullYear() + amount);
+    // Clamp ke hari terakhir bulan tujuan (31 Jan + 1 bulan = 28/29 Feb).
+    const hariTerakhir = new Date(dateObj.getFullYear(), dateObj.getMonth() + 1, 0).getDate();
+    dateObj.setDate(Math.min(d, hariTerakhir));
+  }
 
   const newY = dateObj.getFullYear();
   const newM = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -108,7 +114,7 @@ export default function EvaluasiPekerjaan({
   const periodeAktif = useMemo(() => {
     const def = periodeEvaluasiList.find((p) => p.id === activePeriode);
     if (!def) return null;
-    return getPeriodeRange(def.tipe, selectedDate, def);
+    return getPeriodeRange(def.tipe, selectedDate || getTodayLocalDate(), def);
   }, [activePeriode, selectedDate, periodeEvaluasiList]);
 
   // Rentang yang benar-benar dipakai tab Insight Vendor.
@@ -166,6 +172,15 @@ export default function EvaluasiPekerjaan({
   }, [evaluasiTersimpan]);
 
   const kunciEvaluasi = `${activePeriode}|${key || ""}`;
+
+  // Sembunyikan kotak bersifat per periode. Reset saat pindah periode supaya
+  // kotak yang disembunyikan di periode lain tidak ikut hilang dari tampilan.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setKotakTertutup({});
+    setEditingIndex(null);
+  }, [kunciEvaluasi]);
+  /* eslint-enable react-hooks/set-state-in-effect */
   const evaluationReports = draftEvaluasi?.key === kunciEvaluasi ? draftEvaluasi.list : daftarEvaluasiTersimpan;
   const setEvaluationReports = (next) =>
     setDraftEvaluasi({ key: kunciEvaluasi, list: typeof next === "function" ? next(evaluationReports) : next });
@@ -200,7 +215,7 @@ export default function EvaluasiPekerjaan({
   };
 
   const handleToday = () => { setSelectedDate(getTodayLocalDate()); setEditingIndex(null); };
-  const handleDateChange = (e) => { setSelectedDate(e.target.value); setEditingIndex(null); };
+  const handleDateChange = (e) => { if (!e.target.value) return; setSelectedDate(e.target.value); setEditingIndex(null); };
 
   // Auto-generate evaluasi pekerjaan: menulis kalimat yang bisa dibaca orang
   // luar (manajemen/BOD), bukan cuma "Status: belum" atau daftar tanggal.
@@ -380,7 +395,7 @@ export default function EvaluasiPekerjaan({
   };
 
   const handleEditHistory = (ev) => {
-    const dateToSet = ev.tanggal || ev.tanggalMulai || (ev.key.length === 7 ? `${ev.key}-01` : ev.key);
+    const dateToSet = ev.periodeMulai || ev.tanggal || ev.tanggalMulai || (ev.key.length === 7 ? `${ev.key}-01` : ev.key);
     if (dateToSet) setSelectedDate(dateToSet);
     if (ev.reports) {
       setEvaluationReports(ev.reports);

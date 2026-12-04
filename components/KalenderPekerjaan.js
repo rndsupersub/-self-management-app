@@ -8,7 +8,7 @@ import { Settings, X, Calendar, Info, Pencil, Plus, CheckCircle2, Trash2, ArrowR
 import KelolaLabelKegiatan from "@/components/KelolaLabelKegiatan";
 import FilterMulti from "@/components/FilterMulti";
 import { cocokPilihan, daftarPilihan } from "@/lib/filterMulti";
-import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
+import { getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import { cariSaranVendorKegiatanSemua, vendorEfektifKegiatan, PIC_TANPA_VENDOR, MODE_PIC_TANPA_VENDOR, normalisasiModeTanpaVendor, adalahModeTanpaVendor, infoPIC } from "@/lib/kegiatanVendor";
 
@@ -33,6 +33,7 @@ export default function KalenderPekerjaan({
   onUpdateKategoriList,
   onUpdatePrioritasList,
   onUpdateSumberList,
+  canEdit = true,
 }) {
   // STATE TAMPILAN (KALENDER vs TIME SCHEDULE)
   const [viewMode, setViewMode] = useState("kalender");
@@ -142,6 +143,7 @@ export default function KalenderPekerjaan({
   };
 
   const handleDateClick = (date) => {
+    if (!canEdit) return;
     if (!selectStart) { setSelectStart(date); setSelectEnd(null); setShowForm(false); return; }
     if (!selectEnd && date === selectStart) { setSelectEnd(date); setShowForm(true); return; }
     if (!selectEnd) { setSelectEnd(date); setShowForm(true); return; }
@@ -305,8 +307,10 @@ export default function KalenderPekerjaan({
       const clampedStart = kStart < startDateStr ? startDateStr : kStart;
       const clampedEnd = kEnd > endDateStr ? endDateStr : kEnd;
       
-      const leftDays = Math.ceil((new Date(clampedStart) - start) / (1000 * 60 * 60 * 24));
-      const widthDays = Math.ceil((new Date(clampedEnd) - new Date(clampedStart)) / (1000 * 60 * 60 * 24)) + 1;
+      const mulaiBar = parseTanggalLokal(clampedStart);
+      const selesaiBar = parseTanggalLokal(clampedEnd);
+      const leftDays = Math.round((mulaiBar - start) / (1000 * 60 * 60 * 24));
+      const widthDays = Math.round((selesaiBar - mulaiBar) / (1000 * 60 * 60 * 24)) + 1;
 
       const leftPct = (leftDays / totalDays) * 100;
       let widthPct = (widthDays / totalDays) * 100;
@@ -408,15 +412,19 @@ export default function KalenderPekerjaan({
               <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => { setFilterPrioritas([]); setFilterSumber([]); setFilterKategori([]); setFilterVendor([]); }}><X size={14} /> Reset</button>
             )}
             <div className="ml-auto flex items-center gap-1">
-              <KelolaLabelKegiatan
-                prioritasList={prioritasList}
-                sumberList={sumberList}
-                onUpdatePrioritasList={onUpdatePrioritasList || (() => {})}
-                onUpdateSumberList={onUpdateSumberList || (() => {})}
-              />
-              <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => setShowKelolaKategori(true)} title="Kelola Kategori">
-                <Settings size={14} className="mr-1" /> Kelola Kategori
-              </button>
+              {canEdit && (
+                <KelolaLabelKegiatan
+                  prioritasList={prioritasList}
+                  sumberList={sumberList}
+                  onUpdatePrioritasList={onUpdatePrioritasList || (() => {})}
+                  onUpdateSumberList={onUpdateSumberList || (() => {})}
+                />
+              )}
+              {canEdit && (
+                <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => setShowKelolaKategori(true)} title="Kelola Kategori">
+                  <Settings size={14} className="mr-1" /> Kelola Kategori
+                </button>
+              )}
             </div>
             <span className="text-xs text-gray-400">{filteredKegiatan.length} kegiatan</span>
           </div>
@@ -597,19 +605,23 @@ export default function KalenderPekerjaan({
                                </div>
                              </div>
                             <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" data-html2canvas-ignore="true">
-                              <button 
-                                className={`w-5 h-5 rounded-full flex items-center justify-center transition ${k.status === "selesai" ? "bg-green-500 text-white" : "bg-gray-200 text-gray-500 hover:bg-gray-300"}`}
-                                onClick={() => onToggleStatusKegiatan(k.id)}
-                                title={k.status === "selesai" ? "Tandai Belum Selesai" : "Tandai Selesai"}
-                              >
-                                {k.status === "selesai" ? <CheckCircle2 size={12} /> : <Circle size={12} />}
-                              </button>
-                              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800 px-1 py-0 h-auto" onClick={() => onEditKegiatan(k)} title="Edit">
-                                <Pencil size={12} />
-                              </button>
-                              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error px-1 py-0 h-auto" onClick={() => onDeleteKegiatan(k.id)} title="Hapus">
-                                <Trash2 size={12} />
-                              </button>
+                              {canEdit && (
+                                <>
+                                  <button
+                                    className={`w-5 h-5 rounded-full flex items-center justify-center transition ${k.status === "selesai" ? "bg-green-500 text-white" : "bg-gray-200 text-gray-500 hover:bg-gray-300"}`}
+                                    onClick={() => onToggleStatusKegiatan(k.id)}
+                                    title={k.status === "selesai" ? "Tandai Belum Selesai" : "Tandai Selesai"}
+                                  >
+                                    {k.status === "selesai" ? <CheckCircle2 size={12} /> : <Circle size={12} />}
+                                  </button>
+                                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800 px-1 py-0 h-auto" onClick={() => onEditKegiatan(k)} title="Edit">
+                                    <Pencil size={12} />
+                                  </button>
+                                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error px-1 py-0 h-auto" onClick={() => onDeleteKegiatan(k.id)} title="Hapus">
+                                    <Trash2 size={12} />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -700,7 +712,7 @@ export default function KalenderPekerjaan({
         </div>
       </div>
 
-      {showForm && selectStart && (
+      {canEdit && showForm && selectStart && (
         <div className="card bg-white shadow border border-stone-300" data-html2canvas-ignore="true">
           <div className="card-body p-4">
             <div className="flex justify-between items-center mb-3">
@@ -818,12 +830,16 @@ export default function KalenderPekerjaan({
                     
                     {/* Tombol Aksi di List */}
                     <div className="flex gap-1 shrink-0">
-                      <button className="btn btn-ghost btn-sm text-stone-500 hover:text-stone-800" onClick={() => onEditKegiatan(keg)} title="Edit Kegiatan">
-                        <Pencil size={16} />
-                      </button>
-                      <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={() => onDeleteKegiatan(keg.id)} title="Hapus Kegiatan">
-                        <Trash2 size={16} />
-                      </button>
+                      {canEdit && (
+                        <>
+                          <button className="btn btn-ghost btn-sm text-stone-500 hover:text-stone-800" onClick={() => onEditKegiatan(keg)} title="Edit Kegiatan">
+                            <Pencil size={16} />
+                          </button>
+                          <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={() => onDeleteKegiatan(keg.id)} title="Hapus Kegiatan">
+                            <Trash2 size={16} />
+                          </button>
+                        </>
+                      )}
                       <button className="btn btn-ghost btn-sm text-gray-400 hover:text-primary" onClick={() => onClickKegiatan(keg.id)} title="Buka Detail">
                         <ArrowRight size={16} />
                       </button>

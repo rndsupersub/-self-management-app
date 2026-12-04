@@ -8,6 +8,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderBedahBuku from "@/components/KalenderBedahBuku";
 import { DEFAULT_BEDAH_BUKU, DEFAULT_KATEGORI, generateId, getProgressBuku, getStreak, getTotalHalamanBuku, cekBukuSelesai } from "@/lib/bedahBukuData";
+import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Library, Home, Pencil, Trash2, Calendar, Plus, FileText, Target, Flame, CheckCircle2, User, X, Save } from "lucide-react";
 
@@ -24,7 +25,7 @@ export default function BedahBukuPage() {
     kategoriId: "belajar",
     totalHalaman: "",
     targetPerHari: 10,
-    tanggalMulai: new Date().toISOString().split("T")[0],
+    tanggalMulai: getTanggalHariIniLokal(),
   });
 
   const router = useRouter();
@@ -67,7 +68,7 @@ export default function BedahBukuPage() {
     
     await simpanBedahBuku({ ...bedahBuku, buku: [...bedahBuku.buku, newBuku] });
     setShowForm(false);
-    setFormData({ judul: "", penulis: "", kategoriId: "belajar", totalHalaman: "", targetPerHari: 10, tanggalMulai: new Date().toISOString().split("T")[0] });
+    setFormData({ judul: "", penulis: "", kategoriId: "belajar", totalHalaman: "", targetPerHari: 10, tanggalMulai: getTanggalHariIniLokal() });
   };
 
   const handleHapusBuku = async (bukuId, e) => {

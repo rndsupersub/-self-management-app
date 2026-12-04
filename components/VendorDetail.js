@@ -149,6 +149,7 @@ export default function VendorDetail({
       updatedAt: new Date().toISOString(),
     });
     setShowEditProfil(false);
+    setFormProfil(null);
   };
 
   const resetFormKunjungan = () => {
@@ -220,10 +221,15 @@ export default function VendorDetail({
     // Geser pakai tanggal lokal, bukan toISOString(): di WIB jam 00:00–06:59
     // toISOString() masih tanggal kemarin, jadi periodenya bisa salah bulan.
     const d = parseTanggalLokal(selectedDate) || new Date();
+    const hariAwal = d.getDate();
+    d.setDate(1);
     if (def.tipe === "bulanan") d.setMonth(d.getMonth() + arah);
     else if (def.tipe === "triwulan") d.setMonth(d.getMonth() + arah * 3);
     else if (def.tipe === "semester") d.setMonth(d.getMonth() + arah * 6);
     else if (def.tipe === "tahunan") d.setFullYear(d.getFullYear() + arah);
+    // Clamp: 31 Jan + 1 bulan harus jadi akhir Februari, bukan 3 Maret.
+    const hariTerakhir = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(hariAwal, hariTerakhir));
     setSelectedDate(formatTanggalLokal(d));
   };
 
@@ -348,7 +354,7 @@ export default function VendorDetail({
             <div className="flex gap-1" data-html2canvas-ignore="true">
               {canEdit && (
                 <>
-                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => setShowEditProfil(true)} title="Edit Profil Vendor"><Pencil size={16} /></button>
+                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => { setFormProfil(null); setShowEditProfil(true); }} title="Edit Profil Vendor"><Pencil size={16} /></button>
                   <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => setConfirmHapusVendor(true)} title="Hapus vendor"><Trash2 size={16} /></button>
                 </>
               )}
@@ -371,10 +377,12 @@ export default function VendorDetail({
                 <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(statusInfo.warna)}`}>{statusInfo.label}</span>
                 <span className="text-[10px] text-gray-500">{statusInfo.mode === "manual" ? "manual" : "otomatis"}</span>
               </div>
-              <div className="flex gap-1">
-                <button className={`btn btn-xs ${statusInfo.mode === "otomatis" ? "btn-primary" : "btn-outline"}`} onClick={() => handleUbahModeStatus("otomatis")}>🤖 Otomatis</button>
-                <button className={`btn btn-xs ${statusInfo.mode === "manual" ? "btn-primary" : "btn-outline"}`} onClick={() => handleUbahModeStatus("manual")}>✍️ Manual</button>
-              </div>
+              {canEdit && (
+                <div className="flex gap-1">
+                  <button className={`btn btn-xs ${statusInfo.mode === "otomatis" ? "btn-primary" : "btn-outline"}`} onClick={() => handleUbahModeStatus("otomatis")}>🤖 Otomatis</button>
+                  <button className={`btn btn-xs ${statusInfo.mode === "manual" ? "btn-primary" : "btn-outline"}`} onClick={() => handleUbahModeStatus("manual")}>✍️ Manual</button>
+                </div>
+              )}
             </div>
 
             {statusInfo.skor !== null && (
@@ -398,7 +406,7 @@ export default function VendorDetail({
             <p className="text-[10px] text-gray-600 leading-relaxed">{statusInfo.alasan}</p>
             <p className="text-[10px] text-gray-400">Ambang: Gold ≥{statusInfo.ambang.gold} + minimal {statusInfo.ambang.minimalKunjunganGold} kunjungan, Silver ≥{statusInfo.ambang.silver}, Bronze ≥{statusInfo.ambang.bronze}. Kunjungan berbobot {statusInfo.ambang.bobotKunjungan}%, pertanyaan {statusInfo.ambang.bobotPertanyaan}%.</p>
 
-            {statusInfo.mode === "manual" && (
+            {canEdit && statusInfo.mode === "manual" && (
               <div>
                 <p className="text-[10px] font-semibold text-gray-600 mb-1">Kunci status manual:</p>
                 <div className="flex flex-wrap gap-1">
@@ -458,7 +466,7 @@ export default function VendorDetail({
             </div>
             <div className="flex gap-2 mt-4">
               <button className="btn btn-primary btn-sm flex-1" onClick={handleSimpanProfil}><Save size={16} className="mr-1"/> Simpan Perubahan</button>
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setShowEditProfil(false)}>Batal</button>
+              <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => { setShowEditProfil(false); setFormProfil(null); }}>Batal</button>
             </div>
           </div>
         </div>
@@ -514,11 +522,12 @@ export default function VendorDetail({
           <div className="flex flex-wrap justify-between items-center mb-3 gap-2">
             <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1"><List size={16}/> Pertanyaan Awal Vendor ({pertanyaanAwal.length})</h3>
             <div className="flex gap-1" data-html2canvas-ignore="true">
-              {!showEditPertanyaanAwal ? (
+              {canEdit && !showEditPertanyaanAwal && (
                 <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => { setDraftPertanyaanAwal(pertanyaanAwal.map((q) => ({ ...q }))); setShowEditPertanyaanAwal(true); }}>
                   <Pencil size={14} className="mr-1"/> Edit Jawaban
                 </button>
-              ) : (
+              )}
+              {canEdit && showEditPertanyaanAwal && (
                 <>
                   <button className="btn btn-primary btn-xs" onClick={handleSimpanPertanyaanAwal}><Save size={14} className="mr-1"/> Simpan</button>
                   <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => { setDraftPertanyaanAwal(null); setShowEditPertanyaanAwal(false); }}>Batal</button>
@@ -600,7 +609,7 @@ export default function VendorDetail({
             <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1"><BarChart3 size={16}/> Evaluasi Kinerja Vendor</h3>
             <div className="flex gap-1" data-html2canvas-ignore="true">
               <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => setShowEvalSection(!showEvalSection)}>{showEvalSection ? <><EyeOff size={14} className="mr-1"/> Sembunyikan</> : <><Eye size={14} className="mr-1"/> Tampilkan</>}</button>
-              {!isEditingEval && evalTersimpan && <button className="btn btn-outline btn-xs text-stone-800 border-stone-800" onClick={() => setIsEditingEval(true)}><Pencil size={14} className="mr-1"/> Edit Evaluasi</button>}
+              {canEdit && !isEditingEval && evalTersimpan && <button className="btn btn-outline btn-xs text-stone-800 border-stone-800" onClick={() => setIsEditingEval(true)}><Pencil size={14} className="mr-1"/> Edit Evaluasi</button>}
             </div>
           </div>
 
@@ -627,10 +636,12 @@ export default function VendorDetail({
               </div>
 
               <div className="flex flex-wrap justify-end items-center gap-2 mb-2" data-html2canvas-ignore="true">
-                {isEditingEval && (
+                {canEdit && isEditingEval && (
                   <button className="btn btn-ghost btn-xs text-gray-600" onClick={handleTambahKotak}><Plus size={14} className="mr-1"/> Tambah Kotak</button>
                 )}
-                <button className="btn btn-outline btn-xs text-gray-700" onClick={handleAutoGenerateEval} title="Buat kotak evaluasi otomatis dari log kunjungan: ringkasan periode, hasil tiap kunjungan, penyebab delay, dan langkah berikutnya"><RefreshCw size={14} className="mr-1"/> Auto-generate dari Log Kunjungan</button>
+                {canEdit && (
+                  <button className="btn btn-outline btn-xs text-gray-700" onClick={handleAutoGenerateEval} title="Buat kotak evaluasi otomatis dari log kunjungan: ringkasan periode, hasil tiap kunjungan, penyebab delay, dan langkah berikutnya"><RefreshCw size={14} className="mr-1"/> Auto-generate dari Log Kunjungan</button>
+                )}
               </div>
 
               {evalKotak.length > 0 && (
@@ -657,12 +668,16 @@ export default function VendorDetail({
                             )}
                           </div>
                           <div className="flex gap-1 shrink-0" data-html2canvas-ignore="true">
-                            {sedangEdit ? (
-                              <button className="btn btn-ghost btn-xs text-stone-800" onClick={() => setEditKotakIndex(null)} title="Selesai edit kotak"><CheckCircle2 size={15}/></button>
-                            ) : (
-                              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => setEditKotakIndex(index)} title="Edit kotak"><Pencil size={15}/></button>
+                            {canEdit && (
+                              <>
+                                {sedangEdit ? (
+                                  <button className="btn btn-ghost btn-xs text-stone-800" onClick={() => setEditKotakIndex(null)} title="Selesai edit kotak"><CheckCircle2 size={15}/></button>
+                                ) : (
+                                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => setEditKotakIndex(index)} title="Edit kotak"><Pencil size={15}/></button>
+                                )}
+                                <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleHapusKotak(index)} title="Hapus kotak"><Trash2 size={15}/></button>
+                              </>
                             )}
-                            <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleHapusKotak(index)} title="Hapus kotak"><Trash2 size={15}/></button>
                           </div>
                         </div>
                         {sedangEdit ? (
@@ -703,7 +718,29 @@ export default function VendorDetail({
                 </div>
               )}
 
-              {!isEditingEval && evalTersimpan ? (
+              {!canEdit ? (
+                <div className="space-y-2">
+                  {evalTersimpan ? (
+                    <>
+                      {fieldEvaluasiVendorList.map((field) => (
+                        <div key={field.id} className="rounded border border-stone-200 bg-white p-3">
+                          <p className="text-xs font-semibold text-gray-600 mb-1">{field.label}</p>
+                          {field.tipe === "score" ? (
+                            <p className="text-sm font-semibold text-gray-800">{evalValues[field.id] ?? 5}/10</p>
+                          ) : evalValues[field.id] ? (
+                            <TeksRapi teks={evalValues[field.id]} />
+                          ) : (
+                            <p className="text-xs text-gray-400 italic">Belum diisi.</p>
+                          )}
+                        </div>
+                      ))}
+                      {evalTersimpan?.updatedAt && <p className="text-[10px] text-gray-500 mt-2 italic">Terakhir disimpan: {new Date(evalTersimpan.updatedAt).toLocaleString("id-ID")}</p>}
+                    </>
+                  ) : (
+                    <p className="text-xs text-gray-400 italic text-center py-2">Belum ada evaluasi untuk periode ini.</p>
+                  )}
+                </div>
+              ) : !isEditingEval && evalTersimpan ? (
                 <div className="space-y-2">
                   {fieldEvaluasiVendorList.map((field) => (
                     <div key={field.id} className="rounded border border-stone-200 bg-white p-3">
@@ -759,7 +796,9 @@ export default function VendorDetail({
                           <details key={ev.key} className="border border-gray-200 rounded p-2 bg-white">
                             <summary className="text-sm font-semibold text-gray-800 cursor-pointer flex justify-between items-center">
                               <span className="flex items-center gap-1"><Calendar size={14}/> {ev.label || ev.key}</span>
-                              <button onClick={(e) => { e.preventDefault(); handleHapusHistoryEval(ev.key); }} className="btn btn-ghost btn-xs text-stone-400 hover:text-error" title="Hapus History Periode Ini" data-html2canvas-ignore="true"><Trash2 size={14} /></button>
+                              {canEdit && (
+                                <button onClick={(e) => { e.preventDefault(); handleHapusHistoryEval(ev.key); }} className="btn btn-ghost btn-xs text-stone-400 hover:text-error" title="Hapus History Periode Ini" data-html2canvas-ignore="true"><Trash2 size={14} /></button>
+                              )}
                             </summary>
                             <div className="mt-2 space-y-2">
                               {fieldEvaluasiVendorList.map((f) => {

@@ -140,8 +140,14 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
     if (!editingRiwayat) return;
     const mulai = parseInt(editRiwayatForm.halamanMulai);
     const akhir = parseInt(editRiwayatForm.halamanAkhir);
+    const batasAwal = parseInt(buku.halamanMulai) || 1;
+    const batasAkhir = parseInt(buku.totalHalaman) || 0;
     if (!mulai || !akhir || akhir < mulai) {
       alert("Halaman akhir harus >= halaman mulai.");
+      return;
+    }
+    if (mulai < batasAwal || (batasAkhir > 0 && akhir > batasAkhir)) {
+      alert(`Halaman harus di antara ${batasAwal} dan ${batasAkhir || "akhir buku"}.`);
       return;
     }
 

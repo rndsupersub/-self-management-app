@@ -1,7 +1,7 @@
 // components/LaporanPekerjaan.js
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { formatTanggalPanjang, formatTanggalPendek, getMingguRange, getBulanRange, generateLaporanHarian, generateLaporanMingguan, generateLaporanBulanan, normalizeLaporanData, narasiKegiatan, narasiKunjunganVendor, narasiRingkasanPeriode } from "@/lib/laporanData";
 import { Info, Calendar, Eye, EyeOff, CheckCircle2, RefreshCw, X, Save, List, FileText, ClipboardList, FolderOpen, Loader2, Link as LinkIcon, Settings, Pencil, Trash2, Plus } from "lucide-react";
 
@@ -21,11 +21,18 @@ const getTodayLocalDate = () => {
 
 const adjustDate = (dateStr, type, amount) => {
   const [y, m, d] = dateStr.split("-").map(Number);
-  const dateObj = new Date(y, m - 1, d);
-  
-  if (type === "days") dateObj.setDate(dateObj.getDate() + amount);
-  else if (type === "months") dateObj.setMonth(dateObj.getMonth() + amount);
-  else if (type === "years") dateObj.setFullYear(dateObj.getFullYear() + amount);
+  const dateObj = new Date(y, m - 1, 1);
+
+  if (type === "days") {
+    dateObj.setDate(d + amount);
+  } else {
+    if (type === "months") dateObj.setMonth(dateObj.getMonth() + amount);
+    else if (type === "years") dateObj.setFullYear(dateObj.getFullYear() + amount);
+    // Jangan biarkan 31 Jan + 1 bulan jadi 3 Maret. Clamp ke hari terakhir
+    // bulan tujuan supaya Februari tetap kebuka.
+    const hariTerakhir = new Date(dateObj.getFullYear(), dateObj.getMonth() + 1, 0).getDate();
+    dateObj.setDate(Math.min(d, hariTerakhir));
+  }
 
   const newY = dateObj.getFullYear();
   const newM = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -77,6 +84,16 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
   }, [activeTab, laporanDataNormalized, keyHarian, keyMingguan, keyBulanan]);
 
   const kunciPeriode = `${activeTab}|${keyHarian}|${keyMingguan}|${keyBulanan}`;
+
+  // Kotak yang disembunyikan di satu periode jangan ikut tersembunyi di
+  // periode lain. Reset saat periode/tanggal/tab berubah.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setTertutup({});
+    setTampilTersembunyi(false);
+    setEditingIndex(null);
+  }, [kunciPeriode]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Data lama (single object `fields`) tetap kebaca sebagai satu kotak.
   const daftarTersimpan = useMemo(() => {

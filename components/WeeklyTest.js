@@ -1,12 +1,14 @@
 // components/WeeklyTest.js
 "use client";
 
+import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
+
 export default function WeeklyTest({ progressData, onUpdate }) {
   const status = progressData?.tesMingguan?.status;
   const tanggal = progressData?.tesMingguan?.tanggal;
 
   const handleTest = (newStatus) => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = getTanggalHariIniLokal();
     onUpdate("hafalan", {
       tesMingguan: { status: newStatus, tanggal: today }
     });

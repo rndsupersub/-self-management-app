@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { formatTanggalLokal } from "@/lib/tanggalLokal";
 
 export default function HeatmapCalendar({ progress, activityId }) {
   // Ambil 90 hari terakhir
@@ -11,7 +12,7 @@ export default function HeatmapCalendar({ progress, activityId }) {
     for (let i = 89; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      result.push(d.toISOString().split("T")[0]);
+      result.push(formatTanggalLokal(d));
     }
     return result;
   }, []);

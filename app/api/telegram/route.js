@@ -293,8 +293,24 @@ async function handleLink(firestore, chatId, code, fromData) {
       }
 
       const userRef = firestore.collection("users").doc(data.uid);
+      // Satu chat cuma boleh terhubung ke satu akun. Bersihkan link lama
+      // pada user lain yang memakai chatId yang sama.
+      const chatIdNum = Number(chatId);
+      const chatIdStr = String(chatId);
+      const sameChatSnap = await tx.get(
+        firestore.collection("users").where("telegramChatId", "in", [chatIdNum, chatIdStr])
+      );
+      sameChatSnap.docs.forEach((docSnap) => {
+        if (docSnap.id === data.uid) return;
+        tx.update(docSnap.ref, {
+          telegramChatId: null,
+          telegramUsername: null,
+          telegramFirstName: null,
+          telegramLinkedAt: null,
+        });
+      });
       tx.update(userRef, {
-        telegramChatId: Number(chatId),
+        telegramChatId: chatIdNum,
         telegramUsername: fromData?.username || "",
         telegramFirstName: fromData?.first_name || "",
         telegramLinkedAt: new Date().toISOString(),
@@ -317,6 +333,7 @@ async function handleLink(firestore, chatId, code, fromData) {
     return;
   }
 
+  await clearState(firestore, chatId);
   await setBotCommands(BOT_COMMANDS);
   const { text, keyboard } = buildHelpView("root");
   await sendTelegramMessage(chatId, `<b>✅ Berhasil di-link!</b>\n\nSekarang bot siap dipakai.`);
@@ -634,6 +651,9 @@ async function saveWizard(firestore, userData, state) {
     if (!pekerjaan[ptIdx].brands[brandIdx].kegiatan) {
       pekerjaan[ptIdx].brands[brandIdx].kegiatan = [];
     }
+    const mulaiKegiatan = f.tanggalMulai || todayStr;
+    const selesaiKegiatan =
+      f.tanggalSelesai && f.tanggalSelesai >= mulaiKegiatan ? f.tanggalSelesai : mulaiKegiatan;
     pekerjaan[ptIdx].brands[brandIdx].kegiatan.push({
       id: `keg_${Date.now()}`,
       judul: f.judul || "Tanpa judul",
@@ -642,9 +662,9 @@ async function saveWizard(firestore, userData, state) {
       sumber: f.sumberId || "bos",
       catatan: f.catatan || "",
       gdriveUrl: f.gdriveUrl || "",
-      tanggalMulai: f.tanggalMulai || todayStr,
-      tanggalSelesai: f.tanggalSelesai || f.tanggalMulai || todayStr,
-      tanggal: f.tanggalMulai || todayStr,
+      tanggalMulai: mulaiKegiatan,
+      tanggalSelesai: selesaiKegiatan,
+      tanggal: mulaiKegiatan,
       status: "belum",
       sections: {},
       createdAt: new Date().toISOString(),
@@ -690,6 +710,9 @@ async function saveWizard(firestore, userData, state) {
     const bIdx = brands.findIndex((b) => b.id === f.brandId);
     if (bIdx === -1) throw new Error("Brand nggak ketemu");
     if (!brands[bIdx].kegiatan) brands[bIdx].kegiatan = [];
+    const mulaiKegiatan = f.tanggalMulai || todayStr;
+    const selesaiKegiatan =
+      f.tanggalSelesai && f.tanggalSelesai >= mulaiKegiatan ? f.tanggalSelesai : mulaiKegiatan;
     brands[bIdx].kegiatan.push({
       id: `keg_${Date.now()}`,
       judul: f.judul || "Tanpa judul",
@@ -698,9 +721,9 @@ async function saveWizard(firestore, userData, state) {
       sumber: f.sumberId || "gua",
       catatan: f.catatan || "",
       gdriveUrl: f.gdriveUrl || "",
-      tanggalMulai: f.tanggalMulai || todayStr,
-      tanggalSelesai: f.tanggalSelesai || f.tanggalMulai || todayStr,
-      tanggal: f.tanggalMulai || todayStr,
+      tanggalMulai: mulaiKegiatan,
+      tanggalSelesai: selesaiKegiatan,
+      tanggal: mulaiKegiatan,
       status: "belum",
       sections: {},
       createdAt: new Date().toISOString(),
@@ -783,7 +806,7 @@ async function saveWizard(firestore, userData, state) {
       nominal: parseInt(f.nominal) || 0,
       kategoriId: f.kategoriId || "",
       // Dompet diturunkan dari kategori (sama kayak web), bukan ditanya manual.
-      walletId: deriveWalletId(kategoriList, f.jenis, f.kategoriId),
+      walletId: deriveWalletId(kategoriList, f.jenis, f.kategoriId, userData.keuanganDompet || []),
       metode: f.metode || "Cash",
       catatan: f.catatan || "",
       sumber: "telegram",
@@ -1847,6 +1870,7 @@ async function handleTextMessage(firestore, chatId, text, userData, messageId, f
     await firestore.collection("users").doc(userData._uid).update({
       telegramChatId: null, telegramUsername: null, telegramFirstName: null, telegramLinkedAt: null,
     });
+    await clearState(firestore, chatId);
     await sendTelegramMessage(chatId, `✅ Unlink berhasil.`);
     return;
   }

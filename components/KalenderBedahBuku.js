@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { HOLIDAYS } from "@/lib/holidays";
 import { formatTanggal, getHalamanRange, validasiRange, getHalamanBerikutnya } from "@/lib/bedahBukuData";
+import { formatTanggalLokal, getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import { Calendar, Pin, Pencil, BookOpen, Target, FileText, MessageSquare, FolderOpen, Save, AlertTriangle, Trash2, Info, Plus } from "lucide-react";
 
 export default function KalenderBedahBuku({ bukuList = [], onUpdateBuku }) {
@@ -34,7 +35,7 @@ export default function KalenderBedahBuku({ bukuList = [], onUpdateBuku }) {
   const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1));
   const nextYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() + 1, currentMonth.getMonth(), 1));
   const prevYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() - 1, currentMonth.getMonth(), 1));
-  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(now.toISOString().split("T")[0]); };
+  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(formatTanggalLokal(now)); };
   const handleMonthChange = (e) => setCurrentMonth(new Date(currentMonth.getFullYear(), parseInt(e.target.value), 1));
   const handleYearChange = (e) => setCurrentMonth(new Date(parseInt(e.target.value), currentMonth.getMonth(), 1));
 
@@ -75,6 +76,13 @@ export default function KalenderBedahBuku({ bukuList = [], onUpdateBuku }) {
     const validasi = validasiRange(buku, mulai, akhir);
     if (!validasi.valid) { setErrorMsg(validasi.pesan); return; }
 
+    // Satu buku cuma punya satu entry per tanggal. Kalau dipaksa menimpa,
+    // halaman entry lama tetap ter-mark dan progress jadi tidak konsisten.
+    if (buku.progressHarian?.[selectedDate]) {
+      setErrorMsg("Buku ini sudah punya entry di tanggal tersebut. Hapus entry lama dulu kalau mau mengganti.");
+      return;
+    }
+
     const halamanList = getHalamanRange(mulai, akhir);
     const halamanSelesaiBaru = Array.from(new Set([...(buku.halamanSelesai || []), ...halamanList])).sort((a, b) => a - b);
 
@@ -86,8 +94,9 @@ export default function KalenderBedahBuku({ bukuList = [], onUpdateBuku }) {
     const updatedBuku = { ...buku, halamanSelesai: halamanSelesaiBaru, progressHarian: progressHarianBaru };
     onUpdateBuku(buku.id, updatedBuku);
 
-    const halamanNext = getHalamanBerikutnya(updatedBuku);
-    setFormData({ bukuId: buku.id, halamanMulai: halamanNext || "", halamanAkhir: "", catatan: "", gdriveUrl: "" });
+    // Tutup form supaya klik Simpan kedua tidak bikin entry baru/overwrite.
+    setFormData({ bukuId: buku.id, halamanMulai: "", halamanAkhir: "", catatan: "", gdriveUrl: "" });
+    setShowForm(false);
   };
 
   const handleHapusEntry = (bukuId, date) => {
@@ -97,8 +106,17 @@ export default function KalenderBedahBuku({ bukuList = [], onUpdateBuku }) {
     const entry = buku.progressHarian?.[date];
     if (!entry) return;
 
-    const halamanDihapus = entry.halamanList || [];
-    const halamanSelesaiBaru = (buku.halamanSelesai || []).filter((h) => !halamanDihapus.includes(h));
+    const halamanDihapus = entry.halamanList || getHalamanRange(entry.halamanMulai, entry.halamanAkhir);
+    // Halaman yang masih dipakai entry lain di tanggal berbeda jangan
+    // ikut di-unmark, supaya progress buku tidak turun tanpa alasan.
+    const halamanLain = new Set();
+    Object.entries(buku.progressHarian || {}).forEach(([tanggal, e]) => {
+      if (tanggal === date || !e) return;
+      (e.halamanList || getHalamanRange(e.halamanMulai, e.halamanAkhir)).forEach((h) => halamanLain.add(h));
+    });
+    const halamanSelesaiBaru = (buku.halamanSelesai || []).filter(
+      (h) => !halamanDihapus.includes(h) || halamanLain.has(h)
+    );
     const progressHarianBaru = { ...buku.progressHarian };
     delete progressHarianBaru[date];
 
@@ -109,7 +127,7 @@ export default function KalenderBedahBuku({ bukuList = [], onUpdateBuku }) {
   const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const currentYear = new Date().getFullYear();
   const years = []; for (let y = currentYear - 1; y <= currentYear + 5; y++) years.push(y);
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getTanggalHariIniLokal();
 
   const hasKegiatan = (date) => getEntriesDiTanggal(date).length > 0;
 

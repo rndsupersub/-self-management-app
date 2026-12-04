@@ -26,6 +26,7 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
   const [formData, setFormData] = useState({ subKategoriId: "", toolId: "", fiturId: "", partId: "", catatan: "", gdriveUrl: "" });
   const [showForm, setShowForm] = useState(false);
   const [editingLogId, setEditingLogId] = useState(null);
+  const [editingTanggal, setEditingTanggal] = useState(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [saved, setSaved] = useState(false);
 
@@ -69,6 +70,7 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
     prefillFromPath();
     setShowForm(false);
     setEditingLogId(null);
+    setEditingTanggal(null);
     setErrorMsg("");
   }, [kunciPath]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -98,7 +100,7 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
   const fiturTerpilih = fiturList.find((f) => f && f.id === formData.fiturId);
   const partList = Array.isArray(fiturTerpilih?.parts) ? fiturTerpilih.parts : [];
 
-  const handleBukaFormTambah = () => { prefillFromPath(); setEditingLogId(null); setErrorMsg(""); setShowForm(true); };
+  const handleBukaFormTambah = () => { prefillFromPath(); setEditingLogId(null); setEditingTanggal(null); setErrorMsg(""); setShowForm(true); };
 
   const handleEdit = (log) => {
     if (!log) return;
@@ -111,6 +113,7 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
       gdriveUrl: log.gdriveUrl || "",
     });
     setEditingLogId(log.id || null);
+    setEditingTanggal(log.tanggal || null);
     setErrorMsg("");
     setShowForm(true);
   };
@@ -123,10 +126,12 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
     if (!today) { setErrorMsg("Tanggal belum siap."); return; }
 
     const updated = JSON.parse(JSON.stringify(safeLogHarian));
-    if (!updated[today] || !Array.isArray(updated[today])) updated[today] = [];
+    const tanggalTujuan = editingLogId ? (editingTanggal || today) : today;
+    if (!updated[tanggalTujuan] || !Array.isArray(updated[tanggalTujuan])) updated[tanggalTujuan] = [];
 
     const newLog = {
       id: editingLogId || `log_${Date.now()}`,
+      tanggal: tanggalTujuan,
       kategoriId,
       subKategoriId: formData.subKategoriId,
       toolId: formData.toolId,
@@ -140,15 +145,29 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
     };
 
     if (editingLogId) {
-      updated[today] = updated[today].map((l) => (l && l.id === editingLogId ? newLog : l));
+      // Edit log lama bisa berasal dari tanggal mana pun di riwayat, bukan
+      // selalu hari ini. Cari di semua tanggal supaya perubahannya benar-benar
+      // tersimpan dan tidak menghasilkan salinan baru.
+      let ketemu = false;
+      Object.keys(updated).forEach((tanggal) => {
+        const list = updated[tanggal];
+        if (!Array.isArray(list)) return;
+        const idx = list.findIndex((l) => l && l.id === editingLogId);
+        if (idx >= 0) {
+          list[idx] = newLog;
+          ketemu = true;
+        }
+      });
+      if (!ketemu) updated[tanggalTujuan].push(newLog);
     } else {
-      updated[today].push(newLog);
+      updated[tanggalTujuan].push(newLog);
     }
 
     if (onUpdateLog) onUpdateLog(updated, { action: editingLogId ? "edit" : "add", log: newLog });
 
     setShowForm(false);
     setEditingLogId(null);
+    setEditingTanggal(null);
     prefillFromPath();
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
@@ -287,7 +306,7 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
 
               <div className="flex gap-2">
                 <button className="btn btn-primary btn-sm flex-1 flex items-center justify-center gap-1" onClick={handleSimpan}>{editingLogId ? <><Save size={16}/> Simpan</> : <><Plus size={16}/> Tambah</>}</button>
-                <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => { setShowForm(false); setEditingLogId(null); }}>Batal</button>
+                <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => { setShowForm(false); setEditingLogId(null); setEditingTanggal(null); }}>Batal</button>
               </div>
             </div>
           )}

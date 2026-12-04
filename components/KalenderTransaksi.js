@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { DEFAULT_DOMPET, DEFAULT_KATEGORI, formatRupiah, formatTanggal, generateId, getTanggalHariIni, deriveWalletId } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_KATEGORI, formatRupiah, formatTanggal, generateId, getTanggalHariIni, deriveWalletId, normalisasiTrx } from "@/lib/keuanganData";
 import { HOLIDAYS } from "@/lib/holidays";
 import { Wallet, ArrowUpRight, Landmark, HeartHandshake, Calendar, Info, Pencil, Plus, Trash2, MessageSquare, Banknote, AlertTriangle, Save } from "lucide-react";
 
@@ -16,6 +16,7 @@ export default function KalenderTransaksi({
   const [selectedDate, setSelectedDate] = useState(getTanggalHariIni());
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [editingTanggal, setEditingTanggal] = useState(null);
 
   const [formData, setFormData] = useState({ jenis: "keluar", kategori: "", nominal: "", metode: "Cash", catatan: "" });
   const [errorMsg, setErrorMsg] = useState("");
@@ -41,20 +42,44 @@ export default function KalenderTransaksi({
   const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1));
   const nextYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() + 1, currentMonth.getMonth(), 1));
   const prevYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() - 1, currentMonth.getMonth(), 1));
-  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(getTanggalHariIni()); };
+  const goToToday = () => {
+    const now = new Date();
+    const tanggal = getTanggalHariIni();
+    setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+    pilihTanggal(tanggal);
+  };
   const handleMonthChange = (e) => setCurrentMonth(new Date(currentMonth.getFullYear(), parseInt(e.target.value), 1));
   const handleYearChange = (e) => setCurrentMonth(new Date(parseInt(e.target.value), currentMonth.getMonth(), 1));
 
   const transaksiHariIni = useMemo(
-    () => keuanganTransaksi[selectedDate] || [],
+    () => (keuanganTransaksi[selectedDate] || []).map(normalisasiTrx),
     [keuanganTransaksi, selectedDate]
   );
 
   const getWalletId = (jenis, kategoriId) =>
-    deriveWalletId(kategoriList, jenis, kategoriId);
+    deriveWalletId(kategoriList, jenis, kategoriId, dompetList);
 
-  const handleBukaForm = () => { setFormData({ jenis: "keluar", kategori: "", nominal: "", metode: "Cash", catatan: "" }); setEditingId(null); setErrorMsg(""); setShowForm(true); };
-  const handleBukaEdit = (trx) => { setFormData({ jenis: trx.jenis, kategori: trx.kategoriId || "", nominal: trx.nominal || "", metode: trx.metode || "Cash", catatan: trx.catatan || "" }); setEditingId(trx.id); setErrorMsg(""); setShowForm(true); };
+  const handleBukaForm = () => { setFormData({ jenis: "keluar", kategori: "", nominal: "", metode: "Cash", catatan: "" }); setEditingId(null); setEditingTanggal(null); setErrorMsg(""); setShowForm(true); };
+  const handleBukaEdit = (trx) => {
+    if (!trx?.id) {
+      alert("Transaksi lama ini belum punya ID. Hapus lalu input ulang sebagai transaksi baru.");
+      return;
+    }
+    setFormData({ jenis: trx.jenis, kategori: trx.kategoriId || "", nominal: trx.nominal || "", metode: trx.metode || "Cash", catatan: trx.catatan || "" });
+    setEditingId(trx.id); setEditingTanggal(selectedDate); setErrorMsg(""); setShowForm(true);
+  };
+
+  const pilihTanggal = (date) => {
+    setSelectedDate(date);
+    // Edit terikat ke tanggal asal. Kalau user pindah tanggal, tutup form
+    // supaya transaksi tidak tersimpan dobel di tanggal baru.
+    if (editingId) {
+      setShowForm(false);
+      setEditingId(null);
+      setEditingTanggal(null);
+      setErrorMsg("");
+    }
+  };
 
   // Simpan dikirim sebagai AKSI (tambah/edit/hapus), bukan peta penuh.
   // Halaman yang menerapkannya ke data terbaru server, jadi edit/hapus
@@ -62,6 +87,10 @@ export default function KalenderTransaksi({
   const handleSimpan = async () => {
     setErrorMsg("");
     if (!formData.kategori) { setErrorMsg("Pilih kategori dulu."); return; }
+    // Kategori bisa saja sudah dihapus dari setting. Jangan biarkan walletId
+    // lama tertimpa kosong hanya karena id kategori lama masih tersimpan.
+    const kategoriValid = (kategoriList[formData.jenis] || []).some((k) => k.id === formData.kategori);
+    if (!kategoriValid) { setErrorMsg("Kategori ini sudah tidak ada. Pilih kategori lain dulu."); return; }
     const nominal = parseInt(formData.nominal);
     if (!nominal || nominal <= 0) { setErrorMsg("Nominal harus lebih dari 0."); return; }
     if (menyimpan) return;
@@ -75,16 +104,22 @@ export default function KalenderTransaksi({
     setMenyimpan(true);
     const ok = await onSimpanTransaksi?.({
       aksi: editingId ? "edit" : "tambah",
-      tanggal: selectedDate,
+      // Edit selalu memakai tanggal saat transaksi dibuka. Kalau tidak,
+      // pindah tanggal di kalender bisa membuat salinan di tanggal baru.
+      tanggal: editingId ? (editingTanggal || selectedDate) : selectedDate,
       trx,
       id: editingId,
     });
     setMenyimpan(false);
     if (ok === false) return; // pesan gagal sudah ditampilkan halaman
-    setShowForm(false); setEditingId(null);
+    setShowForm(false); setEditingId(null); setEditingTanggal(null);
   };
 
   const handleHapus = async (id) => {
+    if (!id) {
+      alert("Transaksi lama ini tidak punya ID unik, jadi tidak bisa dihapus otomatis. Input ulang datanya lalu hapus yang lama lewat History/Sheets.");
+      return;
+    }
     if (!confirm("Hapus transaksi ini?")) return;
     if (menyimpan) return;
     setMenyimpan(true);
@@ -98,7 +133,7 @@ export default function KalenderTransaksi({
   const years = []; for (let y = currentYear - 1; y <= currentYear + 5; y++) years.push(y);
   const todayStr = getTanggalHariIni();
 
-  const getTransaksiByDate = (date) => keuanganTransaksi[date] || [];
+  const getTransaksiByDate = (date) => (keuanganTransaksi[date] || []).map(normalisasiTrx);
   const getDotColor = (trxList) => {
     if (!trxList || trxList.length === 0) return null;
     if (trxList.some((t) => t.jenis === "masuk")) return "bg-green-500";
@@ -181,7 +216,7 @@ export default function KalenderTransaksi({
               if (isSelected) boxClass = "bg-stone-200 text-stone-900 border-2 border-stone-800 font-bold ring-1 ring-stone-300";
 
               return (
-                <button key={item.date} className={`aspect-square rounded border ${boxClass} relative transition text-sm`} onClick={() => setSelectedDate(item.date)} title={holiday || ""}>
+                <button key={item.date} className={`aspect-square rounded border ${boxClass} relative transition text-sm`} onClick={() => pilihTanggal(item.date)} title={holiday || ""}>
                   <span className="absolute top-1 left-2">{item.day}</span>
                   {dotColor && <span className={`absolute bottom-1 right-1 w-2 h-2 rounded-full ${dotColor}`} />}
                 </button>
@@ -259,10 +294,10 @@ export default function KalenderTransaksi({
             </div>
           ) : (
             <div className="space-y-2">
-              {transaksiHariIni.slice().sort((a, b) => String(b.createdAt || b.updatedAt || "").localeCompare(String(a.createdAt || a.updatedAt || ""))).map((trx) => {
+              {transaksiHariIni.slice().sort((a, b) => String(b.createdAt || b.updatedAt || "").localeCompare(String(a.createdAt || a.updatedAt || ""))).map((trx, idx) => {
                 const kategori = getKategoriObj(trx.jenis, trx.kategoriId);
                 return (
-                  <div key={trx.id} className={`flex items-start gap-3 p-3 rounded border ${getJenisColor(trx.jenis)}`}>
+                  <div key={trx.id || `trx-${idx}`} className={`flex items-start gap-3 p-3 rounded border ${getJenisColor(trx.jenis)}`}>
                     <div className="flex-1">
                       <div className="flex justify-between items-start">
                         <p className="text-sm font-semibold">{getJenisLabel(trx.jenis)}</p>

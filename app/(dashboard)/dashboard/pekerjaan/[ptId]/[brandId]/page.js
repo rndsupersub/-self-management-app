@@ -310,6 +310,7 @@ export default function BrandPage() {
         {activeTab === "kalender" && (
           <KalenderPekerjaan 
             kegiatan={brand.kegiatan || []} 
+            canEdit={akses.canEdit}
             onAdd={handleTambahKegiatan} 
             onClickKegiatan={(id) => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}/${id}${ownerQuery}`)}
             onEditKegiatan={(keg) => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}/${keg.id}?${ownerParam ? `owner=${ownerParam}&` : ""}edit=1`)}
@@ -360,6 +361,7 @@ export default function BrandPage() {
           <BukuProyek
             bukuList={brand.bukuList || []}
             onUpdate={handleUpdateBukuList}
+            canEdit={akses.canEdit}
             brandNama={brand.nama}
             brand={brand}
             vendorList={vendorList}

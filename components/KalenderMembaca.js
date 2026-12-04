@@ -37,6 +37,7 @@ export default function KalenderMembaca({
     juzId: juzAktif,
     mulaiSuratId: "",
     jumlah: targetHarian || 1,
+    bagianIds: [],
     sudah: true,
     catatan: "",
   });
@@ -93,6 +94,7 @@ export default function KalenderMembaca({
       juzId: juz,
       mulaiSuratId: pertama || pilihMulaiBerikutnya(juz),
       jumlah: Math.max(1, ids.length || targetHarian || 1),
+      bagianIds: ids,
       sudah: entry ? entry.sudah !== false : true,
       catatan: entry?.catatan || "",
     });
@@ -115,7 +117,15 @@ export default function KalenderMembaca({
   const maksBagian = Math.max(0, suratListForm.length - mulaiIndex);
   const jumlahDiminta = Math.max(0, parseInt(formData.jumlah, 10) || 0);
   const jumlahAkhir = Math.min(jumlahDiminta, maksBagian);
-  const bagianBaru = suratListForm.slice(mulaiIndex, mulaiIndex + jumlahAkhir);
+  // Entry lama bisa punya bagian tidak berurutan setelah satu bagian dihapus.
+  // Kalau daftar eksplisit masih ada, pakai itu; jangan rekonstruksi dari
+  // mulai + jumlah karena bisa memunculkan lagi bagian yang sudah dihapus.
+  const bagianEksplisit = (Array.isArray(formData.bagianIds) ? formData.bagianIds : [])
+    .map((id) => suratListForm.find((s) => s.id === id))
+    .filter(Boolean);
+  const bagianBaru = bagianEksplisit.length > 0
+    ? bagianEksplisit
+    : suratListForm.slice(mulaiIndex, mulaiIndex + jumlahAkhir);
   const labelAwal = cariSegmen(bagianBaru[0]?.id)?.label || "-";
   const labelAkhir = cariSegmen(bagianBaru[bagianBaru.length - 1]?.id)?.label || "-";
 
@@ -126,7 +136,7 @@ export default function KalenderMembaca({
       setErrorMsg("Pilih bagian awal dulu.");
       return;
     }
-    if (jumlahAkhir < 1) {
+    if (bagianBaru.length < 1) {
       setErrorMsg("Jumlah bagian minimal 1.");
       return;
     }
@@ -311,7 +321,7 @@ export default function KalenderMembaca({
                     value={formData.juzId}
                     onChange={(e) => {
                       const juzId = e.target.value;
-                      setFormData({ ...formData, juzId, mulaiSuratId: pilihMulaiBerikutnya(juzId) });
+                      setFormData({ ...formData, juzId, mulaiSuratId: pilihMulaiBerikutnya(juzId), bagianIds: [] });
                       setErrorMsg("");
                     }}
                   >
@@ -324,7 +334,7 @@ export default function KalenderMembaca({
                   <select
                     className="select select-bordered select-sm w-full text-gray-800 bg-white"
                     value={formData.mulaiSuratId}
-                    onChange={(e) => { setFormData({ ...formData, mulaiSuratId: e.target.value }); setErrorMsg(""); }}
+                    onChange={(e) => { setFormData({ ...formData, mulaiSuratId: e.target.value, bagianIds: [] }); setErrorMsg(""); }}
                   >
                     {suratListForm.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -342,7 +352,7 @@ export default function KalenderMembaca({
                       min="1"
                       className="input input-bordered input-sm w-28 text-gray-800 bg-white"
                       value={formData.jumlah}
-                      onChange={(e) => setFormData({ ...formData, jumlah: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, jumlah: e.target.value, bagianIds: [] })}
                     />
                     <span className="text-xs text-gray-500">bagian (1 bagian = satu potongan; umumnya 5 ayat)</span>
                   </div>

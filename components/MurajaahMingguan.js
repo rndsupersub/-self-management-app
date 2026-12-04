@@ -12,20 +12,19 @@ import {
   getTotalKesalahan,
   formatKesalahan,
 } from "@/lib/hafalanData";
+import { formatTanggalLokal, getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 
 export default function MurajaahMingguan({
   hafalanMurajaah = {},
   jenisKesalahanList = DEFAULT_JENIS_KESALAHAN,
   onUpdateMurajaah,
 }) {
-  const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split("T")[0]
-  );
+  const [selectedDate, setSelectedDate] = useState(getTanggalHariIniLokal());
   const [showForm, setShowForm] = useState(false);
-  const [editingDate, setEditingDate] = useState(null);
+  const [editingKey, setEditingKey] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
   const [formData, setFormData] = useState({
-    tanggal: new Date().toISOString().split("T")[0],
+    tanggal: getTanggalHariIniLokal(),
     juzId: "juz_1",
     suratId: "",
     halamanMulai: "",
@@ -48,7 +47,14 @@ export default function MurajaahMingguan({
   // ========== FILTER ENTRY DI MINGGU INI ==========
   const entriesMingguIni = useMemo(() => {
     return Object.entries(hafalanMurajaah || {})
-      .map(([tanggal, entry]) => ({ tanggal, ...entry }))
+      .map(([key, entry]) => ({
+        key,
+        ...(entry || {}),
+        // Data lama memakai tanggal sebagai key dan tidak punya field
+        // tanggal. Data baru punya key unik per sesi supaya beberapa
+        // murajaah di tanggal yang sama tidak saling menimpa.
+        tanggal: entry?.tanggal || String(key).split("__")[0],
+      }))
       .filter(
         (e) =>
           e.tanggal >= periode.tanggalMulai &&
@@ -84,19 +90,19 @@ export default function MurajaahMingguan({
 
   // ========== NAVIGASI MINGGU ==========
   const handlePrevMinggu = () => {
-    const d = new Date(selectedDate);
+    const d = parseTanggalLokal(selectedDate) || new Date();
     d.setDate(d.getDate() - 7);
-    setSelectedDate(d.toISOString().split("T")[0]);
+    setSelectedDate(formatTanggalLokal(d));
   };
 
   const handleNextMinggu = () => {
-    const d = new Date(selectedDate);
+    const d = parseTanggalLokal(selectedDate) || new Date();
     d.setDate(d.getDate() + 7);
-    setSelectedDate(d.toISOString().split("T")[0]);
+    setSelectedDate(formatTanggalLokal(d));
   };
 
   const handleMingguIni = () => {
-    setSelectedDate(new Date().toISOString().split("T")[0]);
+    setSelectedDate(getTanggalHariIniLokal());
   };
 
   const handleDateChange = (e) => {
@@ -106,7 +112,7 @@ export default function MurajaahMingguan({
   // ========== BUKA FORM TAMBAH ==========
   const handleBukaForm = () => {
     setFormData({
-      tanggal: new Date().toISOString().split("T")[0],
+      tanggal: getTanggalHariIniLokal(),
       juzId: "juz_1",
       suratId: "",
       halamanMulai: "",
@@ -115,7 +121,7 @@ export default function MurajaahMingguan({
       kesalahan: {},
       catatan: "",
     });
-    setEditingDate(null);
+    setEditingKey(null);
     setErrorMsg("");
     setShowForm(true);
   };
@@ -132,7 +138,7 @@ export default function MurajaahMingguan({
       kesalahan: entry.kesalahan || {},
       catatan: entry.catatan || "",
     });
-    setEditingDate(entry.tanggal);
+    setEditingKey(entry.key);
     setErrorMsg("");
     setShowForm(true);
   };
@@ -171,11 +177,14 @@ export default function MurajaahMingguan({
     }
 
     const updated = { ...hafalanMurajaah };
-    // Kalau edit tanggal, hapus yang lama
-    if (editingDate && editingDate !== formData.tanggal) {
-      delete updated[editingDate];
-    }
-    updated[formData.tanggal] = {
+    // Satu tanggal boleh punya beberapa sesi. Key unik bikin sesi kedua
+    // tidak menimpa sesi pertama; edit cuma menghapus key yang sedang diedit.
+    const keyBaru =
+      editingKey ||
+      `${formData.tanggal}__${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    if (editingKey) delete updated[editingKey];
+    updated[keyBaru] = {
+      tanggal: formData.tanggal,
       juzId: formData.juzId,
       suratId: formData.suratId,
       halamanMulai: mulai,
@@ -187,14 +196,14 @@ export default function MurajaahMingguan({
     };
     onUpdateMurajaah(updated);
     setShowForm(false);
-    setEditingDate(null);
+    setEditingKey(null);
   };
 
   // ========== HAPUS ==========
-  const handleHapus = (tanggal) => {
-    if (!confirm("Hapus murajaah di tanggal ini?")) return;
+  const handleHapus = (entry) => {
+    if (!confirm("Hapus murajaah ini?")) return;
     const updated = { ...hafalanMurajaah };
-    delete updated[tanggal];
+    delete updated[entry.key];
     onUpdateMurajaah(updated);
   };
 
@@ -215,19 +224,20 @@ export default function MurajaahMingguan({
   const historyMinggu = useMemo(() => {
     // Kelompokkan per minggu
     const grouped = {};
-    Object.entries(hafalanMurajaah || {}).forEach(([tanggal, entry]) => {
+    Object.entries(hafalanMurajaah || {}).forEach(([key, entry]) => {
+      const tanggal = entry?.tanggal || String(key).split("__")[0];
       const mg = getMingguRange(tanggal);
-      const key = mg.tanggalMulai;
-      if (!grouped[key]) {
-        grouped[key] = {
-          key,
+      const keyMinggu = mg.tanggalMulai;
+      if (!grouped[keyMinggu]) {
+        grouped[keyMinggu] = {
+          key: keyMinggu,
           label: mg.label,
           tanggalMulai: mg.tanggalMulai,
           tanggalSelesai: mg.tanggalSelesai,
           entries: [],
         };
       }
-      grouped[key].entries.push({ tanggal, ...entry });
+      grouped[keyMinggu].entries.push({ key, tanggal, ...(entry || {}) });
     });
     return Object.values(grouped).sort((a, b) =>
       b.key.localeCompare(a.key)
@@ -361,13 +371,13 @@ export default function MurajaahMingguan({
           <div className="card-body p-4 space-y-3">
             <div className="flex justify-between items-center">
               <h3 className="text-base font-bold text-gray-800">
-                {editingDate ? "✏️ Edit Murajaah" : "➕ Tambah Murajaah"}
+                {editingKey ? "✏️ Edit Murajaah" : "➕ Tambah Murajaah"}
               </h3>
               <button
                 className="btn btn-ghost btn-xs text-gray-500"
                 onClick={() => {
                   setShowForm(false);
-                  setEditingDate(null);
+                  setEditingKey(null);
                 }}
               >
                 ✕
@@ -531,7 +541,7 @@ export default function MurajaahMingguan({
                 className="btn btn-ghost btn-sm text-gray-700"
                 onClick={() => {
                   setShowForm(false);
-                  setEditingDate(null);
+                  setEditingKey(null);
                 }}
               >
                 Batal
@@ -555,7 +565,7 @@ export default function MurajaahMingguan({
             <div className="space-y-2">
               {entriesMingguIni.map((entry) => (
                 <div
-                  key={entry.tanggal}
+                  key={entry.key}
                   className="p-3 rounded border border-gray-200 bg-gray-50"
                 >
                   <div className="flex justify-between items-start mb-1">
@@ -598,7 +608,7 @@ export default function MurajaahMingguan({
                       </button>
                       <button
                         className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
-                        onClick={() => handleHapus(entry.tanggal)}
+                        onClick={() => handleHapus(entry)}
                         title="Hapus"
                       >
                         🗑️
@@ -645,7 +655,7 @@ export default function MurajaahMingguan({
                       <div className="mt-2 space-y-1">
                         {mg.entries.map((e) => (
                           <div
-                            key={e.tanggal}
+                            key={e.key}
                             className="bg-white p-2 rounded border border-gray-200 text-xs"
                           >
                             <p className="font-semibold text-gray-700">

@@ -5,6 +5,7 @@ import { useState, useMemo } from "react";
 import { HOLIDAYS } from "@/lib/holidays";
 import { formatTanggal } from "@/lib/belajarData";
 import { KONTEN_STATUS, TIPE_KONTEN, getTargetHarian, generateYoutubeId } from "@/lib/youtubeData";
+import { formatTanggalLokal, getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import { Calendar, ChevronLeft, ChevronRight, Pin, Pencil, List, Smartphone, Monitor, Link as LinkIcon, FolderOpen, MessageSquare, AlertTriangle, Save, Plus, Inbox, Target, Trash2 } from "lucide-react"; // Trash2 UDAH ADA
 
 export default function KalenderYouTube({
@@ -42,7 +43,7 @@ export default function KalenderYouTube({
   const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1));
   const nextYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() + 1, currentMonth.getMonth(), 1));
   const prevYear = () => setCurrentMonth(new Date(currentMonth.getFullYear() - 1, currentMonth.getMonth(), 1));
-  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(now.toISOString().split("T")[0]); };
+  const goToToday = () => { const now = new Date(); setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelectedDate(formatTanggalLokal(now)); };
   const handleMonthChange = (e) => setCurrentMonth(new Date(currentMonth.getFullYear(), parseInt(e.target.value), 1));
   const handleYearChange = (e) => setCurrentMonth(new Date(parseInt(e.target.value), currentMonth.getMonth(), 1));
 
@@ -104,7 +105,7 @@ export default function KalenderYouTube({
   const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const currentYear = new Date().getFullYear();
   const years = []; for (let y = currentYear - 1; y <= currentYear + 5; y++) years.push(y);
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getTanggalHariIniLokal();
 
   const getLogsByDate = (date) => channelLogs.filter((l) => l.tanggal === date);
   const getStatusStyle = (statusId) => KONTEN_STATUS.find((x) => x.id === statusId) || KONTEN_STATUS[0];
