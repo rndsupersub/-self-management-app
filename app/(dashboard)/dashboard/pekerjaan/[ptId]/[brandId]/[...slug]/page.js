@@ -2,12 +2,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import DetailKegiatan from "@/components/DetailKegiatan";
 import ExportPDFButton from "@/components/ExportPDFButton";
+import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN } from "@/lib/pekerjaanData";
 import { Home, Briefcase, Building2, Tag, ClipboardList, Loader2 } from "lucide-react";
 
@@ -23,73 +24,48 @@ export default function DetailKegiatanPage() {
 
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
 
   const ptId = params.ptId;
   const brandId = params.brandId;
   const slug = params.slug || [];
   const kegId = slug[0]; // slug pertama adalah kegiatan ID
+  const ownerParam = searchParams.get("owner");
+  const ownerUid = ownerParam || user?.uid;
+  const ownerQuery = ownerParam ? `?owner=${ownerParam}` : "";
+  const akses = useAksesPekerjaan(user, ownerUid, ptId);
 
   // ========== LOAD USER DATA ==========
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!currentUser) {
         router.push("/login");
         return;
       }
-      setUser(user);
-
-      const docRef = doc(db, "users", user.uid);
-      const docSnap = await getDoc(docRef);
-
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-
-        if (data.pekerjaan && Array.isArray(data.pekerjaan)) {
-          setPekerjaan(data.pekerjaan);
-        } else {
-          await setDoc(docRef, { pekerjaan: [] }, { merge: true });
-          setPekerjaan([]);
-        }
-
-        if (data.prioritasList && Array.isArray(data.prioritasList)) {
-          setPrioritasList(data.prioritasList);
-        } else {
-          await setDoc(docRef, { prioritasList: DEFAULT_PRIORITAS }, { merge: true });
-        }
-
-        if (data.sumberList && Array.isArray(data.sumberList)) {
-          setSumberList(data.sumberList);
-        } else {
-          await setDoc(docRef, { sumberList: DEFAULT_SUMBER }, { merge: true });
-        }
-
-        if (data.sections && Array.isArray(data.sections)) {
-          setSections(data.sections);
-        } else {
-          await setDoc(docRef, { sections: DEFAULT_SECTIONS }, { merge: true });
-        }
-
-        if (data.kategoriPekerjaanList && Array.isArray(data.kategoriPekerjaanList)) {
-          setKategoriList(data.kategoriPekerjaanList);
-        } else if (data.kategoriKegiatanList && Array.isArray(data.kategoriKegiatanList)) {
-          // nama field lama
-          setKategoriList(data.kategoriKegiatanList);
-        }
-      } else {
-        await setDoc(docRef, {
-          pekerjaan: [],
-          prioritasList: DEFAULT_PRIORITAS,
-          sumberList: DEFAULT_SUMBER,
-          sections: DEFAULT_SECTIONS,
-        });
-        setPekerjaan([]);
-      }
-
-      setLoading(false);
+      setUser(currentUser);
     });
-
     return () => unsubscribe();
   }, [router]);
+
+  useEffect(() => {
+    if (!ownerUid) return;
+    const docRef = doc(db, "users", ownerUid);
+    const unsubscribe = onSnapshot(docRef, async (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setPekerjaan(Array.isArray(data.pekerjaan) ? data.pekerjaan : []);
+        if (Array.isArray(data.prioritasList)) setPrioritasList(data.prioritasList);
+        if (Array.isArray(data.sumberList)) setSumberList(data.sumberList);
+        if (Array.isArray(data.sections)) setSections(data.sections);
+        if (Array.isArray(data.kategoriPekerjaanList)) setKategoriList(data.kategoriPekerjaanList);
+        else if (Array.isArray(data.kategoriKegiatanList)) setKategoriList(data.kategoriKegiatanList);
+      } else {
+        setPekerjaan([]);
+      }
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, [ownerUid]);
 
   // ========== KEGIATAN DIAMBIL LANGSUNG DARI DATA (bukan disalin ke state) ==========
   // Dulu pakai effect + setKegiatan; sekarang cukup diturunkan dari `pekerjaan`,
@@ -110,8 +86,13 @@ export default function DetailKegiatanPage() {
 
   // ========== SIMPAN KE FIRESTORE ==========
   const simpanKeFirestore = async (updatedPekerjaan) => {
+    if (!akses.canEdit) {
+      alert("Kamu cuma punya akses lihat untuk pekerjaan ini.");
+      return;
+    }
+    if (!ownerUid) return;
     setPekerjaan(updatedPekerjaan);
-    const docRef = doc(db, "users", user.uid);
+    const docRef = doc(db, "users", ownerUid);
     await setDoc(docRef, { pekerjaan: updatedPekerjaan }, { merge: true });
   };
 
@@ -143,13 +124,15 @@ export default function DetailKegiatanPage() {
   // ========== HAPUS KEGIATAN ==========
   // Konfirmasi ada di DetailKegiatan, jadi di sini nggak nanya dua kali.
   const handleDelete = async (kegId) => {
+    if (!akses.canEdit) return;
     const keg = kegiatan;
     if (!keg) return;
 
     // Simpan ke history
-    const docRef = doc(db, "users", user.uid);
+    if (!ownerUid) return;
+    const docRef = doc(db, "users", ownerUid);
     const docSnap = await getDoc(docRef);
-    const data = docSnap.data();
+    const data = docSnap.data() || {};
     const history = data.pekerjaanHistory || {};
     const key = `${keg.tanggal}_${keg.id}`;
     history[key] = { ...keg, deletedAt: new Date().toISOString() };
@@ -170,7 +153,7 @@ export default function DetailKegiatanPage() {
     );
 
     await simpanKeFirestore(updated);
-    router.push(`/dashboard/pekerjaan/${ptId}/${brandId}`);
+    router.push(`/dashboard/pekerjaan/${ptId}/${brandId}${ownerQuery}`);
   };
 
   // ========== TOGGLE STATUS ==========
@@ -208,12 +191,26 @@ export default function DetailKegiatanPage() {
 
   // ========== KELOLA SECTION (level user, bukan per kegiatan) ==========
   const handleUpdateSections = async (newSections) => {
+    if (!akses.canEdit || !ownerUid) return;
     setSections(newSections);
-    await setDoc(doc(db, "users", user.uid), { sections: newSections }, { merge: true });
+    await setDoc(doc(db, "users", ownerUid), { sections: newSections }, { merge: true });
   };
 
-  if (loading) {
+  if (loading || akses.loading) {
     return <div className="flex justify-center items-center h-64"><Loader2 className="animate-spin text-primary" size={32} /></div>;
+  }
+
+  if (ownerParam && !akses.canView) {
+    return (
+      <div className="card bg-white shadow border border-gray-200 max-w-md mx-auto mt-10">
+        <div className="card-body p-8 text-center text-gray-400">
+          <ClipboardList size={40} className="mx-auto mb-2 opacity-50" />
+          <p className="text-sm mb-1">Kamu belum punya akses ke kegiatan ini.</p>
+          <p className="text-xs mb-4">Minta pemilik pekerjaan memberi izin akses.</p>
+          <button className="btn btn-primary btn-sm" onClick={() => router.push("/dashboard/pekerjaan")}>← Balik ke Pekerjaan</button>
+        </div>
+      </div>
+    );
   }
 
   if (!kegiatan) {
@@ -224,7 +221,7 @@ export default function DetailKegiatanPage() {
           <p className="text-sm mb-4">Kegiatan tidak ditemukan.</p>
           <button
             className="btn btn-primary btn-sm"
-            onClick={() => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}`)}
+            onClick={() => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}${ownerQuery}`)}
           >
             ← Balik ke Brand
           </button>
@@ -249,12 +246,12 @@ export default function DetailKegiatanPage() {
             </a>
           </li>
           <li>
-            <a onClick={() => router.push(`/dashboard/pekerjaan/${ptId}`)} className="cursor-pointer flex items-center gap-1 hover:text-primary">
+            <a onClick={() => router.push(`/dashboard/pekerjaan/${ptId}${ownerQuery}`)} className="cursor-pointer flex items-center gap-1 hover:text-primary">
               <Building2 size={14} /> {pekerjaan.find((p) => p.id === ptId)?.nama || ptId}
             </a>
           </li>
           <li>
-            <a onClick={() => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}`)} className="cursor-pointer flex items-center gap-1 hover:text-primary">
+            <a onClick={() => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}${ownerQuery}`)} className="cursor-pointer flex items-center gap-1 hover:text-primary">
               <Tag size={14} /> {pekerjaan.find((p) => p.id === ptId)?.brands?.find((b) => b.id === brandId)?.nama || brandId}
             </a>
           </li>

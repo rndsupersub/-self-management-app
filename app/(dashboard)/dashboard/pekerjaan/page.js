@@ -5,29 +5,42 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from "firebase/firestore";
 import { DEFAULT_PT, generateId } from "@/lib/pekerjaanData";
 import PageHeader from "@/components/PageHeader";
-import { Building2, Briefcase, Pencil, Trash2, ArrowRight, Home } from "lucide-react";
+import { Building2, Briefcase, Pencil, Trash2, ArrowRight, Home, Users } from "lucide-react";
 
 export default function PekerjaanPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [pekerjaan, setPekerjaan] = useState([]);
+  const [pekerjaanBersama, setPekerjaanBersama] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ nama: "" });
   const router = useRouter();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) { router.push("/login"); return; }
-      setUser(user);
-      const docRef = doc(db, "users", user.uid);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        if (data.pekerjaan) setPekerjaan(data.pekerjaan);
-        else { await setDoc(docRef, { pekerjaan: DEFAULT_PT }, { merge: true }); setPekerjaan(DEFAULT_PT); }
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!currentUser) {
+        router.push("/login");
+        return;
+      }
+      setUser(currentUser);
+    });
+    return () => unsubscribe();
+  }, [router]);
+
+  useEffect(() => {
+    if (!user) return;
+    const docRef = doc(db, "users", user.uid);
+    const unsubscribe = onSnapshot(docRef, async (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.pekerjaan)) setPekerjaan(data.pekerjaan);
+        else {
+          await setDoc(docRef, { pekerjaan: DEFAULT_PT }, { merge: true });
+          setPekerjaan(DEFAULT_PT);
+        }
       } else {
         await setDoc(docRef, { pekerjaan: DEFAULT_PT });
         setPekerjaan(DEFAULT_PT);
@@ -35,7 +48,31 @@ export default function PekerjaanPage() {
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [router]);
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const q = query(collection(db, "pekerjaanAkses"), where("memberUids", "array-contains", user.uid));
+    const unsubscribe = onSnapshot(q, async (snap) => {
+      const hasil = await Promise.all(
+        snap.docs.map(async (d) => {
+          const akses = d.data();
+          if (!akses.ownerUid || !akses.ptId) return null;
+          const ownerSnap = await getDoc(doc(db, "users", akses.ownerUid));
+          const pt = (ownerSnap.data()?.pekerjaan || []).find((p) => p.id === akses.ptId);
+          if (!pt) return null;
+          return {
+            ...pt,
+            _ownerUid: akses.ownerUid,
+            _ownerNama: akses.ownerNama || akses.ownerEmail || "Pemilik",
+            _role: akses.members?.find((m) => m.uid === user.uid)?.role || "view",
+          };
+        })
+      );
+      setPekerjaanBersama(hasil.filter(Boolean));
+    });
+    return () => unsubscribe();
+  }, [user]);
 
   const simpanPekerjaan = async (updated) => {
     setPekerjaan(updated);
@@ -125,6 +162,40 @@ export default function PekerjaanPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {pekerjaanBersama.length > 0 && (
+        <div className="mt-8">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2"><Users size={18} /> Dibagikan ke saya ({pekerjaanBersama.length})</h2>
+            <span className="text-[11px] text-gray-500">Hanya fitur Pekerjaan · akses sesuai izin pemilik</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {pekerjaanBersama.map((pt) => (
+              <div
+                key={`${pt._ownerUid}_${pt.id}`}
+                className="card bg-white shadow border border-stone-200 hover:shadow-lg transition cursor-pointer"
+                onClick={() => router.push(`/dashboard/pekerjaan/${pt.id}?owner=${pt._ownerUid}`)}
+              >
+                <div className="card-body p-4">
+                  <div className="flex justify-between items-start gap-2">
+                    <h2 className="card-title text-base text-gray-800 flex items-center gap-2 flex-1">
+                      <Building2 size={18} className="text-stone-500" /> {pt.nama}
+                    </h2>
+                    <span className={`badge badge-sm ${pt._role === "edit" ? "badge-success" : "badge-ghost"}`}>
+                      {pt._role === "edit" ? "Bisa edit" : "Hanya lihat"}
+                    </span>
+                  </div>
+                  <p className="text-sm text-gray-500">{pt.brands?.length || 0} Brand • {pt.brands?.reduce((sum, b) => sum + (b.kegiatan?.length || 0), 0) || 0} Kegiatan</p>
+                  <p className="text-[11px] text-gray-400 mt-1">Pemilik: {pt._ownerNama}</p>
+                  <div className="card-actions justify-end mt-2">
+                    <span className="text-gray-400 text-xs flex items-center gap-1">Buka <ArrowRight size={12} /></span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

@@ -2,10 +2,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import KalenderPekerjaan from "@/components/KalenderPekerjaan";
 import VendorManager from "@/components/VendorManager";
 import VendorDetail from "@/components/VendorDetail";
@@ -15,6 +15,7 @@ import DumpIdeas from "@/components/DumpIdeas";
 import BukuProyek from "@/components/BukuProyek";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
+import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN } from "@/lib/pekerjaanData";
 import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, SATUAN_MOQ } from "@/lib/vendorData";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
@@ -46,19 +47,29 @@ export default function BrandPage() {
 
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const ptId = params.ptId;
   const brandId = params.brandId;
+  const ownerParam = searchParams.get("owner");
+  const ownerUid = ownerParam || user?.uid;
+  const akses = useAksesPekerjaan(user, ownerUid, ptId);
+  const ownerQuery = ownerParam ? `?owner=${ownerParam}` : "";
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) { router.push("/login"); return; }
-      setUser(user);
-      const docRef = doc(db, "users", user.uid);
-      const docSnap = await getDoc(docRef);
-      
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!currentUser) { router.push("/login"); return; }
+      setUser(currentUser);
+    });
+    return () => unsubscribe();
+  }, [router]);
+
+  useEffect(() => {
+    if (!ownerUid) return;
+    const docRef = doc(db, "users", ownerUid);
+    const unsubscribe = onSnapshot(docRef, async (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
-        setPekerjaan(data.pekerjaan || []);
+        setPekerjaan(Array.isArray(data.pekerjaan) ? data.pekerjaan : []);
         if (data.prioritasList) setPrioritasList(data.prioritasList);
         if (data.sumberList) setSumberList(data.sumberList);
         if (data.kategoriPekerjaanList) setKategoriPekerjaanList(data.kategoriPekerjaanList);
@@ -69,11 +80,13 @@ export default function BrandPage() {
         if (data.fieldEvaluasiPekerjaanList) setFieldEvaluasiPekerjaanList(data.fieldEvaluasiPekerjaanList);
         if (data.fieldEvaluasiVendorList) setFieldEvaluasiVendorList(data.fieldEvaluasiVendorList);
         if (data.periodeEvaluasiPekerjaanList) setPeriodeEvaluasiPekerjaanList(data.periodeEvaluasiPekerjaanList);
+      } else {
+        setPekerjaan([]);
       }
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [router]);
+  }, [ownerUid]);
 
   const pt = pekerjaan.find((p) => p.id === ptId);
   const brand = pt?.brands?.find((b) => b.id === brandId);
@@ -82,12 +95,18 @@ export default function BrandPage() {
   const setEditNama = setEditNamaDraft;
 
   const simpanKeFirestore = async (updatedPekerjaan) => {
+    if (!akses.canEdit) {
+      alert("Kamu cuma punya akses lihat untuk pekerjaan ini.");
+      return;
+    }
+    if (!ownerUid) return;
     setPekerjaan(updatedPekerjaan);
-    await setDoc(doc(db, "users", user.uid), { pekerjaan: updatedPekerjaan }, { merge: true });
+    await setDoc(doc(db, "users", ownerUid), { pekerjaan: updatedPekerjaan }, { merge: true });
   };
 
   const simpanSettings = async (updates) => {
-    await setDoc(doc(db, "users", user.uid), updates, { merge: true });
+    if (!akses.canEdit || !ownerUid) return;
+    await setDoc(doc(db, "users", ownerUid), updates, { merge: true });
   };
 
   const handleTambahKegiatan = async (newKegiatan) => {
@@ -103,12 +122,13 @@ export default function BrandPage() {
   };
 
   const handleHapusKegiatan = async (kegId) => {
+    if (!akses.canEdit) return;
     if (!confirm("Hapus kegiatan ini? Data akan masuk history.")) return;
 
     // Arsipkan dulu ke history (prinsip: data nggak hilang).
     const keg = brand?.kegiatan?.find((k) => k.id === kegId);
-    if (keg) {
-      const docRef = doc(db, "users", user.uid);
+    if (keg && ownerUid) {
+      const docRef = doc(db, "users", ownerUid);
       const docSnap = await getDoc(docRef);
       const data = docSnap.data() || {};
       const history = data.pekerjaanHistory || {};
@@ -131,7 +151,7 @@ export default function BrandPage() {
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.filter((b) => b.id !== brandId) } : p);
     await simpanKeFirestore(updated);
     setConfirmHapusBrand(false);
-    router.push(`/dashboard/pekerjaan/${ptId}`);
+    router.push(`/dashboard/pekerjaan/${ptId}${ownerQuery}`);
   };
 
   const handleAddVendor = async (newVendor) => {
@@ -175,7 +195,20 @@ export default function BrandPage() {
     await simpanKeFirestore(updated);
   };
 
-  if (loading) return <div className="p-6">Loading...</div>;
+  if (loading || akses.loading) return <div className="p-6">Loading...</div>;
+
+  if (ownerParam && !akses.canView) {
+    return (
+      <div className="card bg-white shadow border border-gray-200 max-w-md mx-auto mt-10">
+        <div className="card-body p-8 text-center text-gray-400">
+          <Tag size={40} className="mx-auto mb-2 opacity-50" />
+          <p className="text-sm mb-1">Kamu belum punya akses ke brand ini.</p>
+          <p className="text-xs mb-4">Minta pemilik pekerjaan memberi izin akses.</p>
+          <button className="btn btn-primary btn-sm" onClick={() => router.push("/dashboard/pekerjaan")}>← Balik ke Pekerjaan</button>
+        </div>
+      </div>
+    );
+  }
 
   if (!pt || !brand) {
     return (
@@ -198,7 +231,7 @@ export default function BrandPage() {
         <ul>
           <li><a onClick={() => router.push("/dashboard")} className="cursor-pointer flex items-center gap-1 hover:text-primary"><Home size={14} /> Dashboard</a></li>
           <li><a onClick={() => router.push("/dashboard/pekerjaan")} className="cursor-pointer flex items-center gap-1 hover:text-primary"><Briefcase size={14} /> Pekerjaan</a></li>
-          <li><a onClick={() => router.push(`/dashboard/pekerjaan/${ptId}`)} className="cursor-pointer flex items-center gap-1 hover:text-primary"><Building2 size={14} /> {pt.nama}</a></li>
+          <li><a onClick={() => router.push(`/dashboard/pekerjaan/${ptId}${ownerQuery}`)} className="cursor-pointer flex items-center gap-1 hover:text-primary"><Building2 size={14} /> {pt.nama}</a></li>
           <li className="flex items-center gap-1"><Tag size={14} /> {brand.nama}</li>
         </ul>
       </div>
@@ -215,13 +248,22 @@ export default function BrandPage() {
           title={brand.nama}
           actions={
             <>
+              {!akses.owner && (
+                <span className={`badge badge-sm ${akses.canEdit ? "badge-success" : "badge-ghost"}`}>
+                  {akses.canEdit ? "Bisa edit" : "Hanya lihat"}
+                </span>
+              )}
               <ExportPDFButton
                 targetId="export-area-konten"
                 fileName={`${brand.nama}_${activeTab}.pdf`}
                 title={`${brand.nama} - ${activeTab}`}
               />
-              <button className="btn btn-ghost btn-sm text-stone-400 hover:text-stone-800" onClick={() => { setEditNamaDraft(null); setEditMode(true); }} title="Edit Nama"><Pencil size={16} /></button>
-              <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={() => setConfirmHapusBrand(true)} title="Hapus Brand"><Trash2 size={16} /></button>
+              {akses.canEdit && (
+                <button className="btn btn-ghost btn-sm text-stone-400 hover:text-stone-800" onClick={() => { setEditNamaDraft(null); setEditMode(true); }} title="Edit Nama"><Pencil size={16} /></button>
+              )}
+              {akses.canEdit && (
+                <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={() => setConfirmHapusBrand(true)} title="Hapus Brand"><Trash2 size={16} /></button>
+              )}
             </>
           }
         />
@@ -234,6 +276,12 @@ export default function BrandPage() {
             <button className="btn btn-error btn-sm" onClick={handleHapusBrand}>Ya, Hapus</button>
             <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setConfirmHapusBrand(false)}>Batal</button>
           </div>
+        </div>
+      )}
+
+      {!akses.canEdit && (
+        <div className="alert alert-info py-2 text-xs mb-4" data-html2canvas-ignore="true">
+          Mode hanya lihat. Kamu bisa membuka semua isi pekerjaan, tapi perubahan hanya bisa dilakukan pemilik atau user dengan izin edit.
         </div>
       )}
 
@@ -263,8 +311,8 @@ export default function BrandPage() {
           <KalenderPekerjaan 
             kegiatan={brand.kegiatan || []} 
             onAdd={handleTambahKegiatan} 
-            onClickKegiatan={(id) => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}/${id}`)} 
-            onEditKegiatan={(keg) => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}/${keg.id}?edit=1`)}
+            onClickKegiatan={(id) => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}/${id}${ownerQuery}`)}
+            onEditKegiatan={(keg) => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}/${keg.id}?${ownerParam ? `owner=${ownerParam}&` : ""}edit=1`)}
             onDeleteKegiatan={handleHapusKegiatan}
             onToggleStatusKegiatan={handleToggleStatusKegiatan}
             vendorList={vendorList}

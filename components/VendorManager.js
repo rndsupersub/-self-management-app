@@ -2,7 +2,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, STATUS_VENDOR, SATUAN_MOQ, TIPE_PERTANYAAN, generateId, formatRupiah, getBadgeClass } from "@/lib/vendorData";
+import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, STATUS_VENDOR, SATUAN_MOQ, TIPE_PERTANYAAN, generateId, formatRupiah, getBadgeClass, ringkasPenawaran, bersihkanPenawaran, penawaranUtama } from "@/lib/vendorData";
+import PenawaranVendor from "@/components/PenawaranVendor";
 import { statusVendorEfektif, labelStatusVendor, DAFTAR_STATUS_FILTER } from "@/lib/vendorStatus";
 import { Factory, Settings, X, Plus, Pencil, Trash2, User, Phone, Package, Wallet, Calendar, ChevronRight, ChevronDown, List, Check, Save, Target, LayoutGrid, Grid2x2, Grid3x3, Rows3, Filter } from "lucide-react";
 import FilterWilayah from "@/components/FilterWilayah";
@@ -36,7 +37,6 @@ export default function VendorManager({
   onUpdateKategoriVendor,
   onUpdatePertanyaanVendor,
   onUpdateTujuanKunjungan,
-  onUpdateSatuanMoq,
 }) {
   const [showForm, setShowForm] = useState(false);
   const [showKelolaKategori, setShowKelolaKategori] = useState(false);
@@ -49,7 +49,7 @@ export default function VendorManager({
   const [modeTampilan, setModeTampilan] = useState("besar");
 
   const [formData, setFormData] = useState({
-    nama: "", kategoriId: kategoriVendorList[0]?.id || "lainnya", kontakNama: "", kontakTelp: "", kontakEmail: "", alamat: "", moqNilai: "", moqSatuan: "pcs", hpp: "", status: "otomatis", catatan: "", pertanyaanAwal: [],
+    nama: "", kategoriId: kategoriVendorList[0]?.id || "lainnya", kontakNama: "", kontakTelp: "", kontakEmail: "", alamat: "", penawaran: [], status: "otomatis", catatan: "", pertanyaanAwal: [],
   });
 
   const [newKategori, setNewKategori] = useState("");
@@ -64,8 +64,6 @@ export default function VendorManager({
 
   const [showKategoriBaru, setShowKategoriBaru] = useState(false);
   const [newKategoriInline, setNewKategoriInline] = useState("");
-  const [showSatuanBaru, setShowSatuanBaru] = useState(false);
-  const [newSatuanInline, setNewSatuanInline] = useState("");
 
   // Pilihan wilayah dibangun dari alamat vendor yang benar-benar ada, jadi
   // kota/provinsi baru otomatis muncul tanpa perlu mengubah kode.
@@ -80,25 +78,29 @@ export default function VendorManager({
 
   const resetForm = () => {
     setFormData({
-      nama: "", kategoriId: kategoriVendorList[0]?.id || "lainnya", kontakNama: "", kontakTelp: "", kontakEmail: "", alamat: "", moqNilai: "", moqSatuan: "pcs", hpp: "", status: "otomatis", catatan: "",
+      nama: "", kategoriId: kategoriVendorList[0]?.id || "lainnya", kontakNama: "", kontakTelp: "", kontakEmail: "", alamat: "", penawaran: [], status: "otomatis", catatan: "",
       // null = belum dijawab. Dulu default-nya false, jadi "belum dijawab"
       // kelihatan seperti jawaban "Tidak" dan ikut dinilai.
       // Template lama bisa belum punya `tipe` (dulu semua checkbox). Tanpa
       // normalisasi ini, pertanyaannya tidak tampil dan tidak ikut dinilai.
       pertanyaanAwal: pertanyaanVendorList.map((q) => ({ id: q.id, pertanyaan: q.pertanyaan, tipe: q.tipe || "checkbox", dampak: q.dampak || "positif", bobot: q.bobot || 1, jawaban: (q.tipe || "checkbox") === "checkbox" ? null : "" })),
     });
-    setShowKategoriBaru(false); setShowSatuanBaru(false);
+    setShowKategoriBaru(false);
   };
 
   const handleBukaForm = () => { resetForm(); setShowForm(true); };
 
   const handleTambahVendor = () => {
     if (!formData.nama.trim()) return;
+    const penawaran = bersihkanPenawaran(formData.penawaran);
+    const utama = penawaranUtama(penawaran);
     const newVendor = {
       id: generateId("vendor"), nama: formData.nama, kategoriId: formData.kategoriId,
       kontak: { nama: formData.kontakNama, telp: formData.kontakTelp, email: formData.kontakEmail },
-      alamat: formData.alamat, moq: { nilai: parseInt(formData.moqNilai) || 0, satuan: formData.moqSatuan },
-      hpp: parseInt(formData.hpp) || 0,
+      alamat: formData.alamat,
+      penawaran,
+      moq: utama ? { nilai: utama.moqNilai, satuan: utama.moqSatuan } : { nilai: 0, satuan: "pcs" },
+      hpp: utama?.harga || 0,
       // "otomatis" bukan status, tapi mode: status dihitung dari pertanyaan +
       // kunjungan (lib/vendorStatus.js). Pilihan lain = kunci manual.
       status: formData.status === "otomatis" ? "" : formData.status,
@@ -157,14 +159,6 @@ export default function VendorManager({
     onUpdateKategoriVendor([...kategoriVendorList, newK]);
     setFormData({ ...formData, kategoriId: newK.id });
     setNewKategoriInline(""); setShowKategoriBaru(false);
-  };
-
-  const handleTambahSatuanInline = () => {
-    if (!newSatuanInline.trim()) return;
-    const newS = { id: newSatuanInline.toLowerCase().replace(/\s+/g, "_"), label: newSatuanInline };
-    onUpdateSatuanMoq([...satuanMoqList, newS]);
-    setFormData({ ...formData, moqSatuan: newS.id });
-    setNewSatuanInline(""); setShowSatuanBaru(false);
   };
 
   // --- LOGIC KELOLA KATEGORI ---
@@ -246,6 +240,7 @@ export default function VendorManager({
 
   const renderKartu = (vendor) => {
     const kategoriData = kategoriVendorList.find((k) => k.id === vendor.kategoriId);
+    const { utama: penawaranUtamaVendor, jumlah: jumlahPenawaran } = ringkasPenawaran(vendor);
 
     if (modeTampilan === "kecil") {
       return (
@@ -276,7 +271,7 @@ export default function VendorManager({
             <div className="flex flex-wrap gap-1 my-1.5">{badgeStatus(vendor)}</div>
             <div className="text-[11px] text-gray-600 space-y-0.5">
               {vendor.kontak?.nama && <p className="flex items-center gap-1 truncate"><User size={11} /> {vendor.kontak.nama}</p>}
-              {vendor.moq?.nilai > 0 && <p className="flex items-center gap-1"><Package size={11} /> MOQ: {vendor.moq.nilai} {vendor.moq.satuan}</p>}
+              {penawaranUtamaVendor?.moqNilai > 0 && <p className="flex items-center gap-1"><Package size={11} /> MOQ: {penawaranUtamaVendor.moqNilai} {penawaranUtamaVendor.moqSatuan}{jumlahPenawaran > 1 ? ` +${jumlahPenawaran - 1}` : ""}</p>}
               <p className="flex items-center gap-1"><Calendar size={11} /> {vendor.logKunjungan?.length || 0} kunjungan</p>
             </div>
             <div className="card-actions justify-end mt-1">
@@ -301,8 +296,8 @@ export default function VendorManager({
           <div className="text-xs text-gray-600 space-y-1">
             {vendor.kontak?.nama && <p className="flex items-center gap-1"><User size={12} /> {vendor.kontak.nama}</p>}
             {vendor.kontak?.telp && <p className="flex items-center gap-1"><Phone size={12} /> {vendor.kontak.telp}</p>}
-            {vendor.moq?.nilai > 0 && <p className="flex items-center gap-1"><Package size={12} /> MOQ: {vendor.moq.nilai} {vendor.moq.satuan}</p>}
-            {vendor.hpp > 0 && <p className="flex items-center gap-1"><Wallet size={12} /> HPP: {formatRupiah(vendor.hpp)}</p>}
+            {penawaranUtamaVendor?.moqNilai > 0 && <p className="flex items-center gap-1"><Package size={12} /> MOQ: {penawaranUtamaVendor.moqNilai} {penawaranUtamaVendor.moqSatuan}{jumlahPenawaran > 1 ? ` +${jumlahPenawaran - 1}` : ""}</p>}
+            {penawaranUtamaVendor?.harga > 0 && <p className="flex items-center gap-1"><Wallet size={12} /> Harga: {formatRupiah(penawaranUtamaVendor.harga)}{jumlahPenawaran > 1 ? ` (${jumlahPenawaran} penawaran)` : ""}</p>}
             <p className="flex items-center gap-1"><Calendar size={12} /> {vendor.logKunjungan?.length || 0} kunjungan</p>
           </div>
           <div className="card-actions justify-end mt-2">
@@ -327,7 +322,7 @@ export default function VendorManager({
               <th>Kontak</th>
               <th>Telp</th>
               <th className="text-right">MOQ</th>
-              <th className="text-right">HPP</th>
+              <th className="text-right">Harga</th>
               <th className="text-center">Kunjungan</th>
               <th className="text-right">Aksi</th>
             </tr>
@@ -335,6 +330,7 @@ export default function VendorManager({
           <tbody>
             {filteredVendor.map((vendor, i) => {
               const kategoriData = kategoriVendorList.find((k) => k.id === vendor.kategoriId);
+              const { utama: penawaranUtamaVendor, jumlah: jumlahPenawaran } = ringkasPenawaran(vendor);
               return (
                 <tr key={vendor.id} className="hover:bg-stone-100/40 cursor-pointer" onClick={() => onClickVendor(vendor.id)}>
                   <td className="text-gray-400">{i + 1}</td>
@@ -343,8 +339,8 @@ export default function VendorManager({
                   <td>{badgeStatus(vendor)}</td>
                   <td>{vendor.kontak?.nama || "-"}</td>
                   <td>{vendor.kontak?.telp || "-"}</td>
-                  <td className="text-right">{vendor.moq?.nilai > 0 ? `${vendor.moq.nilai} ${vendor.moq.satuan}` : "-"}</td>
-                  <td className="text-right">{vendor.hpp > 0 ? formatRupiah(vendor.hpp) : "-"}</td>
+                  <td className="text-right">{penawaranUtamaVendor?.moqNilai > 0 ? `${penawaranUtamaVendor.moqNilai} ${penawaranUtamaVendor.moqSatuan}${jumlahPenawaran > 1 ? ` +${jumlahPenawaran - 1}` : ""}` : "-"}</td>
+                  <td className="text-right">{penawaranUtamaVendor?.harga > 0 ? formatRupiah(penawaranUtamaVendor.harga) : "-"}</td>
                   <td className="text-center">{vendor.logKunjungan?.length || 0}</td>
                   <td className="text-right" data-html2canvas-ignore="true">
                     <div className="flex justify-end gap-1">
@@ -476,30 +472,13 @@ export default function VendorManager({
 
               <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="Alamat lengkap" value={formData.alamat} onChange={(e) => setFormData({ ...formData, alamat: e.target.value })} />
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                <div>
-                  <label className="text-xs text-gray-600 mb-1 block">MOQ (nilai)</label>
-                  <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="100" value={formData.moqNilai} onChange={(e) => setFormData({ ...formData, moqNilai: e.target.value })} />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-600 mb-1 block">Satuan</label>
-                  <div className="flex gap-1">
-                    <select className="select select-bordered select-sm flex-1 text-gray-800 bg-white" value={formData.moqSatuan} onChange={(e) => setFormData({ ...formData, moqSatuan: e.target.value })}>
-                      {satuanMoqList.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                    </select>
-                    <button className="btn btn-outline btn-sm" onClick={() => setShowSatuanBaru(!showSatuanBaru)} title="Tambah satuan baru"><Plus size={14} /></button>
-                  </div>
-                  {showSatuanBaru && (
-                    <div className="flex gap-1 mt-1">
-                      <input type="text" className="input input-bordered input-xs flex-1 text-gray-800 bg-white" placeholder="Satuan baru" value={newSatuanInline} onChange={(e) => setNewSatuanInline(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleTambahSatuanInline()} autoFocus />
-                      <button className="btn btn-primary btn-xs" onClick={handleTambahSatuanInline}><Save size={12} /></button>
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <label className="text-xs text-gray-600 mb-1 block">HPP (Rp)</label>
-                  <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="15000" value={formData.hpp} onChange={(e) => setFormData({ ...formData, hpp: e.target.value })} />
-                </div>
+              <PenawaranVendor
+                value={formData.penawaran}
+                onChange={(penawaran) => setFormData({ ...formData, penawaran })}
+                satuanList={satuanMoqList}
+              />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs text-gray-600 mb-1 block">Status Awal</label>
                   <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })}>

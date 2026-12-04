@@ -2,7 +2,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { METODE_KUNJUNGAN, STATUS_VENDOR, STATUS_KUNJUNGAN, PROGRESS_KUNJUNGAN, SATUAN_MOQ, DEFAULT_TUJUAN_KUNJUNGAN, generateId, formatTanggal, formatRupiah, getBadgeClass, getLabelMetode, getStatusKunjungan, getProgressKunjungan, getLabelStatusKunjungan, getWarnaStatusKunjungan, getLabelProgressKunjungan, getWarnaProgressKunjungan } from "@/lib/vendorData";
+import { METODE_KUNJUNGAN, STATUS_VENDOR, STATUS_KUNJUNGAN, PROGRESS_KUNJUNGAN, SATUAN_MOQ, DEFAULT_TUJUAN_KUNJUNGAN, generateId, formatTanggal, formatRupiah, getBadgeClass, getLabelMetode, getStatusKunjungan, getProgressKunjungan, getLabelStatusKunjungan, getWarnaStatusKunjungan, getLabelProgressKunjungan, getWarnaProgressKunjungan, normalisasiPenawaran, bersihkanPenawaran, penawaranUtama } from "@/lib/vendorData";
+import PenawaranVendor from "@/components/PenawaranVendor";
 import { DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI, getPeriodeRange, formatTanggalPendek, autoGenerateEvaluasiVendor } from "@/lib/evaluasiData";
 import { formatTanggalLokal, getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { Factory, ArrowLeft, Pencil, Trash2, Phone, User, Smartphone, Mail, MapPin, Wallet, Package, Banknote, MessageSquare, BarChart3, Eye, EyeOff, Calendar, RefreshCw, Save, CheckCircle2, List, Inbox, Target, Monitor, FolderOpen, Plus } from "lucide-react";
@@ -84,9 +85,7 @@ export default function VendorDetail({
     kontakTelp: vendor?.kontak?.telp || "",
     kontakEmail: vendor?.kontak?.email || "",
     alamat: vendor?.alamat || "",
-    moqNilai: vendor?.moq?.nilai || "",
-    moqSatuan: vendor?.moq?.satuan || "pcs",
-    hpp: vendor?.hpp || "",
+    penawaran: normalisasiPenawaran(vendor),
     catatan: vendor?.catatan || "",
   };
 
@@ -133,7 +132,22 @@ export default function VendorDetail({
 
   const handleSimpanProfil = () => {
     if (!formProfil.nama.trim()) { alert("Nama vendor tidak boleh kosong."); return; }
-    onUpdateVendor({ ...vendor, nama: formProfil.nama, kategoriId: formProfil.kategoriId, kontak: { nama: formProfil.kontakNama, telp: formProfil.kontakTelp, email: formProfil.kontakEmail }, alamat: formProfil.alamat, moq: { nilai: parseInt(formProfil.moqNilai) || 0, satuan: formProfil.moqSatuan }, hpp: parseInt(formProfil.hpp) || 0, catatan: formProfil.catatan, updatedAt: new Date().toISOString() });
+    const penawaran = bersihkanPenawaran(formProfil.penawaran);
+    const utama = penawaranUtama(penawaran);
+    onUpdateVendor({
+      ...vendor,
+      nama: formProfil.nama,
+      kategoriId: formProfil.kategoriId,
+      kontak: { nama: formProfil.kontakNama, telp: formProfil.kontakTelp, email: formProfil.kontakEmail },
+      alamat: formProfil.alamat,
+      penawaran,
+      // Simpan juga sebagai data utama supaya fitur lama (Telegram, evaluasi
+      // harga, kartu ringkas) tetap punya nilai tanpa menghapus data lama.
+      moq: utama ? { nilai: utama.moqNilai, satuan: utama.moqSatuan } : { nilai: 0, satuan: "pcs" },
+      hpp: utama?.harga || 0,
+      catatan: formProfil.catatan,
+      updatedAt: new Date().toISOString(),
+    });
     setShowEditProfil(false);
   };
 
@@ -313,6 +327,7 @@ export default function VendorDetail({
 
   const kategoriData = kategoriVendorList.find((k) => k.id === vendor.kategoriId);
   const statusInfo = statusVendorEfektif(vendor);
+  const penawaranVendor = normalisasiPenawaran(vendor);
 
   return (
     <div className="space-y-4">
@@ -425,18 +440,12 @@ export default function VendorDetail({
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">Alamat</label>
                 <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formProfil.alamat} onChange={(e) => setFormProfil({ ...formProfil, alamat: e.target.value })} />
               </div>
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">MOQ</label>
-                <div className="flex gap-2">
-                  <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formProfil.moqNilai} onChange={(e) => setFormProfil({ ...formProfil, moqNilai: e.target.value })} />
-                  <select className="select select-bordered select-sm text-gray-800 bg-white" value={formProfil.moqSatuan} onChange={(e) => setFormProfil({ ...formProfil, moqSatuan: e.target.value })}>
-                    {SATUAN_MOQ.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">HPP (Rp)</label>
-                <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formProfil.hpp} onChange={(e) => setFormProfil({ ...formProfil, hpp: e.target.value })} />
+              <div className="md:col-span-2">
+                <PenawaranVendor
+                  value={formProfil.penawaran}
+                  onChange={(penawaran) => setFormProfil({ ...formProfil, penawaran })}
+                  satuanList={SATUAN_MOQ}
+                />
               </div>
               <div className="md:col-span-2">
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">Catatan</label>
@@ -467,10 +476,24 @@ export default function VendorDetail({
 
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-4">
-            <h3 className="text-sm font-bold text-gray-800 mb-2 flex items-center gap-1"><Wallet size={16}/> MOQ & HPP</h3>
-            <div className="text-sm text-gray-700 space-y-1">
-              <p className="flex items-center gap-1"><Package size={14}/> MOQ: {vendor.moq?.nilai > 0 ? <strong>{vendor.moq.nilai} {vendor.moq.satuan}</strong> : <span className="text-gray-400 italic">Belum diisi</span>}</p>
-              <p className="flex items-center gap-1"><Banknote size={14}/> HPP: {vendor.hpp > 0 ? <strong>{formatRupiah(vendor.hpp)}</strong> : <span className="text-gray-400 italic">Belum diisi</span>}</p>
+            <h3 className="text-sm font-bold text-gray-800 mb-2 flex items-center gap-1"><Wallet size={16}/> MOQ &amp; Harga</h3>
+            <div className="space-y-2">
+              {penawaranVendor.length === 0 ? (
+                <p className="text-gray-400 italic text-xs">Belum diisi.</p>
+              ) : (
+                penawaranVendor.map((p) => (
+                  <div key={p.id} className="rounded-lg border border-stone-200 bg-stone-50 p-2">
+                    {p.nama && <p className="text-xs font-semibold text-stone-800 mb-1">{p.nama}</p>}
+                    <p className="flex items-center gap-1 text-xs text-gray-700">
+                      <Package size={13}/> MOQ: {p.moqNilai > 0 ? <strong>{p.moqNilai} {p.moqSatuan}</strong> : <span className="text-gray-400 italic">Belum diisi</span>}
+                    </p>
+                    <p className="flex items-center gap-1 text-xs text-gray-700">
+                      <Banknote size={13}/> Harga: {p.harga > 0 ? <strong>{formatRupiah(p.harga)}</strong> : <span className="text-gray-400 italic">Belum diisi</span>}
+                    </p>
+                    {p.catatan && <p className="mt-1 text-[10px] text-gray-500 whitespace-pre-wrap">{p.catatan}</p>}
+                  </div>
+                ))
+              )}
             </div>
             {vendor.catatan && (
               <div className="mt-3">
