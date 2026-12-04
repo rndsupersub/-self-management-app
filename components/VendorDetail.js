@@ -45,7 +45,7 @@ function barisTextarea(teks, min = 2, max = 18) {
 }
 
 export default function VendorDetail({
-  vendor, kategoriVendorList = [], tujuanKunjunganList = DEFAULT_TUJUAN_KUNJUNGAN, fieldEvaluasiVendorList = DEFAULT_FIELD_EVALUASI_VENDOR, periodeEvaluasiList = DEFAULT_PERIODE_EVALUASI, onUpdateVendor, onDeleteVendor, onBack,
+  vendor, kategoriVendorList = [], tujuanKunjunganList = DEFAULT_TUJUAN_KUNJUNGAN, fieldEvaluasiVendorList = DEFAULT_FIELD_EVALUASI_VENDOR, periodeEvaluasiList = DEFAULT_PERIODE_EVALUASI, onUpdateVendor, onDeleteVendor, onBack, canEdit = true,
 }) {
   const daftarTujuan = Array.isArray(tujuanKunjunganList) ? tujuanKunjunganList : [];
   const [showFormKunjungan, setShowFormKunjungan] = useState(false);
@@ -346,8 +346,12 @@ export default function VendorDetail({
               {kategoriData && <p className="text-sm text-gray-500">{kategoriData.label}</p>}
             </div>
             <div className="flex gap-1" data-html2canvas-ignore="true">
-              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => setShowEditProfil(true)} title="Edit Profil Vendor"><Pencil size={16} /></button>
-              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => setConfirmHapusVendor(true)} title="Hapus vendor"><Trash2 size={16} /></button>
+              {canEdit && (
+                <>
+                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => setShowEditProfil(true)} title="Edit Profil Vendor"><Pencil size={16} /></button>
+                  <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => setConfirmHapusVendor(true)} title="Hapus vendor"><Trash2 size={16} /></button>
+                </>
+              )}
             </div>
           </div>
 
@@ -408,7 +412,7 @@ export default function VendorDetail({
         </div>
       </div>
 
-      {showEditProfil && (
+      {showEditProfil && canEdit && (
         <div className="card bg-white shadow border border-stone-300" data-html2canvas-ignore="true">
           <div className="card-body p-4">
             <h3 className="text-sm font-bold text-stone-700 mb-3 flex items-center gap-1"><Pencil size={16}/> Edit Profil Vendor</h3>
@@ -800,10 +804,9 @@ export default function VendorDetail({
                 nilai={filterTujuan}
                 onChange={setFilterTujuan}
               />
-              <button className="btn btn-primary btn-xs" onClick={() => { resetFormKunjungan(); setShowFormKunjungan(true); }}><Plus size={14} className="mr-1"/> Tambah</button>
+              {canEdit && <button className="btn btn-primary btn-xs" onClick={() => { resetFormKunjungan(); setShowFormKunjungan(true); }}><Plus size={14} className="mr-1"/> Tambah</button>}
             </div>
           </div>
-
           {showFormKunjungan && (
             <div className="bg-stone-100 rounded p-3 mb-3 space-y-3 border border-stone-200" data-html2canvas-ignore="true">
               <p className="text-xs font-semibold text-stone-700 flex items-center gap-1"><Pencil size={14}/> {editingKunjunganId ? "Edit Kunjungan" : "Tambah Kunjungan"}</p>
@@ -896,10 +899,12 @@ export default function VendorDetail({
                           )}
                         </div>
                       </div>
-                      <div className="flex gap-1" data-html2canvas-ignore="true">
-                        <button className="btn btn-ghost btn-xs" onClick={() => handleEditKunjungan(log)} title="Edit"><Pencil size={14} /></button>
-                        <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleHapusKunjungan(log.id)} title="Hapus"><Trash2 size={14} /></button>
-                      </div>
+                      {canEdit && (
+                        <div className="flex gap-1" data-html2canvas-ignore="true">
+                          <button className="btn btn-ghost btn-xs" onClick={() => handleEditKunjungan(log)} title="Edit"><Pencil size={14} /></button>
+                          <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleHapusKunjungan(log.id)} title="Hapus"><Trash2 size={14} /></button>
+                        </div>
+                      )}
                     </div>
                     {log.catatan && <p className="text-xs text-gray-700 whitespace-pre-wrap bg-white p-2 rounded border border-gray-200 mt-2 flex items-start gap-1"><MessageSquare size={12} className="mt-0.5 shrink-0"/> {log.catatan}</p>}
                     {log.gdriveUrl && <a href={log.gdriveUrl} target="_blank" rel="noopener noreferrer" className="text-xs link link-primary mt-1 inline-flex items-center gap-1"><FolderOpen size={12}/> GDrive</a>}

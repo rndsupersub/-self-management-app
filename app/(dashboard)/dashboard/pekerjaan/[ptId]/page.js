@@ -75,7 +75,7 @@ export default function PTDetailPage() {
   const handleTambahBrand = async () => {
     if (!formData.nama.trim()) return;
     const newBrand = { id: generateId("brand"), nama: formData.nama, kegiatan: [] };
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: [...p.brands, newBrand] } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: [...(p.brands || []), newBrand] } : p);
     await simpanKeFirestore(updated);
     setFormData({ nama: "" });
     setShowForm(false);
@@ -84,7 +84,7 @@ export default function PTDetailPage() {
   const handleHapusBrand = async (brandId, e) => {
     e.stopPropagation();
     if (!confirm("Hapus brand ini? Semua kegiatan akan hilang.")) return;
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.filter((b) => b.id !== brandId) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).filter((b) => b.id !== brandId) } : p);
     await simpanKeFirestore(updated);
   };
 

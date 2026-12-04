@@ -110,14 +110,14 @@ export default function BrandPage() {
   };
 
   const handleTambahKegiatan = async (newKegiatan) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, kegiatan: [...(b.kegiatan || []), newKegiatan] } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: [...(b.kegiatan || []), newKegiatan] } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
   // Edit kegiatan sekarang cuma punya satu pintu: halaman detail (?edit=1).
 
   const handleToggleStatusKegiatan = async (kegId) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).map((k) => k.id === kegId ? { ...k, status: k.status === "selesai" ? "belum" : "selesai", updatedAt: new Date().toISOString() } : k) } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).map((k) => k.id === kegId ? { ...k, status: k.status === "selesai" ? "belum" : "selesai", updatedAt: new Date().toISOString() } : k) } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
@@ -136,62 +136,62 @@ export default function BrandPage() {
       await setDoc(docRef, { pekerjaanHistory: history }, { merge: true });
     }
 
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).filter((k) => k.id !== kegId) } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).filter((k) => k.id !== kegId) } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
   const handleSimpanNamaBrand = async () => {
     if (!editNama.trim()) return;
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, nama: editNama } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, nama: editNama } : b) } : p);
     await simpanKeFirestore(updated);
     setEditMode(false);
   };
 
   const handleHapusBrand = async () => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.filter((b) => b.id !== brandId) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).filter((b) => b.id !== brandId) } : p);
     await simpanKeFirestore(updated);
     setConfirmHapusBrand(false);
     router.push(`/dashboard/pekerjaan/${ptId}${ownerQuery}`);
   };
 
   const handleAddVendor = async (newVendor) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, vendorList: [...(b.vendorList || []), newVendor] } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, vendorList: [...(b.vendorList || []), newVendor] } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
   const handleUpdateVendor = async (updatedVendor) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, vendorList: (b.vendorList || []).map((v) => v.id === updatedVendor.id ? updatedVendor : v) } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, vendorList: (b.vendorList || []).map((v) => v.id === updatedVendor.id ? updatedVendor : v) } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
   const handleDeleteVendor = async (vendorId) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, vendorList: (b.vendorList || []).filter((v) => v.id !== vendorId) } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, vendorList: (b.vendorList || []).filter((v) => v.id !== vendorId) } : b) } : p);
     await simpanKeFirestore(updated);
     setSelectedVendorId(null);
   };
 
   const handleUpdateLaporan = async (newLaporanData) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, laporanData: newLaporanData } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, laporanData: newLaporanData } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
   const handleUpdateEvaluasi = async (newEvaluasiData) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, evaluasiData: newEvaluasiData } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, evaluasiData: newEvaluasiData } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
   const handleUpdateInsightData = async (newInsightData) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, insightData: newInsightData } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, insightData: newInsightData } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
   const handleUpdateDumpIdeas = async (newIdeas) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, dumpIdeas: newIdeas } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, dumpIdeas: newIdeas } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
   const handleUpdateBukuList = async (newBuku) => {
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: p.brands.map((b) => b.id === brandId ? { ...b, bukuList: newBuku } : b) } : p);
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, bukuList: newBuku } : b) } : p);
     await simpanKeFirestore(updated);
   };
 
@@ -328,9 +328,9 @@ export default function BrandPage() {
 
         {activeTab === "vendor" && (
           selectedVendor ? (
-            <VendorDetail vendor={selectedVendor} kategoriVendorList={vendorKategoriList} tujuanKunjunganList={vendorTujuanList} fieldEvaluasiVendorList={fieldEvaluasiVendorList} periodeEvaluasiList={periodeEvaluasiPekerjaanList} onUpdateVendor={handleUpdateVendor} onDeleteVendor={handleDeleteVendor} onBack={() => setSelectedVendorId(null)} />
+            <VendorDetail vendor={selectedVendor} canEdit={akses.canEdit} kategoriVendorList={vendorKategoriList} tujuanKunjunganList={vendorTujuanList} fieldEvaluasiVendorList={fieldEvaluasiVendorList} periodeEvaluasiList={periodeEvaluasiPekerjaanList} onUpdateVendor={handleUpdateVendor} onDeleteVendor={handleDeleteVendor} onBack={() => setSelectedVendorId(null)} />
           ) : (
-            <VendorManager vendorList={vendorList} kategoriVendorList={vendorKategoriList} pertanyaanVendorList={vendorPertanyaanList} tujuanKunjunganList={vendorTujuanList} satuanMoqList={vendorSatuanMoqList} onAddVendor={handleAddVendor} onDeleteVendor={handleDeleteVendor} onClickVendor={setSelectedVendorId} onUpdateKategoriVendor={(u) => { setVendorKategoriList(u); simpanSettings({ vendorKategoriList: u }); }} onUpdatePertanyaanVendor={(u) => { setVendorPertanyaanList(u); simpanSettings({ vendorPertanyaanList: u }); }} onUpdateTujuanKunjungan={(u) => { setVendorTujuanList(u); simpanSettings({ vendorTujuanList: u }); }} onUpdateSatuanMoq={(u) => { setVendorSatuanMoqList(u); simpanSettings({ vendorSatuanMoqList: u }); }} />
+            <VendorManager vendorList={vendorList} canEdit={akses.canEdit} kategoriVendorList={vendorKategoriList} pertanyaanVendorList={vendorPertanyaanList} tujuanKunjunganList={vendorTujuanList} satuanMoqList={vendorSatuanMoqList} onAddVendor={handleAddVendor} onDeleteVendor={handleDeleteVendor} onClickVendor={setSelectedVendorId} onUpdateKategoriVendor={(u) => { setVendorKategoriList(u); simpanSettings({ vendorKategoriList: u }); }} onUpdatePertanyaanVendor={(u) => { setVendorPertanyaanList(u); simpanSettings({ vendorPertanyaanList: u }); }} onUpdateTujuanKunjungan={(u) => { setVendorTujuanList(u); simpanSettings({ vendorTujuanList: u }); }} onUpdateSatuanMoq={(u) => { setVendorSatuanMoqList(u); simpanSettings({ vendorSatuanMoqList: u }); }} />
           )
         )}
 

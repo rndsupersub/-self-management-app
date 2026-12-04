@@ -70,10 +70,12 @@ export default function DetailKegiatan({
   onDelete,
   onToggleStatus,
   onUpdateSections,
+  canEdit = true,
 }) {
   // ?edit=1 dari tombol pensil di list → langsung buka mode edit.
   // Dibaca sekali saat mount (halaman ini cuma render setelah data Firestore siap).
   const [isEditing, setIsEditing] = useState(() => {
+    if (!canEdit) return false;
     if (typeof window === "undefined") return false;
     return new URLSearchParams(window.location.search).get("edit") === "1";
   });
@@ -632,30 +634,32 @@ export default function DetailKegiatan({
               </div>
 
               {/* Tombol Aksi */}
-              <div className="flex flex-col gap-2">
-                <button
-                  className={`btn btn-sm ${
-                    isSelesai ? "btn-ghost text-gray-700" : "btn-success"
-                  }`}
-                  onClick={() => onToggleStatus(kegiatan.id)}
-                >
-                  {isSelesai ? "↩️ Batalkan Selesai" : "✓ Tandai Selesai"}
-                </button>
-                <div className="flex gap-2">
+              {canEdit && (
+                <div className="flex flex-col gap-2">
                   <button
-                    className="btn btn-ghost btn-sm text-stone-500 hover:text-stone-800"
-                    onClick={mulaiEdit}
+                    className={`btn btn-sm ${
+                      isSelesai ? "btn-ghost text-gray-700" : "btn-success"
+                    }`}
+                    onClick={() => onToggleStatus(kegiatan.id)}
                   >
-                    <Pencil size={14} className="mr-1" /> Edit
+                    {isSelesai ? "↩️ Batalkan Selesai" : "✓ Tandai Selesai"}
                   </button>
-                  <button
-                    className="btn btn-ghost btn-sm text-stone-400 hover:text-error"
-                    onClick={() => setConfirmHapus(true)}
-                  >
-                    <Trash2 size={14} className="mr-1" /> Hapus
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      className="btn btn-ghost btn-sm text-stone-500 hover:text-stone-800"
+                      onClick={mulaiEdit}
+                    >
+                      <Pencil size={14} className="mr-1" /> Edit
+                    </button>
+                    <button
+                      className="btn btn-ghost btn-sm text-stone-400 hover:text-error"
+                      onClick={() => setConfirmHapus(true)}
+                    >
+                      <Trash2 size={14} className="mr-1" /> Hapus
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 

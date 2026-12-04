@@ -37,6 +37,7 @@ export default function VendorManager({
   onUpdateKategoriVendor,
   onUpdatePertanyaanVendor,
   onUpdateTujuanKunjungan,
+  canEdit = true,
 }) {
   const [showForm, setShowForm] = useState(false);
   const [showKelolaKategori, setShowKelolaKategori] = useState(false);
@@ -229,14 +230,14 @@ export default function VendorManager({
   const badgeStatus = (vendor) => {
     const info = statusVendorEfektif(vendor);
     return (
-      <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(info.warna)}`} title={info.alasan}>
+      <span className={`inline-flex items-center whitespace-nowrap text-xs px-2 py-0.5 rounded border align-middle ${getBadgeClass(info.warna)}`} title={info.alasan}>
         {info.label}{info.mode === "manual" && info.status !== "belum" ? " · manual" : ""}
       </span>
     );
   };
-  const tombolHapus = (vendor, kelas = "btn btn-ghost btn-xs text-stone-400 hover:text-error") => (
+  const tombolHapus = (vendor, kelas = "btn btn-ghost btn-xs text-stone-400 hover:text-error") => canEdit ? (
     <button className={kelas} onClick={(e) => { e.stopPropagation(); if (confirm("Hapus vendor ini?")) onDeleteVendor(vendor.id); }} title="Hapus vendor"><Trash2 size={14} /></button>
-  );
+  ) : null;
 
   const renderKartu = (vendor) => {
     const kategoriData = kategoriVendorList.find((k) => k.id === vendor.kategoriId);
@@ -336,7 +337,7 @@ export default function VendorManager({
                   <td className="text-gray-400">{i + 1}</td>
                   <td className="font-semibold">{vendor.nama}</td>
                   <td>{kategoriData ? kategoriData.label : "-"}</td>
-                  <td>{badgeStatus(vendor)}</td>
+                  <td className="whitespace-nowrap">{badgeStatus(vendor)}</td>
                   <td>{vendor.kontak?.nama || "-"}</td>
                   <td>{vendor.kontak?.telp || "-"}</td>
                   <td className="text-right">{penawaranUtamaVendor?.moqNilai > 0 ? `${penawaranUtamaVendor.moqNilai} ${penawaranUtamaVendor.moqSatuan}${jumlahPenawaran > 1 ? ` +${jumlahPenawaran - 1}` : ""}` : "-"}</td>
@@ -371,15 +372,19 @@ export default function VendorManager({
           <p className="text-xs text-gray-500">Kelola vendor, filter wilayah, dan tampilan. Semua data bisa diedit.</p>
         </div>
         <div className="flex items-center gap-1" data-html2canvas-ignore="true">
-          <details className="dropdown dropdown-end">
-            <summary className="btn btn-ghost btn-xs text-gray-600 list-none"><Settings size={14} className="mr-1"/> Kelola <ChevronDown size={12} className="ml-0.5"/></summary>
-            <ul className="dropdown-content menu bg-white border border-gray-200 rounded-lg shadow-lg w-52 p-1 mt-1 z-30">
-              <li><button type="button" onClick={(e) => { setShowKelolaKategori(true); e.currentTarget.blur(); }}><Settings size={14}/> Kategori vendor</button></li>
-              <li><button type="button" onClick={(e) => { setShowKelolaPertanyaan(true); e.currentTarget.blur(); }}><List size={14}/> Pertanyaan awal</button></li>
-              <li><button type="button" onClick={(e) => { setShowKelolaTujuan(true); e.currentTarget.blur(); }}><Target size={14}/> Tujuan kunjungan</button></li>
-            </ul>
-          </details>
-          <button className="btn btn-primary btn-xs" onClick={handleBukaForm}><Plus size={14} className="mr-1"/> Tambah Vendor</button>
+          {canEdit && (
+            <details className="dropdown dropdown-end">
+              <summary className="btn btn-ghost btn-xs text-gray-600 list-none"><Settings size={14} className="mr-1"/> Kelola <ChevronDown size={12} className="ml-0.5"/></summary>
+              <ul className="dropdown-content menu bg-white border border-gray-200 rounded-lg shadow-lg w-52 p-1 mt-1 z-30">
+                <li><button type="button" onClick={(e) => { setShowKelolaKategori(true); e.currentTarget.blur(); }}><Settings size={14}/> Kategori vendor</button></li>
+                <li><button type="button" onClick={(e) => { setShowKelolaPertanyaan(true); e.currentTarget.blur(); }}><List size={14}/> Pertanyaan awal</button></li>
+                <li><button type="button" onClick={(e) => { setShowKelolaTujuan(true); e.currentTarget.blur(); }}><Target size={14}/> Tujuan kunjungan</button></li>
+              </ul>
+            </details>
+          )}
+          {canEdit && (
+            <button className="btn btn-primary btn-xs" onClick={handleBukaForm}><Plus size={14} className="mr-1"/> Tambah Vendor</button>
+          )}
         </div>
       </div>
 
@@ -437,7 +442,7 @@ export default function VendorManager({
         </div>
       </div>
 
-      {showForm && (
+      {canEdit && showForm && (
         <div className="card bg-white shadow border border-stone-300">
           <div className="card-body p-4">
             <h3 className="text-base font-bold text-gray-800 mb-3 flex items-center gap-2"><Pencil size={16} /> Tambah Vendor Baru</h3>

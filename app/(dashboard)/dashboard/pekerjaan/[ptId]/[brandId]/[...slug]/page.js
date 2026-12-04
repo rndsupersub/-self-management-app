@@ -102,11 +102,11 @@ export default function DetailKegiatanPage() {
       p.id === ptId
         ? {
             ...p,
-            brands: p.brands.map((b) =>
+            brands: (p.brands || []).map((b) =>
               b.id === brandId
                 ? {
                     ...b,
-                    kegiatan: b.kegiatan.map((k) =>
+                    kegiatan: (b.kegiatan || []).map((k) =>
                       k.id === kegId
                         ? { ...k, ...updatedFields, updatedAt: new Date().toISOString() }
                         : k
@@ -143,7 +143,7 @@ export default function DetailKegiatanPage() {
       p.id === ptId
         ? {
             ...p,
-            brands: p.brands.map((b) =>
+            brands: (p.brands || []).map((b) =>
               b.id === brandId
                 ? { ...b, kegiatan: b.kegiatan.filter((k) => k.id !== kegId) }
                 : b
@@ -166,11 +166,11 @@ export default function DetailKegiatanPage() {
       p.id === ptId
         ? {
             ...p,
-            brands: p.brands.map((b) =>
+            brands: (p.brands || []).map((b) =>
               b.id === brandId
                 ? {
                     ...b,
-                    kegiatan: b.kegiatan.map((k) =>
+                    kegiatan: (b.kegiatan || []).map((k) =>
                       k.id === kegId
                         ? {
                             ...k,
@@ -272,6 +272,7 @@ export default function DetailKegiatanPage() {
 
         <DetailKegiatan
           kegiatan={kegiatan}
+          canEdit={akses.canEdit}
           prioritasList={prioritasList}
           sumberList={sumberList}
           sections={sections}
