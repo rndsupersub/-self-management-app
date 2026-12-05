@@ -1,22 +1,22 @@
 // app/api/viewer/route.js
-// Endpoint khusus MODE VIEWER.
+// Endpoint MODE VIEWER.
 //
-// Kenapa lewat server, bukan baca Firestore langsung?
-// - Viewer tidak login, jadi tidak boleh dikasih akses baca seluruh dokumen
-//   user (keuangan, hafalan, belajar, dll).
-// - Endpoint ini cuma mengembalikan bagian Pekerjaan dan Bisnis, sudah
-//   difilter sesuai token: bos = semua, tim PT = satu PT, tim brand = satu brand.
-// - Peran/scope diambil dari dokumen `viewerAkses`, bukan dari query yang
-//   bisa diubah siapa saja.
-// - Tanpa token, hanya pemilik yang login (Firebase ID token) yang boleh
-//   membuka workspace-nya.
-// - Tidak ada operasi tulis sama sekali.
+// Alur akses:
+// - Pengunjung memilih peran + PT/brand dari halaman viewer.
+// - Untuk membuka data, dia memasukkan kode sederhana yang dibuat otomatis
+//   oleh server (0, 1, 2, 3, dst) dan ditampilkan ke pemilik di menu Viewer.
+// - Kode terikat ke satu scope. Kode Bos PT Elfiqa hanya membuka PT Elfiqa:
+//   tidak bisa pindah PT dan tidak bisa membuka Bisnis.
+// - Pemilik yang login tetap bisa preview tanpa kode.
+//
+// Server tetap yang menentukan isi data. Query/URL tidak bisa menaikkan scope.
 
 import { NextResponse } from "next/server";
 import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { parsePrivateKey } from "@/lib/privateKey";
 import { verifyFirebaseIdToken } from "@/lib/firebaseIdToken";
+import { kunciScope } from "@/lib/viewerKodeServer";
 
 let adminApp = null;
 function getAdminApp() {
@@ -82,8 +82,6 @@ function ringkasKegiatan(keg) {
   if (!id) return null;
   const tanggal = teks(keg.tanggal || keg.tanggalMulai, 40);
   return {
-    // Teruskan field kegiatan apa adanya supaya fitur baru di kegiatan tetap
-    // kebaca di viewer tanpa perlu ubah endpoint ini lagi.
     ...keg,
     id,
     judul: teks(keg.judul, 500) || "Tanpa judul",
@@ -115,8 +113,6 @@ function ringkasBrand(brand) {
     kegiatan: (Array.isArray(brand.kegiatan) ? brand.kegiatan : [])
       .map(ringkasKegiatan)
       .filter(Boolean),
-    // Data fitur lain di dalam brand ikut dikirim supaya viewer bisa membuka
-    // Kalender, Vendor, Laporan, Evaluasi, Dump Ideas, dan Buku Proyek.
     vendorList: Array.isArray(brand.vendorList) ? brand.vendorList : [],
     laporanData: brand.laporanData && typeof brand.laporanData === "object" ? brand.laporanData : {},
     evaluasiData: brand.evaluasiData && typeof brand.evaluasiData === "object" ? brand.evaluasiData : {},
@@ -219,94 +215,56 @@ function configBisnis(data) {
   };
 }
 
-function indeksWorkspace(pekerjaan, bisnis, { ptId = "", modul = "" } = {}) {
-  const hasil = [];
-
-  if (modul !== "bisnis") {
-    pekerjaan.forEach((pt) => {
-      if (ptId && pt.id !== ptId) return;
-      if (pt.brands.length === 0 && !ptId) return;
-      hasil.push({
-        modul: "pekerjaan",
-        ptId: pt.id,
-        ptNama: pt.nama,
-        brands: pt.brands.map((brand) => ({ id: brand.id, nama: brand.nama })),
-      });
-    });
-  }
-
-  if (modul !== "pekerjaan" && !ptId && bisnis.length > 0) {
-    hasil.push({
-      modul: "bisnis",
-      ptId: "",
-      ptNama: "Bisnis",
-      brands: bisnis.map((brand) => ({ id: brand.id, nama: brand.nama })),
-    });
-  }
-
-  return hasil;
-}
-
 export const dynamic = "force-dynamic";
 
-export async function GET(req) {
+export async function POST(req) {
   try {
-    const { searchParams } = new URL(req.url);
-    const owner = idAman(searchParams.get("owner"));
-    const aksesToken = idAman(searchParams.get("akses"));
-    const roleQuery = searchParams.get("role") === "tim" ? "tim" : searchParams.get("role") === "bos" ? "bos" : "";
-    const modulParam = searchParams.get("modul") === "bisnis" ? "bisnis" : searchParams.get("modul") === "pekerjaan" ? "pekerjaan" : "";
-    const ptQuery = idAman(searchParams.get("pt"));
-    const brandQuery = idAman(searchParams.get("brand"));
+    const body = await req.json().catch(() => ({}));
+    const owner = idAman(body.owner);
+    const role =
+      body.role === "bos" || body.role === "tim" || body.role === "bisnis"
+        ? body.role
+        : "";
+    const ptId = idAman(body.ptId);
+    const brandId = idAman(body.brandId);
+    const kode = String(body.kode || "").trim().slice(0, 40);
 
     if (!owner) {
       return NextResponse.json(
-        { ok: false, error: "Link viewer tidak lengkap: owner tidak ada." },
+        { ok: false, error: "Workspace tidak lengkap: owner tidak ada." },
+        { status: 400, headers: headerNoStore }
+      );
+    }
+    if (!role) {
+      return NextResponse.json(
+        { ok: false, error: "Pilih peran viewer dulu: Bos PT, Tim Brand, atau Rekan Bisnis." },
+        { status: 400, headers: headerNoStore }
+      );
+    }
+    if (role === "bos" && !ptId) {
+      return NextResponse.json(
+        { ok: false, error: "Pilih PT yang mau dilihat." },
+        { status: 400, headers: headerNoStore }
+      );
+    }
+    if (role === "tim" && (!ptId || !brandId)) {
+      return NextResponse.json(
+        { ok: false, error: "Pilih brand Pekerjaan yang mau dilihat." },
+        { status: 400, headers: headerNoStore }
+      );
+    }
+    if (role === "bisnis" && !brandId) {
+      return NextResponse.json(
+        { ok: false, error: "Pilih brand Bisnis yang mau dilihat." },
         { status: 400, headers: headerNoStore }
       );
     }
 
     const firestore = getFirestore(getAdminApp());
-    let tokenData = null;
-
-    if (aksesToken) {
-      const tokenSnap = await firestore.collection("viewerAkses").doc(aksesToken).get();
-      if (!tokenSnap.exists) {
-        return NextResponse.json(
-          { ok: false, error: "Link viewer tidak valid atau sudah dicabut. Minta link baru ke pemilik." },
-          { status: 403, headers: headerNoStore }
-        );
-      }
-      tokenData = tokenSnap.data() || {};
-      if (tokenData.aktif === false || tokenData.ownerUid !== owner) {
-        return NextResponse.json(
-          { ok: false, error: "Link viewer tidak valid atau sudah dicabut. Minta link baru ke pemilik." },
-          { status: 403, headers: headerNoStore }
-        );
-      }
-    } else {
-      // Tanpa token: hanya pemilik yang login boleh melihat workspace-nya.
-      const header = req.headers.get("authorization") || "";
-      const idToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-      const decoded = await verifyFirebaseIdToken(idToken);
-      if (!decoded?.uid || decoded.uid !== owner) {
-        return NextResponse.json(
-          { ok: false, error: "Butuh link akses dari pemilik, atau login sebagai pemilik." },
-          { status: 401, headers: headerNoStore }
-        );
-      }
-      if (!roleQuery) {
-        return NextResponse.json(
-          { ok: false, error: "Pilih peran viewer: bos atau tim." },
-          { status: 400, headers: headerNoStore }
-        );
-      }
-    }
-
     const ownerSnap = await firestore.collection("users").doc(owner).get();
     if (!ownerSnap.exists) {
       return NextResponse.json(
-        { ok: false, error: "Link viewer tidak ditemukan. Minta link baru ke pemilik pekerjaan." },
+        { ok: false, error: "Workspace viewer tidak ditemukan." },
         { status: 404, headers: headerNoStore }
       );
     }
@@ -319,11 +277,77 @@ export async function GET(req) {
       .map(ringkasBrand)
       .filter(Boolean);
 
-    const buatDasar = (role, modul) => ({
+    let pt = null;
+    let brand = null;
+    let modul = "pekerjaan";
+
+    if (role === "bos") {
+      pt = semuaPT.find((item) => item.id === ptId) || null;
+      if (!pt) {
+        return NextResponse.json(
+          { ok: false, error: "PT tidak ditemukan. Mungkin sudah dihapus." },
+          { status: 404, headers: headerNoStore }
+        );
+      }
+    } else if (role === "tim") {
+      pt = semuaPT.find((item) => item.id === ptId) || null;
+      brand = pt?.brands?.find((item) => item.id === brandId) || null;
+      if (!pt || !brand) {
+        return NextResponse.json(
+          { ok: false, error: "Brand Pekerjaan tidak ditemukan. Mungkin sudah dihapus." },
+          { status: 404, headers: headerNoStore }
+        );
+      }
+    } else {
+      modul = "bisnis";
+      brand = semuaBisnis.find((item) => item.id === brandId) || null;
+      if (!brand) {
+        return NextResponse.json(
+          { ok: false, error: "Brand Bisnis tidak ditemukan. Mungkin sudah dihapus." },
+          { status: 404, headers: headerNoStore }
+        );
+      }
+    }
+
+    // Pemilik yang login boleh preview tanpa kode.
+    let ownerLogin = false;
+    const header = req.headers.get("authorization") || "";
+    if (header.startsWith("Bearer ")) {
+      const decoded = await verifyFirebaseIdToken(header.slice(7).trim());
+      ownerLogin = Boolean(decoded?.uid && decoded.uid === owner);
+    }
+
+    if (!ownerLogin) {
+      const petaKode =
+        data.viewerKode && typeof data.viewerKode === "object" && !Array.isArray(data.viewerKode)
+          ? data.viewerKode
+          : {};
+      const kunci = kunciScope(role, ptId, brandId);
+      const kodeBenar = petaKode[kunci];
+      if (kodeBenar === undefined || kodeBenar === null || kodeBenar === "") {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Kode viewer belum dibuat. Minta pemilik membuka menu Viewer di dashboard.",
+          },
+          { status: 403, headers: headerNoStore }
+        );
+      }
+      if (String(kodeBenar) !== kode) {
+        // Sedikit jeda supaya percobaan tebak-tebakan tidak terlalu cepat.
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        return NextResponse.json(
+          { ok: false, error: "Kode viewer salah. Coba lagi atau minta kode ke pemilik." },
+          { status: 401, headers: headerNoStore }
+        );
+      }
+    }
+
+    const dasar = {
       ok: true,
       role,
       modul,
-      source: tokenData ? "token" : "owner",
+      source: ownerLogin ? "owner" : "kode",
       ownerNama: teks(data.nama || data.displayName, 500) || "Pemilik Pekerjaan",
       meta: metaPekerjaan(data),
       metaBisnis: metaBisnis(data),
@@ -332,154 +356,29 @@ export async function GET(req) {
         bisnis: configBisnis(data),
       },
       updatedAt: new Date().toISOString(),
-    });
+    };
 
-    if (tokenData) {
-      const role = tokenData.role === "bos" ? "bos" : "tim";
-      const scope = tokenData.scope;
-      const modulToken = tokenData.modul === "bisnis" ? "bisnis" : "pekerjaan";
-
-      if (role === "bos" || scope === "workspace") {
-        return NextResponse.json(
-          {
-            ...buatDasar("bos", ""),
-            mode: "semua",
-            scope: { modul: "", ptId: "", brandId: "" },
-            pekerjaan: semuaPT,
-            bisnis: semuaBisnis,
-            indeks: [],
-          },
-          { headers: headerNoStore }
-        );
-      }
-
-      if (scope === "pt") {
-        const pt = semuaPT.find((item) => item.id === tokenData.ptId);
-        if (!pt) {
-          return NextResponse.json(
-            { ok: false, error: "PT untuk link tim ini tidak ditemukan. Minta link baru ke pemilik." },
-            { status: 404, headers: headerNoStore }
-          );
-        }
-        return NextResponse.json(
-          {
-            ...buatDasar("tim", "pekerjaan"),
-            mode: "pt",
-            scope: { modul: "pekerjaan", ptId: pt.id, brandId: "" },
-            pekerjaan: [pt],
-            bisnis: [],
-            indeks: [],
-          },
-          { headers: headerNoStore }
-        );
-      }
-
-      if (modulToken === "bisnis") {
-        const brand = semuaBisnis.find((item) => item.id === tokenData.brandId);
-        if (!brand) {
-          return NextResponse.json(
-            { ok: false, error: "Brand Bisnis untuk link tim ini tidak ditemukan. Minta link baru ke pemilik." },
-            { status: 404, headers: headerNoStore }
-          );
-        }
-        return NextResponse.json(
-          {
-            ...buatDasar("tim", "bisnis"),
-            mode: "brand",
-            scope: { modul: "bisnis", ptId: "", brandId: brand.id },
-            pekerjaan: [],
-            bisnis: [brand],
-            indeks: [],
-          },
-          { headers: headerNoStore }
-        );
-      }
-
-      const pt = semuaPT.find((item) => item.id === tokenData.ptId);
-      const brand = pt?.brands?.find((item) => item.id === tokenData.brandId);
-      if (!pt || !brand) {
-        return NextResponse.json(
-          { ok: false, error: "Brand Pekerjaan untuk link tim ini tidak ditemukan. Minta link baru ke pemilik." },
-          { status: 404, headers: headerNoStore }
-        );
-      }
+    if (role === "bisnis") {
       return NextResponse.json(
         {
-          ...buatDasar("tim", "pekerjaan"),
+          ...dasar,
           mode: "brand",
-          scope: { modul: "pekerjaan", ptId: pt.id, brandId: brand.id },
-          pekerjaan: [{ id: pt.id, nama: pt.nama, brands: [brand] }],
-          bisnis: [],
-          indeks: [],
+          scope: { modul: "bisnis", ptId: "", brandId: brand.id },
+          pekerjaan: [],
+          bisnis: [brand],
         },
         { headers: headerNoStore }
       );
     }
 
-    // Pemilik yang login: perilaku lama (bisa pilih role/PT/brand untuk preview).
-    const role = roleQuery;
-    const modul = modulParam || (ptQuery ? "pekerjaan" : "");
-
     if (role === "tim") {
-      const lengkap =
-        modul === "bisnis"
-          ? Boolean(brandQuery)
-          : modul === "pekerjaan"
-            ? Boolean(ptQuery && brandQuery)
-            : false;
-
-      if (!lengkap) {
-        const indeks = indeksWorkspace(semuaPT, semuaBisnis, { ptId: ptQuery, modul });
-        return NextResponse.json(
-          {
-            ...buatDasar("tim", modul),
-            mode: "pilih-brand",
-            scope: null,
-            pekerjaan: [],
-            bisnis: [],
-            indeks,
-          },
-          { headers: headerNoStore }
-        );
-      }
-
-      if (modul === "bisnis") {
-        const brand = semuaBisnis.find((item) => item.id === brandQuery);
-        if (!brand) {
-          return NextResponse.json(
-            { ok: false, error: "Brand Bisnis tidak ditemukan." },
-            { status: 404, headers: headerNoStore }
-          );
-        }
-        return NextResponse.json(
-          {
-            ...buatDasar("tim", "bisnis"),
-            mode: "brand",
-            scope: { modul: "bisnis", ptId: "", brandId: brand.id },
-            pekerjaan: [],
-            bisnis: [brand],
-            indeks: [],
-          },
-          { headers: headerNoStore }
-        );
-      }
-
-      const pt = semuaPT.find((item) => item.id === ptQuery);
-      const brand = pt?.brands?.find((item) => item.id === brandQuery);
-      if (!pt || !brand) {
-        return NextResponse.json(
-          { ok: false, error: "Brand Pekerjaan tidak ditemukan." },
-          { status: 404, headers: headerNoStore }
-        );
-      }
       return NextResponse.json(
         {
-          ...buatDasar("tim", "pekerjaan"),
+          ...dasar,
           mode: "brand",
           scope: { modul: "pekerjaan", ptId: pt.id, brandId: brand.id },
           pekerjaan: [{ id: pt.id, nama: pt.nama, brands: [brand] }],
           bisnis: [],
-          indeks: [],
         },
         { headers: headerNoStore }
       );
@@ -487,12 +386,11 @@ export async function GET(req) {
 
     return NextResponse.json(
       {
-        ...buatDasar("bos", ""),
-        mode: "semua",
-        scope: { modul: "", ptId: "", brandId: "" },
-        pekerjaan: semuaPT,
-        bisnis: semuaBisnis,
-        indeks: [],
+        ...dasar,
+        mode: "pt",
+        scope: { modul: "pekerjaan", ptId: pt.id, brandId: "" },
+        pekerjaan: [pt],
+        bisnis: [],
       },
       { headers: headerNoStore }
     );
