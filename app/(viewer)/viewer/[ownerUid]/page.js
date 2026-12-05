@@ -3,12 +3,15 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import {
   ArrowLeft,
   Briefcase,
   Building2,
   Crown,
   Eye,
+  LogIn,
   RefreshCw,
   Tag,
   Users,
@@ -21,8 +24,10 @@ function ViewerOwnerPageInner() {
   const searchParams = useSearchParams();
   const ownerUid = params?.ownerUid || "";
 
-  const roleParam = searchParams.get("role");
-  const role = roleParam === "bos" || roleParam === "tim" ? roleParam : "";
+  const paramRole = searchParams.get("role");
+  const role = paramRole === "bos" || paramRole === "tim" ? paramRole : "";
+  const aksesToken = searchParams.get("akses") || "";
+  const pakaiToken = Boolean(aksesToken);
   const modulParam =
     searchParams.get("modul") === "bisnis"
       ? "bisnis"
@@ -33,37 +38,53 @@ function ViewerOwnerPageInner() {
   const brandId = searchParams.get("brand") || "";
   const kegId = searchParams.get("keg") || "";
   const modul = modulParam || (ptId ? "pekerjaan" : "");
-  const scopeModul = role === "tim" ? modul : "";
-  const scopePt = role === "tim" && scopeModul !== "bisnis" ? ptId : "";
-  const scopeBrand = role === "tim" ? brandId : "";
-  const kunciData = `${ownerUid}|${role}|${scopeModul}|${scopePt}|${scopeBrand}`;
+  const scopeModul = pakaiToken ? "" : role === "tim" ? modul : "";
+  const scopePt = !pakaiToken && role === "tim" && scopeModul !== "bisnis" ? ptId : "";
+  const scopeBrand = !pakaiToken && role === "tim" ? brandId : "";
+  const kunciData = `${ownerUid}|${aksesToken}|${role}|${scopeModul}|${scopePt}|${scopeBrand}`;
 
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(Boolean(role));
+  const [loading, setLoading] = useState(Boolean(role) || pakaiToken);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [authSiap, setAuthSiap] = useState(false);
+  const [pemilikLogin, setPemilikLogin] = useState(false);
+  const [adaLogin, setAdaLogin] = useState(false);
   const permintaanRef = useRef(0);
 
   const muat = useCallback(async ({ senyap = false } = {}) => {
-    if (!ownerUid || !role) return;
+    if (!ownerUid) return;
+    if (!pakaiToken && !role) return;
     const nomor = ++permintaanRef.current;
     if (senyap) setRefreshing(true);
     else setLoading(true);
 
     try {
-      const q = new URLSearchParams({ owner: ownerUid, role });
-      if (role === "tim") {
-        if (scopeModul === "bisnis") {
-          q.set("modul", "bisnis");
-          if (scopeBrand) q.set("brand", scopeBrand);
-        } else if (scopeModul === "pekerjaan") {
-          q.set("modul", "pekerjaan");
-          if (scopePt) q.set("pt", scopePt);
-          if (scopeBrand) q.set("brand", scopeBrand);
+      let q;
+      const headers = {};
+      if (pakaiToken) {
+        q = new URLSearchParams({ owner: ownerUid, akses: aksesToken });
+      } else {
+        if (!auth.currentUser) {
+          throw new Error("Login sebagai pemilik dulu untuk membuka viewer ini.");
+        }
+        const idToken = await auth.currentUser.getIdToken();
+        headers.Authorization = `Bearer ${idToken}`;
+        q = new URLSearchParams({ owner: ownerUid, role });
+        if (role === "tim") {
+          if (scopeModul === "bisnis") {
+            q.set("modul", "bisnis");
+            if (scopeBrand) q.set("brand", scopeBrand);
+          } else if (scopeModul === "pekerjaan") {
+            q.set("modul", "pekerjaan");
+            if (scopePt) q.set("pt", scopePt);
+            if (scopeBrand) q.set("brand", scopeBrand);
+          }
         }
       }
       const res = await fetch(`/api/viewer?${q.toString()}`, {
         cache: "no-store",
+        headers,
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.ok === false) {
@@ -81,11 +102,29 @@ function ViewerOwnerPageInner() {
         setRefreshing(false);
       }
     }
-  }, [ownerUid, role, scopeModul, scopePt, scopeBrand]);
+  }, [ownerUid, pakaiToken, aksesToken, role, scopeModul, scopePt, scopeBrand]);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setAuthSiap(true);
+      setAdaLogin(Boolean(u));
+      setPemilikLogin(Boolean(u && u.uid === ownerUid));
+    });
+    return () => unsubscribe();
+  }, [ownerUid]);
 
   /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   useEffect(() => {
-    if (!role) {
+    // Token viewer tidak butuh login: langsung muat.
+    if (!pakaiToken && !authSiap) return;
+    if (!pakaiToken && !role) {
+      setLoading(false);
+      setRefreshing(false);
+      setData(null);
+      setError("");
+      return;
+    }
+    if (!pakaiToken && !pemilikLogin) {
       setLoading(false);
       setRefreshing(false);
       setData(null);
@@ -100,11 +139,11 @@ function ViewerOwnerPageInner() {
     return () => {
       permintaanRef.current++;
     };
-  }, [role, kunciData, muat]);
+  }, [pakaiToken, authSiap, pemilikLogin, role, kunciData, muat]);
   /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
   useEffect(() => {
-    if (!role) return;
+    if ((!pakaiToken && !role) || (!pakaiToken && !pemilikLogin)) return;
     const onFocus = () => muat({ senyap: true });
     window.addEventListener("focus", onFocus);
     const timer = window.setInterval(onFocus, 45000);
@@ -112,7 +151,7 @@ function ViewerOwnerPageInner() {
       window.removeEventListener("focus", onFocus);
       window.clearInterval(timer);
     };
-  }, [role, muat]);
+  }, [pakaiToken, role, pemilikLogin, muat]);
 
   const gantiQuery = (patch) => {
     const next = new URLSearchParams(searchParams.toString());
@@ -136,24 +175,29 @@ function ViewerOwnerPageInner() {
     return "";
   }, [modulParam, ptId, brandId, bisnis, data]);
 
+  const peran = data?.role === "bos" || data?.role === "tim" ? data.role : role;
+
   const selectedPT = useMemo(() => {
     if (!data || modulAktif !== "pekerjaan") return null;
-    if (role === "tim") {
+    if (data.mode === "pt" || data.mode === "brand" || peran === "tim") {
       return pekerjaan[0] || null;
     }
     return pekerjaan.find((pt) => pt.id === ptId) || null;
-  }, [data, role, pekerjaan, ptId, modulAktif]);
+  }, [data, peran, pekerjaan, ptId, modulAktif]);
 
   const selectedBrand = useMemo(() => {
     if (!data) return null;
     if (modulAktif === "bisnis") {
-      if (role === "tim") return bisnis[0] || null;
+      if (peran === "tim") return bisnis[0] || null;
       return bisnis.find((brand) => brand.id === brandId) || null;
     }
     if (!selectedPT) return null;
-    if (role === "tim") return selectedPT.brands?.[0] || null;
+    if (data.mode === "pt") {
+      return brandId ? selectedPT.brands?.find((brand) => brand.id === brandId) || null : null;
+    }
+    if (peran === "tim") return selectedPT.brands?.[0] || null;
     return selectedPT.brands?.find((brand) => brand.id === brandId) || null;
-  }, [data, selectedPT, role, brandId, modulAktif, bisnis]);
+  }, [data, selectedPT, peran, brandId, modulAktif, bisnis]);
 
   const selectedKegiatan = useMemo(() => {
     if (!selectedBrand || !kegId) return null;
@@ -165,7 +209,11 @@ function ViewerOwnerPageInner() {
       gantiQuery({ keg: "" });
       return;
     }
-    if (role === "tim") {
+    if (data?.mode === "pt" && brandId) {
+      gantiQuery({ brand: "", keg: "" });
+      return;
+    }
+    if (peran === "tim") {
       // Tim scoped tidak diberi jalan ke brand lain dari halaman ini.
       return;
     }
@@ -178,7 +226,44 @@ function ViewerOwnerPageInner() {
     ? `Pekerjaan & Bisnis ${data.ownerNama}`
     : "Viewer Pekerjaan & Bisnis";
 
-  if (!role) {
+  // Token viewer tidak butuh login. Tanpa token, hanya pemilik yang login
+  // yang boleh membuka workspace-nya; orang lain harus pakai link akses.
+  if (!pakaiToken && !authSiap) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-3">
+        <div className="skeleton h-16 w-full rounded-2xl" />
+        <div className="skeleton h-32 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (!pakaiToken && !pemilikLogin) {
+    return (
+      <div className="mx-auto max-w-xl">
+        <div className="card border border-stone-200 bg-white shadow-sm">
+          <div className="card-body items-center p-6 text-center">
+            <Eye size={38} className="mb-2 text-stone-300" />
+            <h1 className="text-base font-bold text-stone-800">Butuh link akses dari pemilik</h1>
+            <p className="mt-1 text-sm text-stone-500">
+              {adaLogin
+                ? "Kamu login sebagai akun lain. Viewer ini hanya bisa dibuka pemilik workspace atau lewat link akses yang dikirim pemilik."
+                : "Viewer tidak bisa lagi memilih Bos/Tim sendiri. Minta link Viewer (Bos atau Tim) ke pemilik workspace."}
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button className="btn btn-primary btn-sm" onClick={() => router.push("/login")}>
+                <LogIn size={15} /> Login sebagai pemilik
+              </button>
+              <button className="btn btn-ghost btn-sm text-stone-600" onClick={() => router.replace("/viewer")}>
+                Ke halaman viewer
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!pakaiToken && !role) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="card border border-stone-200 bg-white shadow-sm">
@@ -260,9 +345,15 @@ function ViewerOwnerPageInner() {
               <button className="btn btn-primary btn-sm" onClick={() => muat()}>
                 Coba lagi
               </button>
-              <button className="btn btn-ghost btn-sm text-stone-600" onClick={() => router.replace(`/viewer/${ownerUid}`)}>
-                Ganti peran
-              </button>
+              {pakaiToken ? (
+                <button className="btn btn-ghost btn-sm text-stone-600" onClick={() => router.replace("/viewer")}>
+                  Ke halaman viewer
+                </button>
+              ) : (
+                <button className="btn btn-ghost btn-sm text-stone-600" onClick={() => router.replace(`/viewer/${ownerUid}`)}>
+                  Ganti peran
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -270,10 +361,10 @@ function ViewerOwnerPageInner() {
     );
   }
 
-  const badgePeran = role === "bos" ? "Bos" : "Tim";
+  const badgePeran = peran === "bos" ? "Bos" : "Tim";
   const tampilKembali =
-    role === "tim"
-      ? Boolean(selectedKegiatan)
+    peran === "tim"
+      ? Boolean(selectedKegiatan || (data?.mode === "pt" && brandId))
       : Boolean(selectedKegiatan || brandId || ptId || modulAktif);
 
   return (
@@ -299,8 +390,8 @@ function ViewerOwnerPageInner() {
                   <h1 className="truncate text-base font-bold text-stone-900 sm:text-lg" title={judulHalaman}>
                     {judulHalaman}
                   </h1>
-                  <span className={`badge badge-sm border ${role === "bos" ? "border-amber-300 bg-amber-50 text-amber-800" : "border-sky-300 bg-sky-50 text-sky-800"}`}>
-                    {role === "bos" ? <Crown size={12} className="mr-1" /> : <Users size={12} className="mr-1" />}
+                  <span className={`badge badge-sm border ${peran === "bos" ? "border-amber-300 bg-amber-50 text-amber-800" : "border-sky-300 bg-sky-50 text-sky-800"}`}>
+                    {peran === "bos" ? <Crown size={12} className="mr-1" /> : <Users size={12} className="mr-1" />}
                     {badgePeran}
                   </span>
                   <span className="badge badge-ghost badge-sm">Hanya lihat</span>
@@ -308,11 +399,15 @@ function ViewerOwnerPageInner() {
                 <p className="mt-0.5 text-[11px] text-stone-500 sm:text-xs">
                   {data?.mode === "pilih-brand"
                     ? "Pilih brand Pekerjaan atau Bisnis yang mau dilihat."
-                    : role === "bos"
-                      ? modulAktif
-                        ? `Modul ${modulAktif === "bisnis" ? "Bisnis" : "Pekerjaan"} — semua brand yang ada.`
-                        : "Semua Pekerjaan dan Bisnis yang ada."
-                      : `Pekerjaan/Bisnis pada brand ini saja.`}
+                    : data?.mode === "pt"
+                      ? selectedBrand
+                        ? `Brand ini saja, di dalam ${selectedPT?.nama || "PT"}.`
+                        : `Pilih brand di ${selectedPT?.nama || "PT ini"}.`
+                      : peran === "bos"
+                        ? modulAktif
+                          ? `Modul ${modulAktif === "bisnis" ? "Bisnis" : "Pekerjaan"} — semua brand yang ada.`
+                          : "Semua Pekerjaan dan Bisnis yang ada."
+                        : `Pekerjaan/Bisnis pada brand ini saja.`}
                 </p>
               </div>
             </div>
@@ -338,7 +433,7 @@ function ViewerOwnerPageInner() {
           {/* BREADCRUMB */}
           {data && (
             <div className="flex flex-wrap items-center gap-1 text-[11px] text-stone-500">
-              {role === "bos" ? (
+              {peran === "bos" ? (
                 <button
                   type="button"
                   className="hover:text-stone-800"
@@ -352,7 +447,7 @@ function ViewerOwnerPageInner() {
               {modulAktif && (
                 <>
                   <span>/</span>
-                  {role === "bos" ? (
+                  {peran === "bos" ? (
                     <button
                       type="button"
                       className="font-medium text-stone-700 hover:text-stone-900"
@@ -445,6 +540,50 @@ function ViewerOwnerPageInner() {
                       </div>
                     )}
                   </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TIM PT: PILIH BRAND DALAM PT */}
+      {data?.mode === "pt" && selectedPT && !brandId && (
+        <div className="card border border-stone-200 bg-white shadow-sm">
+          <div className="card-body p-4 sm:p-5">
+            <h2 className="mb-1 flex flex-wrap items-center gap-2 text-base font-bold text-stone-800">
+              <Tag size={18} /> {selectedPT.nama}{" "}
+              <span className="text-xs font-normal text-stone-400">— pilih brand</span>
+            </h2>
+            <p className="mb-3 text-[11px] text-stone-500">
+              Link Tim ini mencakup semua brand di {selectedPT.nama}, termasuk brand yang ditambahkan nanti.
+            </p>
+            {selectedPT.brands?.length === 0 ? (
+              <p className="py-6 text-center text-sm italic text-stone-400">
+                Belum ada brand di PT ini.
+              </p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {selectedPT.brands.map((brand) => (
+                  <button
+                    key={brand.id}
+                    type="button"
+                    className="card border border-stone-200 bg-stone-50 text-left transition hover:border-stone-400 hover:bg-white"
+                    onClick={() => gantiQuery({ brand: brand.id, keg: "" })}
+                  >
+                    <div className="card-body flex-row items-center gap-3 p-3.5">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-stone-200 text-stone-700">
+                        <Tag size={18} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-stone-900">{brand.nama}</p>
+                        <p className="text-[11px] text-stone-500">
+                          {brand.kegiatan?.length || 0} kegiatan
+                        </p>
+                      </div>
+                      <ChevronKanan />
+                    </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -577,7 +716,7 @@ function ViewerOwnerPageInner() {
       )}
 
       {/* BRAND TIDAK DITEMUKAN */}
-      {data && brandId && !selectedBrand && (data.mode === "semua" || data.mode === "brand") && (
+      {data && brandId && !selectedBrand && (data.mode === "semua" || data.mode === "brand" || data.mode === "pt") && (
         <div className="card border border-stone-200 bg-white shadow-sm">
           <div className="card-body items-center p-6 text-center">
             <Tag size={36} className="mb-2 text-stone-300" />
@@ -585,9 +724,13 @@ function ViewerOwnerPageInner() {
             <p className="mt-1 text-xs text-stone-500">Mungkin brand sudah dihapus atau link-nya sudah berubah.</p>
             <button
               className="btn btn-primary btn-sm mt-4"
-              onClick={() => (role === "tim" ? router.replace(`/viewer/${ownerUid}`, { scroll: false }) : gantiQuery({ brand: "", keg: "" }))}
+              onClick={() => {
+                if (data?.mode === "pt") gantiQuery({ brand: "", keg: "" });
+                else if (peran === "tim") router.replace(`/viewer/${ownerUid}`, { scroll: false });
+                else gantiQuery({ brand: "", keg: "" });
+              }}
             >
-              {role === "tim" ? "Ganti peran" : "Lihat brand lain"}
+              {data?.mode === "pt" ? "Pilih brand lain" : peran === "tim" ? "Ganti peran" : "Lihat brand lain"}
             </button>
           </div>
         </div>

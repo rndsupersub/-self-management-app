@@ -1,7 +1,7 @@
 // app/(viewer)/viewer/page.js
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
@@ -11,10 +11,44 @@ import {
   Building2,
   Crown,
   Eye,
+  LogIn,
   RefreshCw,
   ShieldCheck,
   Users,
 } from "lucide-react";
+
+function ringkasWorkspace(uid, data, namaCadangan) {
+  const pekerjaan = Array.isArray(data?.pekerjaan) ? data.pekerjaan : [];
+  const bisnis = Array.isArray(data?.bisnisBrands) ? data.bisnisBrands : [];
+  const brandPekerjaan = pekerjaan.reduce(
+    (n, pt) => n + (Array.isArray(pt?.brands) ? pt.brands.length : 0),
+    0
+  );
+  const kegiatanPekerjaan = pekerjaan.reduce(
+    (n, pt) =>
+      n +
+      (Array.isArray(pt?.brands)
+        ? pt.brands.reduce(
+            (m, brand) => m + (Array.isArray(brand?.kegiatan) ? brand.kegiatan.length : 0),
+            0
+          )
+        : 0),
+    0
+  );
+  const kegiatanBisnis = bisnis.reduce(
+    (n, brand) => n + (Array.isArray(brand?.kegiatan) ? brand.kegiatan.length : 0),
+    0
+  );
+  if (pekerjaan.length === 0 && bisnis.length === 0) return null;
+  return {
+    uid,
+    nama: data?.nama || data?.displayName || namaCadangan || "Workspace saya",
+    jumlahPT: pekerjaan.length,
+    jumlahBrand: brandPekerjaan + bisnis.length,
+    jumlahKegiatan: kegiatanPekerjaan + kegiatanBisnis,
+    milikSaya: true,
+  };
+}
 
 function ViewerLandingInner() {
   const router = useRouter();
@@ -23,110 +57,57 @@ function ViewerLandingInner() {
   const roleParam = searchParams.get("role") || "";
   const role = roleParam === "bos" || roleParam === "tim" ? roleParam : "";
 
-  const [owners, setOwners] = useState([]);
-  const [ownerSaya, setOwnerSaya] = useState(null);
-  const [loadingOwners, setLoadingOwners] = useState(true);
-  const [errorOwners, setErrorOwners] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [userUid, setUserUid] = useState("");
+  const [workspace, setWorkspace] = useState(null);
+  const [error, setError] = useState("");
 
-  const muatOwners = async () => {
-    setLoadingOwners(true);
-    setErrorOwners("");
+  const muatWorkspace = async (u) => {
+    if (!u) {
+      setWorkspace(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError("");
     try {
-      const res = await fetch("/api/viewer/hub", { cache: "no-store" });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json.ok === false) {
-        throw new Error(json.error || "Gagal memuat daftar workspace.");
+      const snap = await getDoc(doc(db, "users", u.uid));
+      if (!snap.exists()) {
+        setWorkspace(null);
+        return;
       }
-      setOwners(Array.isArray(json.owners) ? json.owners : []);
+      setWorkspace(ringkasWorkspace(u.uid, snap.data() || {}, u.displayName));
     } catch (err) {
-      setErrorOwners(err?.message || "Gagal memuat daftar workspace.");
+      setWorkspace(null);
+      setError(err?.message || "Gagal memuat workspace kamu.");
     } finally {
-      setLoadingOwners(false);
+      setLoading(false);
     }
   };
 
-  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    muatOwners();
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (u) => {
-      if (!u) {
-        setOwnerSaya(null);
-        return;
-      }
-      try {
-        const snap = await getDoc(doc(db, "users", u.uid));
-        if (!snap.exists()) return;
-        const data = snap.data() || {};
-        const pekerjaan = Array.isArray(data.pekerjaan) ? data.pekerjaan : [];
-        const bisnis = Array.isArray(data.bisnisBrands) ? data.bisnisBrands : [];
-        const brandPekerjaan = pekerjaan.reduce(
-          (n, pt) => n + (Array.isArray(pt?.brands) ? pt.brands.length : 0),
-          0
-        );
-        const kegiatanPekerjaan = pekerjaan.reduce(
-          (n, pt) =>
-            n +
-            (Array.isArray(pt?.brands)
-              ? pt.brands.reduce(
-                  (m, brand) => m + (Array.isArray(brand?.kegiatan) ? brand.kegiatan.length : 0),
-                  0
-                )
-              : 0),
-          0
-        );
-        const kegiatanBisnis = bisnis.reduce(
-          (n, brand) => n + (Array.isArray(brand?.kegiatan) ? brand.kegiatan.length : 0),
-          0
-        );
-        if (pekerjaan.length === 0 && bisnis.length === 0) {
-          setOwnerSaya(null);
-          return;
-        }
-        setOwnerSaya({
-          uid: u.uid,
-          nama: data.nama || data.displayName || u.displayName || "Workspace saya",
-          jumlahPT: pekerjaan.length,
-          jumlahBrand: brandPekerjaan + bisnis.length,
-          jumlahKegiatan: kegiatanPekerjaan + kegiatanBisnis,
-          milikSaya: true,
-        });
-      } catch {
-        setOwnerSaya(null);
-      }
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setUserUid(u?.uid || "");
+      muatWorkspace(u);
     });
     return () => unsubscribe();
   }, []);
 
-  const ownersTampil = useMemo(() => {
-    const peta = new Map();
-    owners.forEach((owner) => peta.set(owner.uid, owner));
-    if (ownerSaya) peta.set(ownerSaya.uid, { ...ownerSaya, ...(peta.get(ownerSaya.uid) || {}) });
-    return [...peta.values()].sort((a, b) => {
-      if (a.milikSaya && !b.milikSaya) return -1;
-      if (!a.milikSaya && b.milikSaya) return 1;
-      return String(a.nama || "").localeCompare(String(b.nama || ""), "id");
-    });
-  }, [owners, ownerSaya]);
-
   useEffect(() => {
     if (!ownerParam) return;
-    const qs = roleParam === "bos" || roleParam === "tim" ? `?role=${roleParam}` : "";
-    router.replace(`/viewer/${encodeURIComponent(ownerParam)}${qs}`);
-  }, [ownerParam, roleParam, router]);
+    router.replace(`/viewer/${encodeURIComponent(ownerParam)}`);
+  }, [ownerParam, router]);
 
   const pilihPeran = (peran) => {
     const next = new URLSearchParams(searchParams.toString());
     next.set("role", peran);
+    next.delete("owner");
     router.replace(`/viewer?${next.toString()}`, { scroll: false });
   };
 
-  const bukaOwner = (ownerUid) => {
-    if (!role) return;
-    router.push(`/viewer/${encodeURIComponent(ownerUid)}?role=${role}`);
+  const bukaWorkspace = () => {
+    if (!role || !workspace) return;
+    router.push(`/viewer/${encodeURIComponent(workspace.uid)}?role=${role}`);
   };
 
   if (ownerParam) {
@@ -147,101 +128,141 @@ function ViewerLandingInner() {
               <Eye size={20} />
             </span>
             <div className="min-w-0">
-              <h1 className="text-lg font-bold text-stone-900 sm:text-xl">Masuk sebagai Viewer</h1>
+              <h1 className="text-lg font-bold text-stone-900 sm:text-xl">Viewer Pekerjaan &amp; Bisnis</h1>
               <p className="mt-1 text-xs leading-relaxed text-stone-500 sm:text-sm">
-                Pilih peran dulu. Setelah itu kamu akan memilih workspace yang mau dilihat.
+                Viewer sekarang hanya bisa dibuka lewat link akses dari pemilik. Peran Bos/Tim dan batas
+                PT/brand ditentukan oleh link, jadi tidak bisa diakali dari URL.
               </p>
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => pilihPeran("bos")}
-              className={`card text-left transition ${
-                role === "bos"
-                  ? "border-2 border-amber-400 bg-amber-50"
-                  : "border border-stone-200 bg-stone-50 hover:border-stone-400 hover:bg-white"
-              }`}
-            >
-              <div className="card-body p-4">
-                <span className="mb-2 grid h-10 w-10 place-items-center rounded-xl bg-amber-100 text-amber-700">
-                  <Crown size={20} />
-                </span>
-                <h2 className="text-base font-bold text-stone-900">Masuk sebagai Bos</h2>
+          {loading ? (
+            <div className="rounded-xl border border-dashed border-stone-300 py-10 text-center text-xs text-stone-400">
+              <span className="loading loading-spinner loading-sm" />
+              <p className="mt-2">Memeriksa akun...</p>
+            </div>
+          ) : !userUid ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-stone-800">
+                  <ShieldCheck size={16} className="text-stone-600" /> Butuh link akses dari pemilik
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-stone-500">
-                  Melihat semua Pekerjaan dan Bisnis, semua PT/brand, dan seluruh kegiatannya.
+                  Minta link Viewer ke pemilik workspace. Link Bos hanya untuk Bos, link Tim hanya membuka
+                  PT/brand yang diizinkan. Orang lain tidak bisa mengaku sebagai Bos atau melihat data tim lain.
                 </p>
+                <ol className="mt-3 space-y-1.5 text-xs text-stone-600">
+                  <li>1. Minta link Viewer (Bos atau Tim) ke pemilik workspace.</li>
+                  <li>2. Buka link itu. Viewer langsung menampilkan data sesuai izin link.</li>
+                  <li>3. Kalau link sudah dicabut, minta link baru ke pemilik.</li>
+                </ol>
               </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => pilihPeran("tim")}
-              className={`card text-left transition ${
-                role === "tim"
-                  ? "border-2 border-sky-400 bg-sky-50"
-                  : "border border-stone-200 bg-stone-50 hover:border-stone-400 hover:bg-white"
-              }`}
-            >
-              <div className="card-body p-4">
-                <span className="mb-2 grid h-10 w-10 place-items-center rounded-xl bg-sky-100 text-sky-700">
-                  <Users size={20} />
-                </span>
-                <h2 className="text-base font-bold text-stone-900">Masuk sebagai Tim</h2>
-                <p className="mt-1 text-xs leading-relaxed text-stone-500">
-                  Melihat pekerjaan pada satu brand. Pilih brand setelah workspace dibuka.
-                </p>
-              </div>
-            </button>
-          </div>
-
-          {role && (
-            <div className="mt-5">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">Langkah 2</p>
-                  <h2 className="text-sm font-bold text-stone-800">
-                    Pilih workspace
-                  </h2>
-                  <p className="text-[11px] text-stone-500">
-                    Kamu masuk sebagai {role === "bos" ? "Bos" : "Tim"}. Pilih workspace milik siapa yang mau dilihat.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-xs text-stone-500"
-                  onClick={muatOwners}
-                  disabled={loadingOwners}
-                >
-                  <RefreshCw size={12} className={loadingOwners ? "animate-spin" : ""} /> Muat ulang
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-primary btn-sm" onClick={() => router.push("/login")}>
+                  <LogIn size={15} /> Login sebagai pemilik
+                </button>
+                <button className="btn btn-ghost btn-sm text-stone-600" onClick={() => router.push("/")}>
+                  Ke beranda
                 </button>
               </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                Login sebagai pemilik. Ini hanya pratinjau workspace kamu sendiri. Untuk membagikan ke orang
+                lain, pakai tombol <strong>Viewer</strong> di dashboard dan kirim link aksesnya.
+              </div>
 
-              {loadingOwners && ownersTampil.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-stone-300 py-8 text-center text-xs text-stone-400">
-                  <span className="loading loading-spinner loading-sm" />
-                  <p className="mt-2">Memuat workspace...</p>
+              <div>
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                  Langkah 1
+                </p>
+                <h2 className="mb-2 text-sm font-bold text-stone-800">Pilih peran pratinjau</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => pilihPeran("bos")}
+                    className={`card text-left transition ${
+                      role === "bos"
+                        ? "border-2 border-amber-400 bg-amber-50"
+                        : "border border-stone-200 bg-stone-50 hover:border-stone-400 hover:bg-white"
+                    }`}
+                  >
+                    <div className="card-body p-4">
+                      <span className="mb-2 grid h-10 w-10 place-items-center rounded-xl bg-amber-100 text-amber-700">
+                        <Crown size={20} />
+                      </span>
+                      <h3 className="text-base font-bold text-stone-900">Masuk sebagai Bos</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-stone-500">
+                        Pratinjau semua Pekerjaan dan Bisnis, semua PT/brand, dan seluruh kegiatannya.
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => pilihPeran("tim")}
+                    className={`card text-left transition ${
+                      role === "tim"
+                        ? "border-2 border-sky-400 bg-sky-50"
+                        : "border border-stone-200 bg-stone-50 hover:border-stone-400 hover:bg-white"
+                    }`}
+                  >
+                    <div className="card-body p-4">
+                      <span className="mb-2 grid h-10 w-10 place-items-center rounded-xl bg-sky-100 text-sky-700">
+                        <Users size={20} />
+                      </span>
+                      <h3 className="text-base font-bold text-stone-900">Masuk sebagai Tim</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-stone-500">
+                        Pratinjau pekerjaan pada satu brand. Pilih brand setelah workspace dibuka.
+                      </p>
+                    </div>
+                  </button>
                 </div>
-              ) : errorOwners && ownersTampil.length === 0 ? (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-error">
-                  {errorOwners}
-                </div>
-              ) : ownersTampil.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-4 text-center">
-                  <p className="text-sm font-semibold text-stone-700">Belum ada workspace publik</p>
-                  <p className="mt-1 text-xs text-stone-500">
-                    Pemilik perlu mengaktifkan “Tampilkan di Viewer publik” lewat tombol Viewer di dashboard.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {ownersTampil.map((owner) => (
+              </div>
+
+              {role && (
+                <div>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                        Langkah 2
+                      </p>
+                      <h2 className="text-sm font-bold text-stone-800">Pilih workspace</h2>
+                      <p className="text-[11px] text-stone-500">
+                        Kamu masuk sebagai {role === "bos" ? "Bos" : "Tim"}. Pilih workspace milik siapa yang
+                        mau dilihat.
+                      </p>
+                    </div>
                     <button
-                      key={owner.uid}
                       type="button"
-                      onClick={() => bukaOwner(owner.uid)}
-                      className="card border border-stone-200 bg-white text-left transition hover:border-stone-400 hover:bg-stone-50"
+                      className="btn btn-ghost btn-xs text-stone-500"
+                      onClick={() => {
+                        const u = auth.currentUser;
+                        muatWorkspace(u);
+                      }}
+                      disabled={loading}
+                    >
+                      <RefreshCw size={12} className={loading ? "animate-spin" : ""} /> Muat ulang
+                    </button>
+                  </div>
+
+                  {error ? (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-error">
+                      {error}
+                    </div>
+                  ) : !workspace ? (
+                    <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-4 text-center">
+                      <p className="text-sm font-semibold text-stone-700">Workspace kamu masih kosong</p>
+                      <p className="mt-1 text-xs text-stone-500">
+                        Tambah PT atau brand dulu di dashboard supaya bisa dilihat di viewer.
+                      </p>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={bukaWorkspace}
+                      className="card w-full border border-stone-200 bg-white text-left transition hover:border-stone-400 hover:bg-stone-50"
                     >
                       <div className="card-body flex-row items-center gap-3 p-3.5">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-stone-200 text-stone-700">
@@ -249,18 +270,19 @@ function ViewerLandingInner() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-bold text-stone-900">
-                            {owner.nama} {owner.milikSaya ? <span className="badge badge-ghost badge-xs ml-1">Saya</span> : null}
+                            {workspace.nama}{" "}
+                            <span className="badge badge-ghost badge-xs ml-1">Saya</span>
                           </p>
                           <p className="mt-0.5 flex flex-wrap gap-x-2 text-[10px] text-stone-500">
-                            <span>{owner.jumlahPT} PT</span>
-                            <span>{owner.jumlahBrand} brand</span>
-                            <span>{owner.jumlahKegiatan} kegiatan</span>
+                            <span>{workspace.jumlahPT} PT</span>
+                            <span>{workspace.jumlahBrand} brand</span>
+                            <span>{workspace.jumlahKegiatan} kegiatan</span>
                           </p>
                         </div>
                         <ArrowRight size={15} className="shrink-0 text-stone-400" />
                       </div>
                     </button>
-                  ))}
+                  )}
                 </div>
               )}
             </div>
