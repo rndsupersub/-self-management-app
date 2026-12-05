@@ -6,17 +6,19 @@ import { useRouter } from "next/navigation";
 import {
   Briefcase,
   Building2,
+  Check,
   Copy,
   Crown,
   Eye,
   KeyRound,
+  Pencil,
   RefreshCw,
   ShieldCheck,
   Users,
   X,
 } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
-import { ambilKodeViewer } from "@/lib/viewerKode";
+import { ambilKodeViewer, simpanKodeViewer } from "@/lib/viewerKode";
 
 export default function ViewerManager() {
   const router = useRouter();
@@ -25,6 +27,9 @@ export default function ViewerManager() {
   const [scopes, setScopes] = useState([]);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
+  const [editKey, setEditKey] = useState("");
+  const [draftKode, setDraftKode] = useState("");
+  const [menyimpan, setMenyimpan] = useState("");
 
   useEffect(() => {
     if (!toast) return;
@@ -47,6 +52,8 @@ export default function ViewerManager() {
 
   const buka = () => {
     setIsOpen(true);
+    setEditKey("");
+    setDraftKode("");
     muat();
   };
 
@@ -56,6 +63,40 @@ export default function ViewerManager() {
       setToast({ type: "success", msg: `Kode ${label} disalin: ${kode}` });
     } catch {
       window.prompt(`Kode ${label}:`, String(kode));
+    }
+  };
+
+  const mulaiEdit = (scope) => {
+    setEditKey(scope.key);
+    setDraftKode(String(scope.kode || ""));
+    setError("");
+  };
+
+  const batalEdit = () => {
+    setEditKey("");
+    setDraftKode("");
+  };
+
+  const simpanKode = async (scope) => {
+    const kodeBaru = draftKode.trim();
+    if (!kodeBaru) {
+      setError("Kode viewer tidak boleh kosong.");
+      return;
+    }
+    setMenyimpan(scope.key);
+    setError("");
+    try {
+      const json = await simpanKodeViewer({ key: scope.key, kode: kodeBaru });
+      setScopes(Array.isArray(json.scopes) ? json.scopes : scopes);
+      setToast({ type: "success", msg: `Kode ${scope.label} disimpan.` });
+      setEditKey("");
+      setDraftKode("");
+    } catch (err) {
+      const pesan = err?.message || "Gagal menyimpan kode viewer.";
+      setError(pesan);
+      setToast({ type: "error", msg: pesan });
+    } finally {
+      setMenyimpan("");
     }
   };
 
@@ -73,27 +114,90 @@ export default function ViewerManager() {
     grup.items.push(scope);
   });
 
-  const barisKode = (scope) => (
-    <div
-      key={scope.key}
-      className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white p-2.5"
-    >
-      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-stone-700">
-        {scope.label}
-      </span>
-      <span className="badge badge-lg border border-stone-300 bg-stone-100 font-mono text-base font-bold text-stone-900">
-        {scope.kode}
-      </span>
-      <button
-        type="button"
-        className="btn btn-ghost btn-xs text-stone-600"
-        onClick={() => salin(scope.kode, scope.label)}
-        title="Salin kode"
+  const barisKode = (scope) => {
+    const sedangEdit = editKey === scope.key;
+    const sedangSimpan = menyimpan === scope.key;
+
+    return (
+      <div
+        key={scope.key}
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white p-2.5"
       >
-        <Copy size={13} /> Salin
-      </button>
-    </div>
-  );
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-stone-700">
+          {scope.label}
+        </span>
+
+        {sedangEdit ? (
+          <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+            <input
+              type="text"
+              autoFocus
+              value={draftKode}
+              onChange={(e) => setDraftKode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  simpanKode(scope);
+                } else if (e.key === "Escape") {
+                  batalEdit();
+                }
+              }}
+              maxLength={40}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="input input-bordered input-sm w-full min-w-0 font-mono text-sm sm:w-44"
+              placeholder="mis. 12, *1, E1"
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => simpanKode(scope)}
+              disabled={sedangSimpan || !draftKode.trim()}
+            >
+              {sedangSimpan ? (
+                <span className="loading loading-spinner loading-xs" />
+              ) : (
+                <Check size={13} />
+              )}
+              Simpan
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm text-stone-500"
+              onClick={batalEdit}
+              disabled={sedangSimpan}
+            >
+              <X size={13} /> Batal
+            </button>
+          </div>
+        ) : (
+          <>
+            <span className="max-w-full break-all rounded-lg border border-stone-300 bg-stone-100 px-2 py-1 font-mono text-sm font-bold text-stone-900">
+              {scope.kode}
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs text-stone-600"
+              onClick={() => salin(scope.kode, scope.label)}
+              title="Salin kode"
+            >
+              <Copy size={13} /> Salin
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs text-stone-600"
+              onClick={() => mulaiEdit(scope)}
+              title="Ubah kode"
+            >
+              <Pencil size={13} /> Ubah
+            </button>
+          </>
+        )}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -137,8 +241,10 @@ export default function ViewerManager() {
                 <div className="alert alert-info mb-3 py-2 text-xs">
                   <ShieldCheck size={15} className="shrink-0" />
                   <span>
-                    Kode dibuat otomatis dan berurutan: PT pertama 0, brand berikutnya 1, 2, dst.
-                    Bisnis ikut urutan. Kode Bos PT hanya membuka PT itu, bukan PT lain atau Bisnis.
+                    Kode awal dibuat otomatis: PT pertama 0, brand berikutnya 1, 2, dst. Kamu bisa
+                    mengganti kode sendiri lewat tombol <strong>Ubah</strong>: angka, huruf, atau
+                    simbol seperti <strong>12</strong>, <strong>*1</strong>, atau <strong>E1</strong>.
+                    Kode harus berbeda di workspace ini supaya tidak membuka dua PT/brand sekaligus.
                   </span>
                 </div>
 
@@ -228,9 +334,9 @@ export default function ViewerManager() {
                     <div className="flex items-start gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] text-stone-500">
                       <KeyRound size={14} className="mt-0.5 shrink-0" />
                       <span>
-                        Kode sederhana ini untuk kenyamanan viewer. Jangan tempel kode Bos di tempat
-                        umum. Kalau ada PT/brand baru, kode lama tetap berlaku dan yang baru dapat
-                        nomor berikutnya.
+                        Kode bisa kamu ubah kapan saja. Kalau ada PT/brand baru, kode lama tetap
+                        berlaku dan yang baru otomatis dapat nomor berikutnya. Jangan bagikan kode
+                        Bos ke tempat umum.
                       </span>
                     </div>
                   </div>

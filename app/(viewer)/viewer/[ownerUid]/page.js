@@ -556,13 +556,15 @@ function ViewerOwnerPageInner() {
             <form onSubmit={bukaDenganKode} className="mt-4 flex flex-col gap-2 sm:flex-row">
               <input
                 type="password"
-                inputMode="numeric"
                 autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="input input-bordered w-full flex-1 bg-white text-center text-lg font-bold tracking-[0.3em] text-stone-800 sm:text-left sm:tracking-normal"
                 placeholder="Kode dari pemilik"
                 value={kode}
                 onChange={(e) => setKode(e.target.value)}
-                maxLength={20}
+                maxLength={40}
                 autoFocus
               />
               <button
@@ -578,8 +580,8 @@ function ViewerOwnerPageInner() {
             {kodeError && <p className="mt-2 text-xs text-error">{kodeError}</p>}
 
             <p className="mt-3 text-[10px] leading-relaxed text-stone-500">
-              Kode dibuat otomatis dan hanya membuka bagian ini. Contoh: Bos PT pertama = 0,
-              brand berikutnya 1, 2, dst. Minta kode ke pemilik workspace.
+              Kode diatur pemilik workspace dan hanya membuka bagian ini. Bisa berupa angka,
+              huruf, atau simbol. Minta kode ke pemilik.
             </p>
           </div>
         </div>
