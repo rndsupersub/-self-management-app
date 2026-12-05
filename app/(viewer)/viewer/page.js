@@ -11,7 +11,6 @@ import {
   Building2,
   Crown,
   Eye,
-  Link as LinkIcon,
   RefreshCw,
   ShieldCheck,
   Users,
@@ -28,9 +27,6 @@ function ViewerLandingInner() {
   const [ownerSaya, setOwnerSaya] = useState(null);
   const [loadingOwners, setLoadingOwners] = useState(true);
   const [errorOwners, setErrorOwners] = useState("");
-  const [tautan, setTautan] = useState("");
-  const [errorTautan, setErrorTautan] = useState("");
-  const [membuka, setMembuka] = useState(Boolean(ownerParam));
 
   const muatOwners = async () => {
     setLoadingOwners(true);
@@ -122,13 +118,6 @@ function ViewerLandingInner() {
     router.replace(`/viewer/${encodeURIComponent(ownerParam)}${qs}`);
   }, [ownerParam, roleParam, router]);
 
-  useEffect(() => {
-    // Kalau cuma ada satu workspace, setelah peran dipilih langsung masuk.
-    if (role && !loadingOwners && ownersTampil.length === 1 && !ownerParam) {
-      router.replace(`/viewer/${ownersTampil[0].uid}?role=${role}`);
-    }
-  }, [role, loadingOwners, ownersTampil, ownerParam, router]);
-
   const pilihPeran = (peran) => {
     const next = new URLSearchParams(searchParams.toString());
     next.set("role", peran);
@@ -137,44 +126,7 @@ function ViewerLandingInner() {
 
   const bukaOwner = (ownerUid) => {
     if (!role) return;
-    setMembuka(true);
     router.push(`/viewer/${encodeURIComponent(ownerUid)}?role=${role}`);
-  };
-
-  const bukaTautan = () => {
-    const teks = tautan.trim();
-    if (!teks) {
-      setErrorTautan("Tempel link viewer atau kode owner dulu.");
-      return;
-    }
-    setErrorTautan("");
-    setMembuka(true);
-
-    try {
-      if (/^https?:\/\//i.test(teks)) {
-        const url = new URL(teks);
-        const ownerQuery = url.searchParams.get("owner");
-        if (ownerQuery) {
-          const r = url.searchParams.get("role");
-          const qs = r === "bos" || r === "tim" ? `?role=${r}` : "";
-          router.push(`/viewer/${encodeURIComponent(ownerQuery)}${qs}`);
-          return;
-        }
-        const cocok = url.pathname.match(/\/viewer\/([^/?#]+)/i);
-        if (!cocok) throw new Error("Link ini bukan link viewer.");
-        const owner = decodeURIComponent(cocok[1]);
-        const r = url.searchParams.get("role");
-        const qs = r === "bos" || r === "tim" ? `?role=${r}` : "";
-        router.push(`/viewer/${encodeURIComponent(owner)}${qs}`);
-        return;
-      }
-
-      const owner = teks.replace(/^\/+|\/+$/g, "");
-      router.push(`/viewer/${encodeURIComponent(owner)}`);
-    } catch (err) {
-      setMembuka(false);
-      setErrorTautan(err?.message || "Link tidak bisa dibaca.");
-    }
   };
 
   if (ownerParam) {
@@ -197,7 +149,7 @@ function ViewerLandingInner() {
             <div className="min-w-0">
               <h1 className="text-lg font-bold text-stone-900 sm:text-xl">Masuk sebagai Viewer</h1>
               <p className="mt-1 text-xs leading-relaxed text-stone-500 sm:text-sm">
-                Pilih peran di bawah. Tidak perlu login, dan tidak ada tombol edit atau hapus.
+                Pilih peran dulu. Setelah itu kamu akan memilih workspace yang mau dilihat.
               </p>
             </div>
           </div>
@@ -247,9 +199,15 @@ function ViewerLandingInner() {
           {role && (
             <div className="mt-5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-stone-800">
-                  Pilih workspace
-                </h2>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">Langkah 2</p>
+                  <h2 className="text-sm font-bold text-stone-800">
+                    Pilih workspace
+                  </h2>
+                  <p className="text-[11px] text-stone-500">
+                    Kamu masuk sebagai {role === "bos" ? "Bos" : "Tim"}. Pilih workspace milik siapa yang mau dilihat.
+                  </p>
+                </div>
                 <button
                   type="button"
                   className="btn btn-ghost btn-xs text-stone-500"
@@ -307,40 +265,6 @@ function ViewerLandingInner() {
               )}
             </div>
           )}
-        </div>
-      </div>
-
-      <div className="card border border-stone-200 bg-white shadow-sm">
-        <div className="card-body p-4 sm:p-5">
-          <div className="mb-2 flex items-center gap-2">
-            <LinkIcon size={16} className="text-stone-500" />
-            <h2 className="text-sm font-bold text-stone-800">Punya link dari pemilik?</h2>
-          </div>
-          <p className="mb-2 text-xs text-stone-500">
-            Link dipakai tim kerja untuk langsung membuka satu brand tertentu.
-          </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="input input-bordered flex flex-1 items-center gap-2 bg-white">
-              <LinkIcon size={15} className="shrink-0 text-stone-400" />
-              <input
-                type="text"
-                className="grow text-sm text-stone-800"
-                placeholder="Tempel link viewer di sini..."
-                value={tautan}
-                onChange={(e) => setTautan(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && bukaTautan()}
-              />
-            </label>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm text-stone-700"
-              onClick={bukaTautan}
-              disabled={membuka || !tautan.trim()}
-            >
-              <ArrowRight size={15} /> Buka link
-            </button>
-          </div>
-          {errorTautan && <p className="mt-2 text-xs text-error">{errorTautan}</p>}
         </div>
       </div>
 
