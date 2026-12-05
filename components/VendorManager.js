@@ -369,7 +369,11 @@ export default function VendorManager({
       <div className="flex flex-wrap justify-between items-center gap-2">
         <div>
           <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2"><Factory size={20} /> Vendor ({vendorList.length})</h2>
-          <p className="text-xs text-gray-500">Kelola vendor, filter wilayah, dan tampilan. Semua data bisa diedit.</p>
+          <p className="text-xs text-gray-500">
+            {canEdit
+              ? "Kelola vendor, filter wilayah, dan tampilan. Semua data bisa diedit."
+              : "Daftar vendor, filter wilayah, dan tampilan. Mode hanya lihat."}
+          </p>
         </div>
         <div className="flex items-center gap-1" data-html2canvas-ignore="true">
           {canEdit && (

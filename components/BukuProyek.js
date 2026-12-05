@@ -499,8 +499,9 @@ export default function BukuProyek({
             <div className="mt-3 rounded-lg border-2 border-dashed border-gray-200 py-10 text-center">
               <BookOpen size={40} className="mx-auto mb-2 text-gray-300" />
               <p className="text-sm text-gray-500">
-                Belum ada buku proyek. Klik “Buku Baru” — kerangka bab sudah disiapkan, tinggal diisi
-                sedikit-sedikit.
+                {canEdit
+                  ? 'Belum ada buku proyek. Klik "Buku Baru" - kerangka bab sudah disiapkan, tinggal diisi sedikit-sedikit.'
+                  : "Belum ada buku proyek untuk brand ini."}
               </p>
             </div>
           ) : (

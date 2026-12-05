@@ -67,6 +67,7 @@ export default function EvaluasiPekerjaan({
   onUpdateEvaluasi,
   onUpdatePeriodeEvaluasi,
   onUpdateInsightData,
+  canEdit = true,
 }) {
   const [mainTab, setMainTab] = useState("evaluasi"); 
 
@@ -630,7 +631,9 @@ export default function EvaluasiPekerjaan({
         <div className="tabs tabs-boxed bg-white shadow border border-gray-200 p-1 w-fit">
           {periodeEvaluasiList.map((freq) => (<button key={freq.id} className={`tab ${activePeriode === freq.id ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActivePeriode(freq.id); setEditingIndex(null); }}>{freq.label}</button>))}
         </div>
-        <button className="btn btn-ghost btn-xs text-gray-600 flex items-center gap-1" onClick={() => setShowKelolaFrekuensi(true)}><Settings size={14}/> Kelola Frekuensi</button>
+        {canEdit && (
+          <button className="btn btn-ghost btn-xs text-gray-600 flex items-center gap-1" onClick={() => setShowKelolaFrekuensi(true)}><Settings size={14}/> Kelola Frekuensi</button>
+        )}
       </div>
 
       {/* NAVIGASI PERIODE */}
@@ -678,15 +681,23 @@ export default function EvaluasiPekerjaan({
                     {tampilKotakTersembunyi ? <><EyeOff size={14}/> Sembunyikan lagi ({jumlahKotakTersembunyi})</> : <><Eye size={14}/> Tampilkan yang disembunyikan ({jumlahKotakTersembunyi})</>}
                   </button>
                 )}
-                <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleTambahKotakManual}><Plus size={14}/> Tambah Kotak</button>
-                <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleAutoGenerate} title="Tarik data dari laporan"><RefreshCw size={14}/> Auto-generate</button>
+                {canEdit && (
+                  <>
+                    <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleTambahKotakManual}><Plus size={14}/> Tambah Kotak</button>
+                    <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleAutoGenerate} title="Tarik data dari laporan"><RefreshCw size={14}/> Auto-generate</button>
+                  </>
+                )}
               </div>
             </div>
 
             {evaluationReports.length === 0 ? (
               <div className="text-center py-10 border-2 border-dashed border-gray-200 rounded-lg">
                 <FileText size={40} className="mx-auto mb-2 text-gray-300"/>
-                <p className="text-sm text-gray-500">Belum ada data evaluasi. Klik &ldquo;Auto-generate&rdquo; — isinya dirangkum otomatis dari kegiatan dan kunjungan vendor di periode ini.</p>
+                <p className="text-sm text-gray-500">
+                {canEdit
+                  ? 'Belum ada data evaluasi. Klik "Auto-generate" - isinya dirangkum otomatis dari kegiatan dan kunjungan vendor di periode ini.'
+                  : "Belum ada data evaluasi untuk periode ini."}
+              </p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -722,10 +733,12 @@ export default function EvaluasiPekerjaan({
                           </div>
                           <div className="flex gap-1">
                             <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => toggleKotak(index)} title={kotakTertutup[index] ? "Tampilkan (ikut ke PDF)" : "Sembunyikan dari PDF"}>{kotakTertutup[index] ? <Eye size={16}/> : <EyeOff size={16}/>}</button>
-                            {!isEditing && (
+                            {canEdit && !isEditing && (
                               <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => setEditingIndex(index)} title="Edit Data"><Pencil size={16}/></button>
                             )}
-                            <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleDeleteReport(index)} title="Hapus Kotak"><Trash2 size={16}/></button>
+                            {canEdit && (
+                              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleDeleteReport(index)} title="Hapus Kotak"><Trash2 size={16}/></button>
+                            )}
                           </div>
                         </div>
 
@@ -798,10 +811,12 @@ export default function EvaluasiPekerjaan({
             )}
             
             {/* TOMBOL SIMPAN & BATAL (GLOBAL) */}
-            <div className="flex gap-2 mt-6" data-html2canvas-ignore="true">
-              <button className="btn btn-primary btn-sm flex-[2] flex items-center justify-center gap-2" onClick={handleSimpan} disabled={evaluationReports.length === 0}><Save size={16}/> Simpan Evaluasi Pekerjaan</button>
-              <button className="btn btn-ghost btn-sm flex-1 text-gray-600 border border-gray-300" onClick={handleBatalEdit}>Batal</button>
-            </div>
+            {canEdit && (
+              <div className="flex gap-2 mt-6" data-html2canvas-ignore="true">
+                <button className="btn btn-primary btn-sm flex-[2] flex items-center justify-center gap-2" onClick={handleSimpan} disabled={evaluationReports.length === 0}><Save size={16}/> Simpan Evaluasi Pekerjaan</button>
+                <button className="btn btn-ghost btn-sm flex-1 text-gray-600 border border-gray-300" onClick={handleBatalEdit}>Batal</button>
+              </div>
+            )}
             {savedNotif && (<div className="alert alert-success py-2 text-xs flex items-center gap-1 mt-2" data-html2canvas-ignore="true"><CheckCircle2 size={14}/> Evaluasi berhasil disimpan!</div>)}
           </div>
 
@@ -820,7 +835,9 @@ export default function EvaluasiPekerjaan({
                         <span className="flex items-center gap-1"><Calendar size={14}/> {ev.label || ev.key}</span>
                         <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                           <button type="button" onClick={() => handleEditHistory(ev)} className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" title="Edit History"><Pencil size={14}/></button>
-                          <button type="button" onClick={() => handleHapusHistoryPekerjaan(ev.key)} className="btn btn-ghost btn-xs text-stone-400 hover:text-error" title="Hapus History"><Trash2 size={14}/></button>
+                          {canEdit && (
+                        <button type="button" onClick={() => handleHapusHistoryPekerjaan(ev.key)} className="btn btn-ghost btn-xs text-stone-400 hover:text-error" title="Hapus History"><Trash2 size={14}/></button>
+                      )}
                         </div>
                       </summary>
                       <div className="mt-2 space-y-2">
@@ -945,7 +962,7 @@ export default function EvaluasiPekerjaan({
             )}
 
             <div className="flex flex-wrap items-center gap-2 mb-3" data-html2canvas-ignore="true">
-              {!showFormInsight ? (
+              {canEdit && (!showFormInsight ? (
                 <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleBukaSimpanInsight} title={editingInsightId ? "Perbarui insight tersimpan" : "Simpan tampilan insight ini"}>
                   <Save size={14}/> {editingInsightId ? "Perbarui Insight" : "Simpan Insight"}
                 </button>
@@ -965,7 +982,7 @@ export default function EvaluasiPekerjaan({
                   <button className="btn btn-ghost btn-xs text-gray-600" onClick={() => setShowFormInsight(false)}>Batal</button>
                   <span className="text-[10px] text-gray-500">Menyimpan {vendorInsights.length} vendor · {rentangInsight?.label || "-"}</span>
                 </div>
-              )}
+              ))}
               <button className="btn btn-ghost btn-xs text-gray-600 flex items-center gap-1" onClick={handleBatalInsight} title="Kembalikan tampilan ke semua vendor dan periode">
                 <X size={14}/> Reset Tampilan
               </button>
@@ -1146,7 +1163,7 @@ export default function EvaluasiPekerjaan({
       )}
 
       {/* MODAL KELOLA FREKUENSI */}
-      {showKelolaFrekuensi && (
+      {canEdit && showKelolaFrekuensi && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" data-html2canvas-ignore="true">
           <div className="card bg-white shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="card-body p-4">

@@ -1644,7 +1644,7 @@ function SlideBaca({ isi }) {
   );
 }
 
-function LihatIde({ ide, onKembali, onEdit, onSembunyikan, onHapus }) {
+function LihatIde({ ide, onKembali, onEdit, onSembunyikan, onHapus, canEdit = true }) {
   return (
     <div className="space-y-3">
       {/* Header ini hanya untuk layar. Saat export PDF, judul ide tidak ikut
@@ -1677,11 +1677,15 @@ function LihatIde({ ide, onKembali, onEdit, onSembunyikan, onHapus }) {
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {ide.tipe === "slide" && <TombolExportSlide ide={ide} />}
-          <button className="btn btn-ghost btn-sm text-stone-600" onClick={onSembunyikan}>
-            {ide.disembunyikan ? <><Eye size={14} /> Tampilkan</> : <><EyeOff size={14} /> Sembunyikan</>}
-          </button>
-          <button className="btn btn-outline btn-sm text-stone-700" onClick={onEdit}><Pencil size={14} /> Edit</button>
-          <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={onHapus}><Trash2 size={14} /> Hapus</button>
+          {canEdit && (
+            <>
+              <button className="btn btn-ghost btn-sm text-stone-600" onClick={onSembunyikan}>
+                {ide.disembunyikan ? <><Eye size={14} /> Tampilkan</> : <><EyeOff size={14} /> Sembunyikan</>}
+              </button>
+              <button className="btn btn-outline btn-sm text-stone-700" onClick={onEdit}><Pencil size={14} /> Edit</button>
+              <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={onHapus}><Trash2 size={14} /> Hapus</button>
+            </>
+          )}
         </div>
       </div>
 
@@ -1777,7 +1781,7 @@ function EditorIde({ awal, onSimpan, onBatal }) {
 }
 
 // ======================= KARTU IDE =======================
-function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus }) {
+function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus, canEdit = true }) {
   const Ikon = IKON_TIPE[ide.tipe] || Lightbulb;
   return (
     <div className={`rounded-xl border bg-white p-3.5 transition hover:border-stone-300 hover:shadow-sm ${ide.disembunyikan ? "border-dashed border-gray-300 opacity-70" : "border-gray-200"}`}>
@@ -1792,11 +1796,15 @@ function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus }) {
         </button>
         <div className="flex gap-0.5 shrink-0" data-html2canvas-ignore="true">
           <button className="btn btn-outline btn-xs text-gray-700" onClick={onBuka} title="Lihat isi ide"><Eye size={12} /> Lihat</button>
-          <button className="btn btn-ghost btn-xs text-gray-500" onClick={onSembunyikan} title={ide.disembunyikan ? "Tampilkan" : "Sembunyikan"}>
-            {ide.disembunyikan ? <Eye size={14} /> : <EyeOff size={14} />}
-          </button>
-          <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={onEdit} title="Edit"><Pencil size={14} /></button>
-          <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={onHapus} title="Hapus"><Trash2 size={14} /></button>
+          {canEdit && (
+            <>
+              <button className="btn btn-ghost btn-xs text-gray-500" onClick={onSembunyikan} title={ide.disembunyikan ? "Tampilkan" : "Sembunyikan"}>
+                {ide.disembunyikan ? <Eye size={14} /> : <EyeOff size={14} />}
+              </button>
+              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={onEdit} title="Edit"><Pencil size={14} /></button>
+              <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={onHapus} title="Hapus"><Trash2 size={14} /></button>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -1804,7 +1812,7 @@ function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus }) {
 }
 
 // ======================= HALAMAN DUMP IDEAS =======================
-export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "" }) {
+export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "", canEdit = true }) {
   const [editor, setEditor] = useState(null);
   const [dilihatId, setDilihatId] = useState(null);
   const [cari, setCari] = useState("");
@@ -1857,12 +1865,13 @@ export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "" }) {
       <>
         <LihatIde
           ide={dilihat}
+          canEdit={canEdit}
           onKembali={() => setDilihatId(null)}
           onEdit={() => setEditor({ mode: "edit", ide: dilihat })}
           onSembunyikan={() => sembunyikan(dilihat)}
           onHapus={() => hapus(dilihat)}
         />
-        {editor && <EditorIde awal={editor.ide} onSimpan={simpan} onBatal={() => setEditor(null)} />}
+        {canEdit && editor && <EditorIde awal={editor.ide} onSimpan={simpan} onBatal={() => setEditor(null)} />}
       </>
     );
   }
@@ -1878,10 +1887,14 @@ export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "" }) {
               </h3>
             </div>
             <div className="flex flex-wrap gap-1" data-html2canvas-ignore="true">
-              <button className="btn btn-primary btn-sm" onClick={() => ideBaru("mindmap")}><Plus size={14} /> Mindmap</button>
-              <button className="btn btn-outline btn-sm text-gray-700" onClick={() => ideBaru("gambar")}><PenLine size={14} /> Papan Tulis</button>
-              <button className="btn btn-outline btn-sm text-gray-700" onClick={() => ideBaru("catatan")}><StickyNote size={14} /> Sticky Notes</button>
-              <button className="btn btn-outline btn-sm text-gray-700" onClick={() => ideBaru("slide")}><Presentation size={14} /> Slide</button>
+              {canEdit && (
+                <>
+                  <button className="btn btn-primary btn-sm" onClick={() => ideBaru("mindmap")}><Plus size={14} /> Mindmap</button>
+                  <button className="btn btn-outline btn-sm text-gray-700" onClick={() => ideBaru("gambar")}><PenLine size={14} /> Papan Tulis</button>
+                  <button className="btn btn-outline btn-sm text-gray-700" onClick={() => ideBaru("catatan")}><StickyNote size={14} /> Sticky Notes</button>
+                  <button className="btn btn-outline btn-sm text-gray-700" onClick={() => ideBaru("slide")}><Presentation size={14} /> Slide</button>
+                </>
+              )}
             </div>
           </div>
 
@@ -1901,7 +1914,11 @@ export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "" }) {
           {terlihat.length === 0 ? (
             <div className="text-center py-10 border-2 border-dashed border-gray-200 rounded-lg mt-3">
               <Lightbulb size={40} className="mx-auto mb-2 text-gray-300" />
-              <p className="text-sm text-gray-500">Belum ada ide. Mulai dari mindmap — tulis ide besarnya, terus cabangkan.</p>
+              <p className="text-sm text-gray-500">
+                {canEdit
+                  ? "Belum ada ide. Mulai dari mindmap - tulis ide besarnya, terus cabangkan."
+                  : "Belum ada ide untuk brand ini."}
+              </p>
             </div>
           ) : (
             <div className="grid md:grid-cols-2 gap-2 mt-3">
@@ -1909,6 +1926,7 @@ export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "" }) {
                 <KartuIde
                   key={ide.id}
                   ide={ide}
+                  canEdit={canEdit}
                   onBuka={() => setDilihatId(ide.id)}
                   onEdit={() => setEditor({ mode: "edit", ide })}
                   onSembunyikan={() => sembunyikan(ide)}
@@ -1920,7 +1938,7 @@ export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "" }) {
         </div>
       </div>
 
-      {editor && <EditorIde awal={editor.ide} onSimpan={simpan} onBatal={() => setEditor(null)} />}
+      {canEdit && editor && <EditorIde awal={editor.ide} onSimpan={simpan} onBatal={() => setEditor(null)} />}
     </div>
   );
 }

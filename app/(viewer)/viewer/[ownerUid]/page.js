@@ -7,55 +7,13 @@ import {
   ArrowLeft,
   Briefcase,
   Building2,
-  Calendar,
-  ClipboardList,
   Crown,
   Eye,
-  Folder,
-  Link as LinkIcon,
   RefreshCw,
   Tag,
   Users,
 } from "lucide-react";
-import { formatRentang } from "@/lib/pekerjaanData";
-import { parseTanggalLokal } from "@/lib/tanggalLokal";
-
-const WARNA_BADGE = {
-  red: "bg-red-100 text-error border-red-300",
-  yellow: "bg-yellow-100 text-yellow-700 border-yellow-300",
-  blue: "bg-stone-200 text-stone-700 border-stone-300",
-  gray: "bg-gray-100 text-gray-700 border-gray-300",
-  orange: "bg-orange-100 text-orange-700 border-orange-300",
-  purple: "bg-purple-100 text-purple-700 border-purple-300",
-  green: "bg-green-100 text-green-700 border-green-300",
-  brown: "bg-amber-100 text-amber-700 border-amber-300",
-  pink: "bg-pink-100 text-pink-700 border-pink-300",
-};
-
-const kelasBadge = (warna) => WARNA_BADGE[warna] || WARNA_BADGE.gray;
-
-function formatTanggalViewer(nilai, gaya = "pendek") {
-  if (!nilai) return "-";
-  const d = parseTanggalLokal(nilai);
-  if (!d) return nilai;
-  return d.toLocaleDateString("id-ID",
-    gaya === "panjang"
-      ? { weekday: "long", day: "numeric", month: "long", year: "numeric" }
-      : { day: "numeric", month: "short", year: "numeric" }
-  );
-}
-
-function formatRentangViewer(mulai, selesai, gaya = "pendek") {
-  try {
-    const hasil = formatRentang(mulai, selesai, gaya);
-    if (hasil && hasil !== "-") return hasil;
-  } catch {}
-  return formatTanggalViewer(mulai, gaya);
-}
-
-function cariMeta(daftar, id) {
-  return (Array.isArray(daftar) ? daftar : []).find((item) => item.id === id) || null;
-}
+import ViewerBrandWorkspace from "@/components/ViewerBrandWorkspace";
 
 function ViewerOwnerPageInner() {
   const params = useParams();
@@ -201,8 +159,6 @@ function ViewerOwnerPageInner() {
     if (!selectedBrand || !kegId) return null;
     return selectedBrand.kegiatan?.find((keg) => keg.id === kegId) || null;
   }, [selectedBrand, kegId]);
-
-  const metaAktif = modulAktif === "bisnis" ? data?.metaBisnis : data?.meta;
 
   const kembali = () => {
     if (selectedKegiatan) {
@@ -637,188 +593,18 @@ function ViewerOwnerPageInner() {
         </div>
       )}
 
-      {/* DAFTAR KEGIATAN */}
-      {selectedBrand && !kegId && (
-        <div className="card border border-stone-200 bg-white shadow-sm">
-          <div className="card-body p-4 sm:p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex min-w-0 items-center gap-2 text-base font-bold text-stone-800">
-                <ClipboardList size={18} className="shrink-0" />
-                <span className="truncate">{selectedBrand.nama}</span>
-                <span className="text-xs font-normal text-stone-400">— kegiatan</span>
-              </h2>
-              <span className="badge badge-ghost badge-sm">{selectedBrand.kegiatan.length} kegiatan</span>
-            </div>
-
-            {selectedBrand.kegiatan.length === 0 ? (
-              <p className="py-6 text-center text-sm italic text-stone-400">Belum ada kegiatan.</p>
-            ) : (
-              <div className="space-y-2">
-                {selectedBrand.kegiatan
-                  .slice()
-                  .sort((a, b) => String(b.tanggalMulai || b.tanggal || "").localeCompare(String(a.tanggalMulai || a.tanggal || "")))
-                  .map((keg) => {
-                    const kategori = cariMeta(metaAktif?.kategoriList, keg.kategori);
-                    const prioritas = cariMeta(metaAktif?.prioritasList, keg.prioritas);
-                    const sumber = cariMeta(metaAktif?.sumberList, keg.sumber);
-                    return (
-                      <button
-                        key={keg.id}
-                        type="button"
-                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 text-left transition hover:border-stone-400 hover:bg-white"
-                        onClick={() => gantiQuery({ modul: modulAktif, pt: modulAktif === "pekerjaan" ? (selectedPT?.id || ptId) : "", brand: selectedBrand.id, keg: keg.id })}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <p className={`min-w-0 flex-1 text-sm font-bold ${keg.status === "selesai" ? "text-stone-400 line-through" : "text-stone-800"}`}>
-                            {keg.judul}
-                          </p>
-                          {keg.status === "selesai" && (
-                            <span className="badge badge-sm border border-green-300 bg-green-100 text-green-700">Selesai</span>
-                          )}
-                        </div>
-                        <p className="mt-1 flex items-center gap-1 text-[11px] text-stone-500">
-                          <Calendar size={12} /> {formatRentangViewer(keg.tanggalMulai, keg.tanggalSelesai, "pendek")}
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {kategori && <span className={`rounded border px-2 py-0.5 text-[10px] ${kelasBadge(kategori.warna)}`}>{kategori.emoji ? `${kategori.emoji} ` : ""}{kategori.label}</span>}
-                          {prioritas && <span className={`rounded border px-2 py-0.5 text-[10px] ${kelasBadge(prioritas.warna)}`}>{prioritas.label}</span>}
-                          {sumber && <span className={`rounded border px-2 py-0.5 text-[10px] ${kelasBadge(sumber.warna)}`}>{sumber.label}</span>}
-                        </div>
-                      </button>
-                    );
-                  })}
-              </div>
-            )}
-          </div>
-        </div>
+      {/* WORKSPACE BRAND: semua fitur dibaca lewat komponen yang sama */}
+      {selectedBrand && (
+        <ViewerBrandWorkspace
+          key={`${modulAktif}-${selectedBrand.id}`}
+          brand={selectedBrand}
+          modul={modulAktif === "bisnis" ? "bisnis" : "pekerjaan"}
+          ptNama={selectedPT?.nama || (modulAktif === "bisnis" ? "Bisnis" : "")}
+          config={modulAktif === "bisnis" ? data?.config?.bisnis : data?.config?.pekerjaan}
+          initialKegiatanId={kegId}
+        />
       )}
 
-      {/* KEGIATAN TIDAK DITEMUKAN */}
-      {selectedBrand && kegId && !selectedKegiatan && (
-        <div className="card border border-stone-200 bg-white shadow-sm">
-          <div className="card-body items-center p-6 text-center">
-            <ClipboardList size={36} className="mb-2 text-stone-300" />
-            <p className="text-sm font-semibold text-stone-800">Kegiatan tidak ditemukan</p>
-            <p className="mt-1 text-xs text-stone-500">Mungkin kegiatan sudah dihapus atau link-nya sudah berubah.</p>
-            <button className="btn btn-primary btn-sm mt-4" onClick={() => gantiQuery({ keg: "" })}>
-              Lihat kegiatan lain
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* DETAIL KEGIATAN */}
-      {selectedKegiatan && (
-        <div className="space-y-3">
-          <div className="card border border-stone-200 bg-white shadow-sm">
-            <div className="card-body p-4 sm:p-5">
-              <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-                <h1 className="min-w-0 flex-1 text-lg font-bold text-stone-900 sm:text-xl">
-                  {selectedKegiatan.judul}
-                </h1>
-                <span className={`badge badge-sm border ${selectedKegiatan.status === "selesai" ? "border-green-300 bg-green-100 text-green-700" : "border-stone-300 bg-stone-100 text-stone-600"}`}>
-                  {selectedKegiatan.status === "selesai" ? "Selesai" : "Belum selesai"}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {(() => {
-                  const kategori = cariMeta(metaAktif?.kategoriList, selectedKegiatan.kategori);
-                  return kategori ? <span className={`rounded border px-2 py-1 text-[10px] ${kelasBadge(kategori.warna)}`}>{kategori.emoji ? `${kategori.emoji} ` : ""}{kategori.label}</span> : null;
-                })()}
-                {(() => {
-                  const prioritas = cariMeta(metaAktif?.prioritasList, selectedKegiatan.prioritas);
-                  return prioritas ? <span className={`rounded border px-2 py-1 text-[10px] ${kelasBadge(prioritas.warna)}`}>{prioritas.label}</span> : null;
-                })()}
-                {(() => {
-                  const sumber = cariMeta(metaAktif?.sumberList, selectedKegiatan.sumber);
-                  return sumber ? <span className={`rounded border px-2 py-1 text-[10px] ${kelasBadge(sumber.warna)}`}>{sumber.label}</span> : null;
-                })()}
-              </div>
-
-              <p className="mt-2 flex items-center gap-1 text-xs text-stone-500">
-                <Calendar size={14} /> {formatRentangViewer(selectedKegiatan.tanggalMulai, selectedKegiatan.tanggalSelesai, "panjang")}
-              </p>
-              {selectedKegiatan.catatan && (
-                <p className="mt-2 whitespace-pre-wrap rounded-lg bg-stone-50 p-2.5 text-sm text-stone-700">
-                  {selectedKegiatan.catatan}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {(() => {
-            const metaSections = Array.isArray(metaAktif?.sections) ? metaAktif.sections : [];
-            const ids = new Set(metaSections.map((s) => s.id));
-            const dariKegiatan = Object.keys(selectedKegiatan.sections || {})
-              .filter((id) => !ids.has(id))
-              .map((id) => ({ id, label: id, deskripsi: "" }));
-            const daftarSection = [...metaSections, ...dariKegiatan];
-
-            if (daftarSection.length === 0) {
-              return (
-                <div className="card border border-stone-200 bg-white shadow-sm">
-                  <div className="card-body items-center p-5 text-center text-stone-400">
-                    <Folder size={28} className="mb-1 opacity-60" />
-                    <p className="text-xs">Belum ada section untuk kegiatan ini.</p>
-                  </div>
-                </div>
-              );
-            }
-
-            return daftarSection.map((section) => {
-              const catatan = selectedKegiatan.sections?.[section.id] || [];
-              return (
-                <div key={section.id} className="card border border-stone-200 bg-white shadow-sm">
-                  <div className="card-body p-4 sm:p-5">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-800">
-                        <Folder size={15} /> {section.label}
-                      </h3>
-                      <span className="text-[10px] text-stone-400">{catatan.length} catatan</span>
-                    </div>
-                    {section.deskripsi && <p className="mb-2 text-[11px] text-stone-500">{section.deskripsi}</p>}
-                    {catatan.length === 0 ? (
-                      <p className="text-xs italic text-stone-400">Belum ada catatan di section ini.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {catatan.map((cat) => (
-                          <div key={cat.id} className="rounded-lg border border-stone-200 bg-stone-50 p-2.5">
-                            <p className="whitespace-pre-wrap text-sm text-stone-800">{cat.teks}</p>
-                            {cat.createdAt && (
-                              <p className="mt-1 text-[10px] text-stone-400">
-                                {formatTanggalViewer(cat.createdAt, "panjang")}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            });
-          })()}
-
-          {selectedKegiatan.gdriveUrl && (
-            <div className="card border border-stone-200 bg-white shadow-sm">
-              <div className="card-body p-4 sm:p-5">
-                <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold text-stone-800">
-                  <LinkIcon size={15} /> Link GDrive
-                </h3>
-                <a
-                  href={selectedKegiatan.gdriveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link link-primary break-all text-sm"
-                >
-                  {selectedKegiatan.gdriveUrl}
-                </a>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

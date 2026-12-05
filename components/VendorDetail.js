@@ -908,7 +908,7 @@ export default function VendorDetail({
           {filteredLog.length === 0 ? (
             <div className="text-center py-8 text-gray-400">
               <Inbox size={40} className="mx-auto mb-2 opacity-50" />
-              <p className="text-sm">Belum ada kunjungan. Klik &quot;+ Tambah&quot; untuk mulai.</p>
+              <p className="text-sm">{canEdit ? "Belum ada kunjungan. Klik \u0022+ Tambah\u0022 untuk mulai." : "Belum ada kunjungan."}</p>
             </div>
           ) : (
             <div className="space-y-2">

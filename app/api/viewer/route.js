@@ -77,6 +77,9 @@ function ringkasKegiatan(keg) {
   if (!id) return null;
   const tanggal = teks(keg.tanggal || keg.tanggalMulai, 40);
   return {
+    // Teruskan field kegiatan apa adanya supaya fitur baru di kegiatan tetap
+    // kebaca di viewer tanpa perlu ubah endpoint ini lagi.
+    ...keg,
     id,
     judul: teks(keg.judul, 500) || "Tanpa judul",
     kategori: teks(keg.kategori, 160),
@@ -88,6 +91,10 @@ function ringkasKegiatan(keg) {
     tanggalSelesai: teks(keg.tanggalSelesai || tanggal, 40),
     catatan: teks(keg.catatan, 50000),
     gdriveUrl: teks(keg.gdriveUrl, 2000),
+    vendorId: teks(keg.vendorId, 160),
+    vendorMode: teks(keg.vendorMode, 40),
+    createdAt: teks(keg.createdAt, 40),
+    updatedAt: teks(keg.updatedAt, 40),
     sections: ringkasSections(keg.sections),
   };
 }
@@ -97,11 +104,20 @@ function ringkasBrand(brand) {
   const id = teks(brand.id, 160);
   if (!id) return null;
   return {
+    ...brand,
     id,
     nama: teks(brand.nama, 500) || "Tanpa nama",
     kegiatan: (Array.isArray(brand.kegiatan) ? brand.kegiatan : [])
       .map(ringkasKegiatan)
       .filter(Boolean),
+    // Data fitur lain di dalam brand ikut dikirim supaya viewer bisa membuka
+    // Kalender, Vendor, Laporan, Evaluasi, Dump Ideas, dan Buku Proyek.
+    vendorList: Array.isArray(brand.vendorList) ? brand.vendorList : [],
+    laporanData: brand.laporanData && typeof brand.laporanData === "object" ? brand.laporanData : {},
+    evaluasiData: brand.evaluasiData && typeof brand.evaluasiData === "object" ? brand.evaluasiData : {},
+    insightData: Array.isArray(brand.insightData) ? brand.insightData : [],
+    dumpIdeas: Array.isArray(brand.dumpIdeas) ? brand.dumpIdeas : [],
+    bukuList: Array.isArray(brand.bukuList) ? brand.bukuList : [],
   };
 }
 
@@ -110,6 +126,7 @@ function ringkasPT(pt) {
   const id = teks(pt.id, 160);
   if (!id) return null;
   return {
+    ...pt,
     id,
     nama: teks(pt.nama, 500) || "Tanpa nama",
     brands: (Array.isArray(pt.brands) ? pt.brands : [])
@@ -162,6 +179,38 @@ function metaBisnis(data) {
     sumberList: ringkasLabel(data?.bisnisSumberList),
     kategoriList: ringkasLabel(data?.bisnisKategoriList),
     sections: ringkasSectionsMeta(data?.bisnisSections),
+  };
+}
+
+function configPekerjaan(data) {
+  return {
+    prioritasList: data?.prioritasList || [],
+    sumberList: data?.sumberList || [],
+    kategoriPekerjaanList: data?.kategoriPekerjaanList || data?.kategoriKegiatanList || [],
+    sections: data?.sections || [],
+    vendorKategoriList: data?.vendorKategoriList || [],
+    vendorPertanyaanList: data?.vendorPertanyaanList || [],
+    vendorTujuanList: data?.vendorTujuanList || [],
+    vendorSatuanMoqList: data?.vendorSatuanMoqList || [],
+    fieldEvaluasiPekerjaanList: data?.fieldEvaluasiPekerjaanList || [],
+    fieldEvaluasiVendorList: data?.fieldEvaluasiVendorList || [],
+    periodeEvaluasiPekerjaanList: data?.periodeEvaluasiPekerjaanList || [],
+  };
+}
+
+function configBisnis(data) {
+  return {
+    prioritasList: data?.bisnisPrioritasList || [],
+    sumberList: data?.bisnisSumberList || [],
+    kategoriPekerjaanList: data?.bisnisKategoriList || [],
+    sections: data?.bisnisSections || [],
+    vendorKategoriList: data?.bisnisVendorKategoriList || [],
+    vendorPertanyaanList: data?.bisnisVendorPertanyaanList || [],
+    vendorTujuanList: data?.bisnisVendorTujuanList || [],
+    vendorSatuanMoqList: data?.bisnisVendorSatuanMoqList || [],
+    fieldEvaluasiPekerjaanList: data?.bisnisFieldEvaluasiList || [],
+    fieldEvaluasiVendorList: data?.bisnisFieldEvaluasiVendorList || [],
+    periodeEvaluasiPekerjaanList: data?.bisnisPeriodeEvaluasiList || [],
   };
 }
 
@@ -242,6 +291,10 @@ export async function GET(req) {
       ownerNama: teks(data.nama || data.displayName, 500) || "Pemilik Pekerjaan",
       meta: metaPekerjaan(data),
       metaBisnis: metaBisnis(data),
+      config: {
+        pekerjaan: configPekerjaan(data),
+        bisnis: configBisnis(data),
+      },
       updatedAt: new Date().toISOString(),
     };
 

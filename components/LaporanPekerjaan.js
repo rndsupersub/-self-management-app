@@ -40,7 +40,7 @@ const adjustDate = (dateStr, type, amount) => {
   return `${newY}-${newM}-${newD}`;
 };
 
-export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], laporanData = {}, onUpdateLaporan, ptNama = "", brandNama = "", prioritasList = [], sumberList = [], kategoriList = [] }) {
+export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], laporanData = {}, onUpdateLaporan, ptNama = "", brandNama = "", prioritasList = [], sumberList = [], kategoriList = [], canEdit = true }) {
   const [activeTab, setActiveTab] = useState("harian");
   const [selectedDate, setSelectedDate] = useState(getTodayLocalDate());
   
@@ -356,9 +356,11 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
           <button className={`tab ${activeTab === "mingguan" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("mingguan"); setEditingIndex(null); }}><Calendar size={14} className="mr-1"/> Mingguan</button>
           <button className={`tab ${activeTab === "bulanan" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("bulanan"); setEditingIndex(null); }}><Calendar size={14} className="mr-1"/> Bulanan</button>
         </div>
-        <button className="btn btn-ghost btn-xs text-gray-600 flex items-center gap-1" onClick={() => setShowKelolaField(true)}>
-          <Settings size={14}/> Kelola Field Laporan
-        </button>
+        {canEdit && (
+          <button className="btn btn-ghost btn-xs text-gray-600 flex items-center gap-1" onClick={() => setShowKelolaField(true)}>
+            <Settings size={14}/> Kelola Field Laporan
+          </button>
+        )}
       </div>
 
       <div className="card bg-white shadow border border-gray-200" data-html2canvas-ignore="true">
@@ -392,15 +394,23 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
                   {tampilTersembunyi ? <><EyeOff size={14}/> Sembunyikan lagi ({jumlahTersembunyi})</> : <><Eye size={14}/> Tampilkan yang disembunyikan ({jumlahTersembunyi})</>}
                 </button>
               )}
-              <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleTambahKotakManual}><Plus size={14}/> Tambah Kotak</button>
-              <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleAutoGenerate} title="Isi otomatis dari kegiatan & vendor di periode ini"><RefreshCw size={14}/> Auto-generate</button>
+              {canEdit && (
+                <>
+                  <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleTambahKotakManual}><Plus size={14}/> Tambah Kotak</button>
+                  <button className="btn btn-outline btn-xs text-gray-700 flex items-center gap-1" onClick={handleAutoGenerate} title="Isi otomatis dari kegiatan & vendor di periode ini"><RefreshCw size={14}/> Auto-generate</button>
+                </>
+              )}
             </div>
           </div>
 
           {reports.length === 0 ? (
             <div className="text-center py-10 border-2 border-dashed border-gray-200 rounded-lg">
               <FileText size={40} className="mx-auto mb-2 text-gray-300"/>
-              <p className="text-sm text-gray-500">Belum ada data laporan. Klik “Auto-generate” atau “+ Tambah Kotak”.</p>
+              <p className="text-sm text-gray-500">
+                {canEdit
+                  ? 'Belum ada data laporan. Klik "Auto-generate" atau "+ Tambah Kotak".'
+                  : "Belum ada data laporan untuk periode ini."}
+              </p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -436,10 +446,12 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
                         </div>
                         <div className="flex gap-1 shrink-0">
                           <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => toggleLaporan(report.id)} title={tertutup[report.id] ? "Tampilkan (ikut ke PDF)" : "Sembunyikan dari PDF"}>{tertutup[report.id] ? <Eye size={16}/> : <EyeOff size={16}/>}</button>
-                          {!isEditing && (
+                          {canEdit && !isEditing && (
                             <button className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" onClick={() => setEditingIndex(index)} title="Edit Data"><Pencil size={16}/></button>
                           )}
-                          <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleDeleteReport(index)} title="Hapus Kotak"><Trash2 size={16}/></button>
+                          {canEdit && (
+                            <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleDeleteReport(index)} title="Hapus Kotak"><Trash2 size={16}/></button>
+                          )}
                         </div>
                       </div>
 
@@ -490,12 +502,14 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
             </div>
           )}
           
-          <div className="flex gap-2 mt-6" data-html2canvas-ignore="true">
-            <button className="btn btn-primary btn-sm flex-[2] flex items-center justify-center gap-2" onClick={handleSimpan} disabled={reports.length === 0 || isSaving}>
-              {isSaving ? <><Loader2 className="animate-spin" size={16}/> Menyimpan...</> : <><Save size={16}/> Simpan Laporan</>}
-            </button>
-            <button className="btn btn-ghost btn-sm flex-1 text-gray-600 border border-gray-300" onClick={handleBatalEdit}>Batal</button>
-          </div>
+          {canEdit && (
+            <div className="flex gap-2 mt-6" data-html2canvas-ignore="true">
+              <button className="btn btn-primary btn-sm flex-[2] flex items-center justify-center gap-2" onClick={handleSimpan} disabled={reports.length === 0 || isSaving}>
+                {isSaving ? <><Loader2 className="animate-spin" size={16}/> Menyimpan...</> : <><Save size={16}/> Simpan Laporan</>}
+              </button>
+              <button className="btn btn-ghost btn-sm flex-1 text-gray-600 border border-gray-300" onClick={handleBatalEdit}>Batal</button>
+            </div>
+          )}
           {savedNotif && (<div className="alert alert-success py-2 text-xs flex items-center gap-1 mt-2" data-html2canvas-ignore="true"><CheckCircle2 size={14}/> Laporan berhasil disimpan!</div>)}
         </div>
 
@@ -519,8 +533,12 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
                       <summary className="text-sm font-semibold text-gray-800 cursor-pointer flex justify-between items-center">
                         <span className="flex items-center gap-1"><Calendar size={14}/> {label}</span>
                         <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                          <button type="button" onClick={() => handleEditHistory(lap)} className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" title="Edit History"><Pencil size={14}/></button>
-                          <button type="button" onClick={() => handleHapusLaporan(lap.key)} className="btn btn-ghost btn-xs text-stone-400 hover:text-error" title="Hapus History"><Trash2 size={14}/></button>
+                          {canEdit && (
+                            <>
+                              <button type="button" onClick={() => handleEditHistory(lap)} className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800" title="Edit History"><Pencil size={14}/></button>
+                              <button type="button" onClick={() => handleHapusLaporan(lap.key)} className="btn btn-ghost btn-xs text-stone-400 hover:text-error" title="Hapus History"><Trash2 size={14}/></button>
+                            </>
+                          )}
                         </div>
                       </summary>
                       <div className="mt-2 space-y-2">
@@ -550,7 +568,7 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
         </div>
       </div>
 
-      {showKelolaField && (
+      {canEdit && showKelolaField && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" data-html2canvas-ignore="true">
           <div className="card bg-white shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="card-body p-4">
