@@ -16,6 +16,7 @@ import BukuProyek from "@/components/BukuProyek";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
+import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN } from "@/lib/pekerjaanData";
 import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, SATUAN_MOQ } from "@/lib/vendorData";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
@@ -100,13 +101,31 @@ export default function BrandPage() {
       return;
     }
     if (!ownerUid) return;
+    const sebelum = pekerjaan;
     setPekerjaan(updatedPekerjaan);
-    await setDoc(doc(db, "users", ownerUid), { pekerjaan: updatedPekerjaan }, { merge: true });
+    try {
+      if (ownerUid === user?.uid) {
+        await setDoc(doc(db, "users", ownerUid), { pekerjaan: updatedPekerjaan }, { merge: true });
+      } else {
+        await simpanDataPekerjaan({ ownerUid, ptId, updates: { pekerjaan: updatedPekerjaan } });
+      }
+    } catch (err) {
+      setPekerjaan(sebelum);
+      alert("Gagal menyimpan pekerjaan: " + (err?.message || "koneksi bermasalah"));
+    }
   };
 
   const simpanSettings = async (updates) => {
     if (!akses.canEdit || !ownerUid) return;
-    await setDoc(doc(db, "users", ownerUid), updates, { merge: true });
+    try {
+      if (ownerUid === user?.uid) {
+        await setDoc(doc(db, "users", ownerUid), updates, { merge: true });
+      } else {
+        await simpanDataPekerjaan({ ownerUid, ptId, updates });
+      }
+    } catch (err) {
+      alert("Gagal menyimpan pengaturan pekerjaan: " + (err?.message || "koneksi bermasalah"));
+    }
   };
 
   const handleTambahKegiatan = async (newKegiatan) => {
@@ -128,12 +147,19 @@ export default function BrandPage() {
     // Arsipkan dulu ke history (prinsip: data nggak hilang).
     const keg = brand?.kegiatan?.find((k) => k.id === kegId);
     if (keg && ownerUid) {
-      const docRef = doc(db, "users", ownerUid);
-      const docSnap = await getDoc(docRef);
-      const data = docSnap.data() || {};
-      const history = data.pekerjaanHistory || {};
-      history[`${keg.tanggal || keg.tanggalMulai}_${keg.id}`] = { ...keg, deletedAt: new Date().toISOString() };
-      await setDoc(docRef, { pekerjaanHistory: history }, { merge: true });
+      if (ownerUid === user?.uid) {
+        const docRef = doc(db, "users", ownerUid);
+        const docSnap = await getDoc(docRef);
+        const data = docSnap.data() || {};
+        const history = data.pekerjaanHistory || {};
+        history[`${keg.tanggal || keg.tanggalMulai}_${keg.id}`] = { ...keg, deletedAt: new Date().toISOString() };
+        await setDoc(docRef, { pekerjaanHistory: history }, { merge: true });
+      } else {
+        // Ambil history terbaru lewat data lokal; server akan merge.
+        const history = {};
+        history[`${keg.tanggal || keg.tanggalMulai}_${keg.id}`] = { ...keg, deletedAt: new Date().toISOString() };
+        await simpanDataPekerjaan({ ownerUid, ptId, updates: { pekerjaanHistory: history } });
+      }
     }
 
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).filter((k) => k.id !== kegId) } : b) } : p);

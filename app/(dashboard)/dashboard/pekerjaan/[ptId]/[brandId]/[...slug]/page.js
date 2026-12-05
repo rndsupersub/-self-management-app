@@ -9,6 +9,7 @@ import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import DetailKegiatan from "@/components/DetailKegiatan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
+import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN } from "@/lib/pekerjaanData";
 import { Home, Briefcase, Building2, Tag, ClipboardList, Loader2 } from "lucide-react";
 
@@ -91,9 +92,19 @@ export default function DetailKegiatanPage() {
       return;
     }
     if (!ownerUid) return;
+    const sebelum = pekerjaan;
     setPekerjaan(updatedPekerjaan);
-    const docRef = doc(db, "users", ownerUid);
-    await setDoc(docRef, { pekerjaan: updatedPekerjaan }, { merge: true });
+    try {
+      if (ownerUid === user?.uid) {
+        const docRef = doc(db, "users", ownerUid);
+        await setDoc(docRef, { pekerjaan: updatedPekerjaan }, { merge: true });
+      } else {
+        await simpanDataPekerjaan({ ownerUid, ptId, updates: { pekerjaan: updatedPekerjaan } });
+      }
+    } catch (err) {
+      setPekerjaan(sebelum);
+      alert("Gagal menyimpan pekerjaan: " + (err?.message || "koneksi bermasalah"));
+    }
   };
 
   // ========== UPDATE KEGIATAN (catatan, dll) ==========
@@ -130,13 +141,18 @@ export default function DetailKegiatanPage() {
 
     // Simpan ke history
     if (!ownerUid) return;
-    const docRef = doc(db, "users", ownerUid);
-    const docSnap = await getDoc(docRef);
-    const data = docSnap.data() || {};
-    const history = data.pekerjaanHistory || {};
     const key = `${keg.tanggal}_${keg.id}`;
-    history[key] = { ...keg, deletedAt: new Date().toISOString() };
-    await setDoc(docRef, { pekerjaanHistory: history }, { merge: true });
+    const entriHistory = { [key]: { ...keg, deletedAt: new Date().toISOString() } };
+    if (ownerUid === user?.uid) {
+      const docRef = doc(db, "users", ownerUid);
+      const docSnap = await getDoc(docRef);
+      const data = docSnap.data() || {};
+      const history = data.pekerjaanHistory || {};
+      history[key] = entriHistory[key];
+      await setDoc(docRef, { pekerjaanHistory: history }, { merge: true });
+    } else {
+      await simpanDataPekerjaan({ ownerUid, ptId, updates: { pekerjaanHistory: entriHistory } });
+    }
 
     // Hapus dari daftar
     const updated = pekerjaan.map((p) =>
@@ -193,7 +209,15 @@ export default function DetailKegiatanPage() {
   const handleUpdateSections = async (newSections) => {
     if (!akses.canEdit || !ownerUid) return;
     setSections(newSections);
-    await setDoc(doc(db, "users", ownerUid), { sections: newSections }, { merge: true });
+    try {
+      if (ownerUid === user?.uid) {
+        await setDoc(doc(db, "users", ownerUid), { sections: newSections }, { merge: true });
+      } else {
+        await simpanDataPekerjaan({ ownerUid, ptId, updates: { sections: newSections } });
+      }
+    } catch (err) {
+      alert("Gagal menyimpan section: " + (err?.message || "koneksi bermasalah"));
+    }
   };
 
   if (loading || akses.loading) {

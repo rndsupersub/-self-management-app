@@ -10,6 +10,7 @@ import { generateId } from "@/lib/pekerjaanData";
 import PageHeader from "@/components/PageHeader";
 import SharePekerjaanModal from "@/components/SharePekerjaanModal";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
+import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { Building2, Tag, Pencil, Trash2, ArrowRight, Home, Briefcase, Share2, Users } from "lucide-react";
 
 export default function PTDetailPage() {
@@ -68,8 +69,18 @@ export default function PTDetailPage() {
       return;
     }
     if (!ownerUid) return;
+    const sebelum = pekerjaan;
     setPekerjaan(updatedPekerjaan);
-    await setDoc(doc(db, "users", ownerUid), { pekerjaan: updatedPekerjaan }, { merge: true });
+    try {
+      if (ownerUid === user?.uid) {
+        await setDoc(doc(db, "users", ownerUid), { pekerjaan: updatedPekerjaan }, { merge: true });
+      } else {
+        await simpanDataPekerjaan({ ownerUid, ptId, updates: { pekerjaan: updatedPekerjaan } });
+      }
+    } catch (err) {
+      setPekerjaan(sebelum);
+      alert("Gagal menyimpan pekerjaan: " + (err?.message || "koneksi bermasalah"));
+    }
   };
 
   const handleTambahBrand = async () => {
