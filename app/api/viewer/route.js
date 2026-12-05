@@ -4,8 +4,8 @@
 // Kenapa lewat server, bukan baca Firestore langsung?
 // - Viewer tidak login, jadi tidak boleh dikasih akses baca seluruh dokumen
 //   user (keuangan, hafalan, belajar, dll).
-// - Endpoint ini cuma mengembalikan bagian `pekerjaan`, sudah difilter sesuai
-//   peran: bos = semua PT, tim = satu brand (atau daftar brand untuk memilih).
+// - Endpoint ini cuma mengembalikan bagian Pekerjaan dan Bisnis, sudah
+//   difilter sesuai peran: bos = semua, tim = satu brand (atau daftar brand).
 // - Tidak ada operasi tulis sama sekali.
 
 import { NextResponse } from "next/server";
@@ -156,12 +156,41 @@ function metaPekerjaan(data) {
   };
 }
 
-function indeksPT(pekerjaan) {
-  return pekerjaan.map((pt) => ({
-    id: pt.id,
-    nama: pt.nama,
-    brands: pt.brands.map((brand) => ({ id: brand.id, nama: brand.nama })),
-  }));
+function metaBisnis(data) {
+  return {
+    prioritasList: ringkasLabel(data?.bisnisPrioritasList),
+    sumberList: ringkasLabel(data?.bisnisSumberList),
+    kategoriList: ringkasLabel(data?.bisnisKategoriList),
+    sections: ringkasSectionsMeta(data?.bisnisSections),
+  };
+}
+
+function indeksWorkspace(pekerjaan, bisnis, { ptId = "", modul = "" } = {}) {
+  const hasil = [];
+
+  if (modul !== "bisnis") {
+    pekerjaan.forEach((pt) => {
+      if (ptId && pt.id !== ptId) return;
+      if (pt.brands.length === 0 && !ptId) return;
+      hasil.push({
+        modul: "pekerjaan",
+        ptId: pt.id,
+        ptNama: pt.nama,
+        brands: pt.brands.map((brand) => ({ id: brand.id, nama: brand.nama })),
+      });
+    });
+  }
+
+  if (modul !== "pekerjaan" && !ptId && bisnis.length > 0) {
+    hasil.push({
+      modul: "bisnis",
+      ptId: "",
+      ptNama: "Bisnis",
+      brands: bisnis.map((brand) => ({ id: brand.id, nama: brand.nama })),
+    });
+  }
+
+  return hasil;
 }
 
 export const dynamic = "force-dynamic";
@@ -171,8 +200,10 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const owner = idAman(searchParams.get("owner"));
     const role = searchParams.get("role") === "tim" ? "tim" : searchParams.get("role") === "bos" ? "bos" : "";
+    const modulParam = searchParams.get("modul") === "bisnis" ? "bisnis" : searchParams.get("modul") === "pekerjaan" ? "pekerjaan" : "";
     const ptId = idAman(searchParams.get("pt"));
     const brandId = idAman(searchParams.get("brand"));
+    const modul = modulParam || (ptId ? "pekerjaan" : "");
 
     if (!owner) {
       return NextResponse.json(
@@ -200,42 +231,66 @@ export async function GET(req) {
     const semuaPT = (Array.isArray(data.pekerjaan) ? data.pekerjaan : [])
       .map(ringkasPT)
       .filter(Boolean);
+    const semuaBisnis = (Array.isArray(data.bisnisBrands) ? data.bisnisBrands : [])
+      .map(ringkasBrand)
+      .filter(Boolean);
 
     const bodyDasar = {
       ok: true,
       role,
+      modul,
       ownerNama: teks(data.nama || data.displayName, 500) || "Pemilik Pekerjaan",
       meta: metaPekerjaan(data),
+      metaBisnis: metaBisnis(data),
       updatedAt: new Date().toISOString(),
     };
 
-    // Tim tanpa brand lengkap: cukup kirim indeks PT/brand. Kegiatan baru
-    // dikirim setelah brand dipilih, jadi isi pekerjaan tidak terbuka semua.
-    if (role === "tim" && (!ptId || !brandId)) {
-      let indeks = indeksPT(semuaPT);
-      if (ptId) {
-        const pt = indeks.find((item) => item.id === ptId);
-        if (!pt) {
+    if (role === "tim") {
+      const lengkap =
+        modul === "bisnis"
+          ? Boolean(brandId)
+          : modul === "pekerjaan"
+            ? Boolean(ptId && brandId)
+            : false;
+
+      // Tim tanpa brand lengkap: cukup kirim indeks PT/brand. Kegiatan baru
+      // dikirim setelah brand dipilih, jadi isi pekerjaan tidak terbuka semua.
+      if (!lengkap) {
+        const indeks = indeksWorkspace(semuaPT, semuaBisnis, { ptId, modul });
+        return NextResponse.json(
+          {
+            ...bodyDasar,
+            mode: "pilih-brand",
+            scope: null,
+            pekerjaan: [],
+            bisnis: [],
+            indeks,
+          },
+          { headers: headerNoStore }
+        );
+      }
+
+      if (modul === "bisnis") {
+        const brand = semuaBisnis.find((item) => item.id === brandId);
+        if (!brand) {
           return NextResponse.json(
-            { ok: false, error: "PT untuk link tim ini tidak ditemukan. Minta link baru ke pemilik." },
+            { ok: false, error: "Brand Bisnis untuk link tim ini tidak ditemukan. Minta link baru ke pemilik." },
             { status: 404, headers: headerNoStore }
           );
         }
-        indeks = [pt];
+        return NextResponse.json(
+          {
+            ...bodyDasar,
+            mode: "brand",
+            scope: { modul: "bisnis", ptId: "", brandId: brand.id },
+            pekerjaan: [],
+            bisnis: [brand],
+            indeks: [],
+          },
+          { headers: headerNoStore }
+        );
       }
-      return NextResponse.json(
-        {
-          ...bodyDasar,
-          mode: "pilih-brand",
-          scope: ptId ? { ptId, brandId: "" } : null,
-          pekerjaan: [],
-          indeks,
-        },
-        { headers: headerNoStore }
-      );
-    }
 
-    if (role === "tim") {
       const pt = semuaPT.find((item) => item.id === ptId);
       if (!pt) {
         return NextResponse.json(
@@ -246,7 +301,7 @@ export async function GET(req) {
       const brand = pt.brands.find((item) => item.id === brandId);
       if (!brand) {
         return NextResponse.json(
-          { ok: false, error: "Brand untuk link tim ini tidak ditemukan. Minta link baru ke pemilik." },
+          { ok: false, error: "Brand Pekerjaan untuk link tim ini tidak ditemukan. Minta link baru ke pemilik." },
           { status: 404, headers: headerNoStore }
         );
       }
@@ -254,8 +309,9 @@ export async function GET(req) {
         {
           ...bodyDasar,
           mode: "brand",
-          scope: { ptId: pt.id, brandId: brand.id },
+          scope: { modul: "pekerjaan", ptId: pt.id, brandId: brand.id },
           pekerjaan: [{ id: pt.id, nama: pt.nama, brands: [brand] }],
+          bisnis: [],
           indeks: [],
         },
         { headers: headerNoStore }
@@ -268,6 +324,7 @@ export async function GET(req) {
         mode: "semua",
         scope: null,
         pekerjaan: semuaPT,
+        bisnis: semuaBisnis,
         indeks: [],
       },
       { headers: headerNoStore }

@@ -2,9 +2,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import {
+  Briefcase,
   Building2,
   Copy,
   Crown,
@@ -19,9 +21,11 @@ import {
 import ModalPortal from "@/components/ModalPortal";
 
 export default function ViewerManager({ user }) {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
+  const [publik, setPublik] = useState(true);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
 
@@ -38,10 +42,19 @@ export default function ViewerManager({ user }) {
     try {
       const snap = await getDoc(doc(db, "users", user.uid));
       const isi = snap.data() || {};
+      let publikSekarang = isi.viewerPublik;
+      // Pertama kali menu Viewer dibuka = pemilik berniat membagikan viewer.
+      // Aktifkan workspace publik sekali, lalu tetap bisa dimatikan.
+      if (typeof publikSekarang === "undefined") {
+        await setDoc(doc(db, "users", user.uid), { viewerPublik: true }, { merge: true });
+        publikSekarang = true;
+      }
       setData({
         nama: isi.nama || isi.displayName || user.displayName || "Pemilik",
         pekerjaan: Array.isArray(isi.pekerjaan) ? isi.pekerjaan : [],
+        bisnis: Array.isArray(isi.bisnisBrands) ? isi.bisnisBrands : [],
       });
+      setPublik(publikSekarang === true);
     } catch (err) {
       setError("Gagal memuat daftar PT: " + err.message);
     } finally {
@@ -57,10 +70,13 @@ export default function ViewerManager({ user }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const linkBos = user?.uid ? `${origin}/viewer/${user.uid}?role=bos` : "";
   const linkTim = user?.uid ? `${origin}/viewer/${user.uid}?role=tim` : "";
-  const linkBrand = (ptId, brandId) =>
-    user?.uid
-      ? `${origin}/viewer/${user.uid}?role=tim&pt=${encodeURIComponent(ptId)}&brand=${encodeURIComponent(brandId)}`
-      : "";
+  const linkBrand = (modul, ptId, brandId) => {
+    if (!user?.uid) return "";
+    const q = new URLSearchParams({ role: "tim", modul });
+    if (modul === "pekerjaan" && ptId) q.set("pt", ptId);
+    q.set("brand", brandId);
+    return `${origin}/viewer/${user.uid}?${q.toString()}`;
+  };
 
   const salin = async (teks, label) => {
     if (!teks) return;
@@ -72,7 +88,27 @@ export default function ViewerManager({ user }) {
     }
   };
 
+  const ubahPublik = async () => {
+    if (!user?.uid) return;
+    const baru = !publik;
+    setPublik(baru);
+    try {
+      await setDoc(doc(db, "users", user.uid), { viewerPublik: baru }, { merge: true });
+      setToast({
+        type: "success",
+        msg: baru
+          ? "Workspace tampil di halaman /viewer tanpa link."
+          : "Workspace disembunyikan dari /viewer. Link tim tetap bisa dipakai.",
+      });
+    } catch (err) {
+      setPublik(!baru);
+      setToast({ type: "error", msg: "Gagal mengubah viewer publik: " + err.message });
+    }
+  };
+
   const jumlahPT = data?.pekerjaan?.length || 0;
+  const jumlahBisnis = data?.bisnis?.length || 0;
+  const adaBrand = jumlahPT > 0 || jumlahBisnis > 0;
 
   return (
     <>
@@ -101,7 +137,7 @@ export default function ViewerManager({ user }) {
                       <Eye size={20} /> Bagikan Viewer
                     </h2>
                     <p className="mt-0.5 text-xs text-stone-500">
-                      Tanpa login. Penerima hanya bisa melihat Pekerjaan.
+                      Tanpa login. Penerima hanya bisa melihat Pekerjaan dan Bisnis.
                     </p>
                   </div>
                   <button
@@ -118,6 +154,23 @@ export default function ViewerManager({ user }) {
                   <span>
                     Link ini read-only: tidak ada tombol edit, hapus, atau ubah status. Siapa pun yang punya link bisa melihat, jadi bagikan dengan hati-hati.
                   </span>
+                </div>
+
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-stone-800">Tampilkan di Viewer publik</p>
+                    <p className="text-[11px] text-stone-500">
+                      Kalau aktif, workspace ini muncul di halaman /viewer tanpa perlu link. Matikan kalau mau akses lewat link tim saja.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn btn-sm shrink-0 ${publik ? "btn-primary" : "btn-outline text-stone-600"}`}
+                    onClick={ubahPublik}
+                    disabled={loading}
+                  >
+                    {publik ? "Aktif" : "Nonaktif"}
+                  </button>
                 </div>
 
                 {error && <p className="mb-2 text-xs text-error">{error}</p>}
@@ -175,7 +228,7 @@ export default function ViewerManager({ user }) {
                         <Link2 size={16} className="text-stone-500" />
                         <div>
                           <p className="text-sm font-bold text-stone-800">Link Tim per Brand</p>
-                          <p className="text-[11px] text-stone-500">Langsung membuka brand tertentu, tanpa pilihan brand lain.</p>
+                          <p className="text-[11px] text-stone-500">Langsung membuka brand tertentu di Pekerjaan atau Bisnis, tanpa pilihan brand lain.</p>
                         </div>
                       </div>
                       <button className="btn btn-ghost btn-xs text-stone-500" onClick={muat} disabled={loading}>
@@ -188,46 +241,87 @@ export default function ViewerManager({ user }) {
                         <span className="loading loading-spinner loading-sm" />
                         <p className="mt-2">Memuat PT dan brand...</p>
                       </div>
-                    ) : jumlahPT === 0 ? (
+                    ) : !adaBrand ? (
                       <div className="rounded-lg border border-dashed border-stone-300 py-6 text-center text-xs italic text-stone-400">
-                        Belum ada PT/brand. Tambah PT dulu supaya link tim bisa dibuat.
+                        Belum ada PT/brand. Tambah PT atau brand dulu supaya link tim bisa dibuat.
                       </div>
                     ) : (
-                      <div className="max-h-[38vh] space-y-2 overflow-y-auto pr-1">
-                        {data.pekerjaan.map((pt) => (
-                          <div key={pt.id} className="rounded-lg border border-stone-200 bg-stone-50 p-2.5">
-                            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-stone-800">
-                              <Building2 size={13} className="text-stone-500" /> {pt.nama}
+                      <div className="max-h-[38vh] space-y-3 overflow-y-auto pr-1">
+                        {data.pekerjaan.length > 0 && (
+                          <div>
+                            <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-stone-500">
+                              <Building2 size={12} /> Pekerjaan
                             </p>
-                            {(!pt.brands || pt.brands.length === 0) ? (
-                              <p className="text-[11px] italic text-stone-400">Belum ada brand.</p>
-                            ) : (
-                              <div className="space-y-1.5">
-                                {pt.brands.map((brand) => (
-                                  <div key={brand.id} className="flex flex-wrap items-center gap-2 rounded-md border border-stone-200 bg-white px-2 py-1.5">
-                                    <Tag size={12} className="shrink-0 text-stone-400" />
-                                    <span className="min-w-0 flex-1 truncate text-xs text-stone-700">{brand.nama}</span>
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost btn-xs text-stone-600"
-                                      onClick={() => salin(linkBrand(pt.id, brand.id), `Tim · ${brand.nama}`)}
-                                    >
-                                      <Copy size={12} /> Salin link
-                                    </button>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
+                            <div className="space-y-2">
+                              {data.pekerjaan.map((pt) => (
+                                <div key={pt.id} className="rounded-lg border border-stone-200 bg-stone-50 p-2.5">
+                                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-stone-800">
+                                    <Building2 size={13} className="text-stone-500" /> {pt.nama}
+                                  </p>
+                                  {(!pt.brands || pt.brands.length === 0) ? (
+                                    <p className="text-[11px] italic text-stone-400">Belum ada brand.</p>
+                                  ) : (
+                                    <div className="space-y-1.5">
+                                      {pt.brands.map((brand) => (
+                                        <div key={brand.id} className="flex flex-wrap items-center gap-2 rounded-md border border-stone-200 bg-white px-2 py-1.5">
+                                          <Tag size={12} className="shrink-0 text-stone-400" />
+                                          <span className="min-w-0 flex-1 truncate text-xs text-stone-700">{brand.nama}</span>
+                                          <button
+                                            type="button"
+                                            className="btn btn-ghost btn-xs text-stone-600"
+                                            onClick={() => salin(linkBrand("pekerjaan", pt.id, brand.id), `Tim · ${brand.nama}`)}
+                                          >
+                                            <Copy size={12} /> Salin link
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        ))}
+                        )}
+
+                        {data.bisnis.length > 0 && (
+                          <div>
+                            <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-stone-500">
+                              <Briefcase size={12} /> Bisnis
+                            </p>
+                            <div className="space-y-1.5">
+                              {data.bisnis.map((brand) => (
+                                <div key={brand.id} className="flex flex-wrap items-center gap-2 rounded-md border border-stone-200 bg-white px-2 py-1.5">
+                                  <Tag size={12} className="shrink-0 text-stone-400" />
+                                  <span className="min-w-0 flex-1 truncate text-xs text-stone-700">{brand.nama}</span>
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-xs text-stone-600"
+                                    onClick={() => salin(linkBrand("bisnis", "", brand.id), `Tim · ${brand.nama}`)}
+                                  >
+                                    <Copy size={12} /> Salin link
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
 
-                <p className="mt-3 text-[10px] leading-relaxed text-stone-400">
-                  Kalau PT atau brand bertambah, link Bos dan link Tim otomatis menampilkan data terbaru. Link per brand tetap mengarah ke brand itu.
-                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">
+                  <p className="max-w-xl text-[10px] leading-relaxed text-stone-400">
+                    Kalau PT atau brand bertambah, link Bos dan link Tim otomatis menampilkan data terbaru. Link per brand tetap mengarah ke brand itu. Viewer publik bisa dimatikan tanpa mematikan link tim.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm text-stone-700"
+                    onClick={() => router.push("/viewer")}
+                  >
+                    <Eye size={14} /> Buka halaman viewer
+                  </button>
+                </div>
               </div>
             </div>
           </div>

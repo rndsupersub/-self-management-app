@@ -1,10 +1,11 @@
-// app/(dashboard)/viewer/[ownerUid]/page.js
+// app/(viewer)/viewer/[ownerUid]/page.js
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Briefcase,
   Building2,
   Calendar,
   ClipboardList,
@@ -64,12 +65,20 @@ function ViewerOwnerPageInner() {
 
   const roleParam = searchParams.get("role");
   const role = roleParam === "bos" || roleParam === "tim" ? roleParam : "";
+  const modulParam =
+    searchParams.get("modul") === "bisnis"
+      ? "bisnis"
+      : searchParams.get("modul") === "pekerjaan"
+        ? "pekerjaan"
+        : "";
   const ptId = searchParams.get("pt") || "";
   const brandId = searchParams.get("brand") || "";
   const kegId = searchParams.get("keg") || "";
-  const scopePt = role === "tim" ? ptId : "";
+  const modul = modulParam || (ptId ? "pekerjaan" : "");
+  const scopeModul = role === "tim" ? modul : "";
+  const scopePt = role === "tim" && scopeModul !== "bisnis" ? ptId : "";
   const scopeBrand = role === "tim" ? brandId : "";
-  const kunciData = `${ownerUid}|${role}|${scopePt}|${scopeBrand}`;
+  const kunciData = `${ownerUid}|${role}|${scopeModul}|${scopePt}|${scopeBrand}`;
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(Boolean(role));
@@ -85,9 +94,15 @@ function ViewerOwnerPageInner() {
 
     try {
       const q = new URLSearchParams({ owner: ownerUid, role });
-      if (role === "tim" && scopePt && scopeBrand) {
-        q.set("pt", scopePt);
-        q.set("brand", scopeBrand);
+      if (role === "tim") {
+        if (scopeModul === "bisnis") {
+          q.set("modul", "bisnis");
+          if (scopeBrand) q.set("brand", scopeBrand);
+        } else if (scopeModul === "pekerjaan") {
+          q.set("modul", "pekerjaan");
+          if (scopePt) q.set("pt", scopePt);
+          if (scopeBrand) q.set("brand", scopeBrand);
+        }
       }
       const res = await fetch(`/api/viewer?${q.toString()}`, {
         cache: "no-store",
@@ -108,7 +123,7 @@ function ViewerOwnerPageInner() {
         setRefreshing(false);
       }
     }
-  }, [ownerUid, role, scopePt, scopeBrand]);
+  }, [ownerUid, role, scopeModul, scopePt, scopeBrand]);
 
   /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   useEffect(() => {
@@ -152,44 +167,60 @@ function ViewerOwnerPageInner() {
   };
 
   const pekerjaan = useMemo(() => data?.pekerjaan || [], [data]);
+  const bisnis = useMemo(() => data?.bisnis || [], [data]);
   const indeks = useMemo(() => data?.indeks || [], [data]);
 
+  const modulAktif = useMemo(() => {
+    if (modulParam) return modulParam;
+    if (ptId) return "pekerjaan";
+    if (brandId && bisnis.some((brand) => brand.id === brandId)) return "bisnis";
+    if (data?.modul) return data.modul;
+    return "";
+  }, [modulParam, ptId, brandId, bisnis, data]);
+
   const selectedPT = useMemo(() => {
-    if (!data) return null;
+    if (!data || modulAktif !== "pekerjaan") return null;
     if (role === "tim") {
       return pekerjaan[0] || null;
     }
     return pekerjaan.find((pt) => pt.id === ptId) || null;
-  }, [data, role, pekerjaan, ptId]);
+  }, [data, role, pekerjaan, ptId, modulAktif]);
 
   const selectedBrand = useMemo(() => {
+    if (!data) return null;
+    if (modulAktif === "bisnis") {
+      if (role === "tim") return bisnis[0] || null;
+      return bisnis.find((brand) => brand.id === brandId) || null;
+    }
     if (!selectedPT) return null;
     if (role === "tim") return selectedPT.brands?.[0] || null;
     return selectedPT.brands?.find((brand) => brand.id === brandId) || null;
-  }, [selectedPT, role, brandId]);
+  }, [data, selectedPT, role, brandId, modulAktif, bisnis]);
 
   const selectedKegiatan = useMemo(() => {
     if (!selectedBrand || !kegId) return null;
     return selectedBrand.kegiatan?.find((keg) => keg.id === kegId) || null;
   }, [selectedBrand, kegId]);
 
+  const metaAktif = modulAktif === "bisnis" ? data?.metaBisnis : data?.meta;
+
   const kembali = () => {
-    if (role === "tim") {
-      if (selectedKegiatan) {
-        gantiQuery({ keg: "" });
-      } else {
-        router.replace(`/viewer/${ownerUid}`, { scroll: false });
-      }
+    if (selectedKegiatan) {
+      gantiQuery({ keg: "" });
       return;
     }
-    if (selectedKegiatan) gantiQuery({ keg: "" });
-    else if (brandId) gantiQuery({ brand: "", keg: "" });
+    if (role === "tim") {
+      // Tim scoped tidak diberi jalan ke brand lain dari halaman ini.
+      return;
+    }
+    if (brandId) gantiQuery({ brand: "", keg: "" });
     else if (ptId) gantiQuery({ pt: "", brand: "", keg: "" });
+    else if (modulAktif) gantiQuery({ modul: "", pt: "", brand: "", keg: "" });
   };
 
   const judulHalaman = data?.ownerNama
-    ? `Pekerjaan ${data.ownerNama}`
-    : "Viewer Pekerjaan";
+    ? `Pekerjaan & Bisnis ${data.ownerNama}`
+    : "Viewer Pekerjaan & Bisnis";
 
   if (!role) {
     return (
@@ -203,7 +234,7 @@ function ViewerOwnerPageInner() {
               <div className="min-w-0">
                 <h1 className="text-lg font-bold text-stone-900 sm:text-xl">Masuk sebagai Viewer</h1>
                 <p className="mt-1 text-xs leading-relaxed text-stone-500 sm:text-sm">
-                  Hanya bisa melihat bagian Pekerjaan. Tidak ada tombol edit atau hapus.
+                  Hanya bisa melihat bagian Pekerjaan dan Bisnis. Tidak ada tombol edit atau hapus.
                 </p>
               </div>
             </div>
@@ -211,7 +242,7 @@ function ViewerOwnerPageInner() {
             <div className="grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => gantiQuery({ role: "bos", pt: "", brand: "", keg: "" })}
+                onClick={() => gantiQuery({ role: "bos", modul: "", pt: "", brand: "", keg: "" })}
                 className="card border border-stone-200 bg-stone-50 text-left transition hover:border-stone-400 hover:bg-white"
               >
                 <div className="card-body p-4">
@@ -220,14 +251,14 @@ function ViewerOwnerPageInner() {
                   </span>
                   <h2 className="text-base font-bold text-stone-900">Masuk sebagai Bos</h2>
                   <p className="mt-1 text-xs leading-relaxed text-stone-500">
-                    Melihat semua PT, semua brand, dan seluruh kegiatan di dalamnya.
+                    Melihat semua Pekerjaan dan Bisnis: semua PT, semua brand, dan seluruh kegiatannya.
                   </p>
                 </div>
               </button>
 
               <button
                 type="button"
-                onClick={() => gantiQuery({ role: "tim", pt: "", brand: "", keg: "" })}
+                onClick={() => gantiQuery({ role: "tim", modul: "", pt: "", brand: "", keg: "" })}
                 className="card border border-stone-200 bg-stone-50 text-left transition hover:border-stone-400 hover:bg-white"
               >
                 <div className="card-body p-4">
@@ -236,7 +267,7 @@ function ViewerOwnerPageInner() {
                   </span>
                   <h2 className="text-base font-bold text-stone-900">Masuk sebagai Tim</h2>
                   <p className="mt-1 text-xs leading-relaxed text-stone-500">
-                    Melihat pekerjaan per brand. Pilih brand setelah masuk, atau pakai link brand dari pemilik.
+                    Melihat pekerjaan pada satu brand, baik dari Pekerjaan maupun Bisnis.
                   </p>
                 </div>
               </button>
@@ -244,7 +275,7 @@ function ViewerOwnerPageInner() {
 
             <div className="alert alert-info mt-4 py-2 text-xs">
               <Eye size={14} className="shrink-0" />
-              <span>Mode viewer hanya menampilkan data Pekerjaan. Data lain tidak ikut ditampilkan.</span>
+              <span>Mode viewer hanya menampilkan data Pekerjaan dan Bisnis. Data lain tidak ikut ditampilkan.</span>
             </div>
           </div>
         </div>
@@ -287,7 +318,7 @@ function ViewerOwnerPageInner() {
   const tampilKembali =
     role === "tim"
       ? Boolean(selectedKegiatan)
-      : Boolean(selectedKegiatan || brandId || ptId);
+      : Boolean(selectedKegiatan || brandId || ptId || modulAktif);
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -320,10 +351,12 @@ function ViewerOwnerPageInner() {
                 </div>
                 <p className="mt-0.5 text-[11px] text-stone-500 sm:text-xs">
                   {data?.mode === "pilih-brand"
-                    ? "Pilih brand yang mau dilihat."
+                    ? "Pilih brand Pekerjaan atau Bisnis yang mau dilihat."
                     : role === "bos"
-                      ? "Semua PT dan brand yang ada di pekerjaan ini."
-                      : "Pekerjaan pada brand ini saja."}
+                      ? modulAktif
+                        ? `Modul ${modulAktif === "bisnis" ? "Bisnis" : "Pekerjaan"} — semua brand yang ada.`
+                        : "Semua Pekerjaan dan Bisnis yang ada."
+                      : `Pekerjaan/Bisnis pada brand ini saja.`}
                 </p>
               </div>
             </div>
@@ -353,12 +386,30 @@ function ViewerOwnerPageInner() {
                 <button
                   type="button"
                   className="hover:text-stone-800"
-                  onClick={() => gantiQuery({ pt: "", brand: "", keg: "" })}
+                  onClick={() => gantiQuery({ modul: "", pt: "", brand: "", keg: "" })}
                 >
-                  Semua PT
+                  Semua
                 </button>
               ) : (
                 <span>Tim</span>
+              )}
+              {modulAktif && (
+                <>
+                  <span>/</span>
+                  {role === "bos" ? (
+                    <button
+                      type="button"
+                      className="font-medium text-stone-700 hover:text-stone-900"
+                      onClick={() => gantiQuery({ modul: modulAktif, pt: "", brand: "", keg: "" })}
+                    >
+                      {modulAktif === "bisnis" ? "Bisnis" : "Pekerjaan"}
+                    </button>
+                  ) : (
+                    <span className="font-medium text-stone-700">
+                      {modulAktif === "bisnis" ? "Bisnis" : "Pekerjaan"}
+                    </span>
+                  )}
+                </>
               )}
               {selectedPT && (
                 <>
@@ -400,21 +451,33 @@ function ViewerOwnerPageInner() {
               <p className="py-6 text-center text-sm italic text-stone-400">Belum ada PT atau brand.</p>
             ) : (
               <div className="space-y-3">
-                {indeks.map((pt) => (
-                  <div key={pt.id} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
+                {indeks.map((grup) => (
+                  <div key={`${grup.modul}-${grup.ptId || "bisnis"}`} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
                     <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-stone-800">
-                      <Building2 size={15} className="text-stone-500" /> {pt.nama}
+                      {grup.modul === "bisnis" ? (
+                        <Briefcase size={15} className="text-stone-500" />
+                      ) : (
+                        <Building2 size={15} className="text-stone-500" />
+                      )}
+                      {grup.modul === "bisnis" ? "Bisnis" : grup.ptNama}
                     </p>
-                    {pt.brands.length === 0 ? (
+                    {grup.brands.length === 0 ? (
                       <p className="text-xs italic text-stone-400">Belum ada brand.</p>
                     ) : (
                       <div className="grid gap-2 sm:grid-cols-2">
-                        {pt.brands.map((brand) => (
+                        {grup.brands.map((brand) => (
                           <button
-                            key={brand.id}
+                            key={`${grup.modul}-${brand.id}`}
                             type="button"
                             className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-left text-sm text-stone-700 transition hover:border-stone-400 hover:bg-stone-100"
-                            onClick={() => gantiQuery({ pt: pt.id, brand: brand.id, keg: "" })}
+                            onClick={() =>
+                              gantiQuery({
+                                modul: grup.modul,
+                                pt: grup.modul === "pekerjaan" ? grup.ptId : "",
+                                brand: brand.id,
+                                keg: "",
+                              })
+                            }
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <Tag size={14} className="shrink-0 text-stone-500" />
@@ -433,12 +496,12 @@ function ViewerOwnerPageInner() {
         </div>
       )}
 
-      {/* BOS: PILIH PT */}
-      {data?.mode === "semua" && !ptId && (
+      {/* BOS: PILIH PT (PEKERJAAN) */}
+      {data?.mode === "semua" && !ptId && !brandId && modulAktif !== "bisnis" && (
         <div className="card border border-stone-200 bg-white shadow-sm">
           <div className="card-body p-4 sm:p-5">
             <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-stone-800">
-              <Building2 size={18} /> Pilih PT
+              <Building2 size={18} /> Pekerjaan <span className="text-xs font-normal text-stone-400">— pilih PT</span>
             </h2>
             {pekerjaan.length === 0 ? (
               <p className="py-6 text-center text-sm italic text-stone-400">Belum ada PT.</p>
@@ -449,7 +512,7 @@ function ViewerOwnerPageInner() {
                     key={pt.id}
                     type="button"
                     className="card border border-stone-200 bg-stone-50 text-left transition hover:border-stone-400 hover:bg-white"
-                    onClick={() => gantiQuery({ pt: pt.id, brand: "", keg: "" })}
+                    onClick={() => gantiQuery({ modul: "pekerjaan", pt: pt.id, brand: "", keg: "" })}
                   >
                     <div className="card-body flex-row items-center gap-3 p-3.5">
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-stone-200 text-stone-700">
@@ -471,22 +534,58 @@ function ViewerOwnerPageInner() {
         </div>
       )}
 
+      {/* BOS: PILIH BRAND (BISNIS) */}
+      {data?.mode === "semua" && !ptId && !brandId && (modulAktif === "bisnis" || !modulAktif) && (
+        <div className="card border border-stone-200 bg-white shadow-sm">
+          <div className="card-body p-4 sm:p-5">
+            <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-stone-800">
+              <Briefcase size={18} /> Bisnis <span className="text-xs font-normal text-stone-400">— pilih brand</span>
+            </h2>
+            {bisnis.length === 0 ? (
+              <p className="py-6 text-center text-sm italic text-stone-400">Belum ada brand di Bisnis.</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {bisnis.map((brand) => (
+                  <button
+                    key={brand.id}
+                    type="button"
+                    className="card border border-stone-200 bg-stone-50 text-left transition hover:border-stone-400 hover:bg-white"
+                    onClick={() => gantiQuery({ modul: "bisnis", pt: "", brand: brand.id, keg: "" })}
+                  >
+                    <div className="card-body flex-row items-center gap-3 p-3.5">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-stone-200 text-stone-700">
+                        <Briefcase size={18} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-stone-900">{brand.nama}</p>
+                        <p className="text-[11px] text-stone-500">{brand.kegiatan.length} kegiatan</p>
+                      </div>
+                      <ChevronKanan />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* PT TIDAK DITEMUKAN */}
-      {data?.mode === "semua" && ptId && !selectedPT && (
+      {data?.mode === "semua" && ptId && !selectedPT && modulAktif !== "bisnis" && (
         <div className="card border border-stone-200 bg-white shadow-sm">
           <div className="card-body items-center p-6 text-center">
             <Building2 size={36} className="mb-2 text-stone-300" />
             <p className="text-sm font-semibold text-stone-800">PT tidak ditemukan</p>
             <p className="mt-1 text-xs text-stone-500">Mungkin PT sudah dihapus atau link-nya sudah berubah.</p>
-            <button className="btn btn-primary btn-sm mt-4" onClick={() => gantiQuery({ pt: "", brand: "", keg: "" })}>
-              Lihat semua PT
+            <button className="btn btn-primary btn-sm mt-4" onClick={() => gantiQuery({ modul: "", pt: "", brand: "", keg: "" })}>
+              Lihat semua
             </button>
           </div>
         </div>
       )}
 
-      {/* BOS: PILIH BRAND */}
-      {data?.mode === "semua" && selectedPT && !brandId && (
+      {/* BOS: PILIH BRAND (PEKERJAAN) */}
+      {data?.mode === "semua" && modulAktif === "pekerjaan" && selectedPT && !brandId && (
         <div className="card border border-stone-200 bg-white shadow-sm">
           <div className="card-body p-4 sm:p-5">
             <h2 className="mb-3 flex flex-wrap items-center gap-2 text-base font-bold text-stone-800">
@@ -501,7 +600,7 @@ function ViewerOwnerPageInner() {
                     key={brand.id}
                     type="button"
                     className="card border border-stone-200 bg-stone-50 text-left transition hover:border-stone-400 hover:bg-white"
-                    onClick={() => gantiQuery({ pt: selectedPT.id, brand: brand.id, keg: "" })}
+                    onClick={() => gantiQuery({ modul: "pekerjaan", pt: selectedPT.id, brand: brand.id, keg: "" })}
                   >
                     <div className="card-body flex-row items-center gap-3 p-3.5">
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-stone-200 text-stone-700">
@@ -559,15 +658,15 @@ function ViewerOwnerPageInner() {
                   .slice()
                   .sort((a, b) => String(b.tanggalMulai || b.tanggal || "").localeCompare(String(a.tanggalMulai || a.tanggal || "")))
                   .map((keg) => {
-                    const kategori = cariMeta(data?.meta?.kategoriList, keg.kategori);
-                    const prioritas = cariMeta(data?.meta?.prioritasList, keg.prioritas);
-                    const sumber = cariMeta(data?.meta?.sumberList, keg.sumber);
+                    const kategori = cariMeta(metaAktif?.kategoriList, keg.kategori);
+                    const prioritas = cariMeta(metaAktif?.prioritasList, keg.prioritas);
+                    const sumber = cariMeta(metaAktif?.sumberList, keg.sumber);
                     return (
                       <button
                         key={keg.id}
                         type="button"
                         className="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 text-left transition hover:border-stone-400 hover:bg-white"
-                        onClick={() => gantiQuery({ pt: selectedPT?.id || ptId, brand: selectedBrand.id, keg: keg.id })}
+                        onClick={() => gantiQuery({ modul: modulAktif, pt: modulAktif === "pekerjaan" ? (selectedPT?.id || ptId) : "", brand: selectedBrand.id, keg: keg.id })}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <p className={`min-w-0 flex-1 text-sm font-bold ${keg.status === "selesai" ? "text-stone-400 line-through" : "text-stone-800"}`}>
@@ -624,15 +723,15 @@ function ViewerOwnerPageInner() {
 
               <div className="flex flex-wrap gap-1.5">
                 {(() => {
-                  const kategori = cariMeta(data?.meta?.kategoriList, selectedKegiatan.kategori);
+                  const kategori = cariMeta(metaAktif?.kategoriList, selectedKegiatan.kategori);
                   return kategori ? <span className={`rounded border px-2 py-1 text-[10px] ${kelasBadge(kategori.warna)}`}>{kategori.emoji ? `${kategori.emoji} ` : ""}{kategori.label}</span> : null;
                 })()}
                 {(() => {
-                  const prioritas = cariMeta(data?.meta?.prioritasList, selectedKegiatan.prioritas);
+                  const prioritas = cariMeta(metaAktif?.prioritasList, selectedKegiatan.prioritas);
                   return prioritas ? <span className={`rounded border px-2 py-1 text-[10px] ${kelasBadge(prioritas.warna)}`}>{prioritas.label}</span> : null;
                 })()}
                 {(() => {
-                  const sumber = cariMeta(data?.meta?.sumberList, selectedKegiatan.sumber);
+                  const sumber = cariMeta(metaAktif?.sumberList, selectedKegiatan.sumber);
                   return sumber ? <span className={`rounded border px-2 py-1 text-[10px] ${kelasBadge(sumber.warna)}`}>{sumber.label}</span> : null;
                 })()}
               </div>
@@ -649,7 +748,7 @@ function ViewerOwnerPageInner() {
           </div>
 
           {(() => {
-            const metaSections = Array.isArray(data?.meta?.sections) ? data.meta.sections : [];
+            const metaSections = Array.isArray(metaAktif?.sections) ? metaAktif.sections : [];
             const ids = new Set(metaSections.map((s) => s.id));
             const dariKegiatan = Object.keys(selectedKegiatan.sections || {})
               .filter((id) => !ids.has(id))
