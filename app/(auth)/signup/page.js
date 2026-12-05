@@ -156,7 +156,7 @@ export default function Signup() {
 
           {step === "choose" && (
             <>
-              <p className="text-sm text-gray-500 text-center mb-3">Pilih tipe akun:</p>
+              <p className="text-sm text-gray-500 text-center mb-3">Buat akun untuk mengelola workspace:</p>
 
               <button
                 className="btn btn-primary btn-block gap-2"
@@ -167,15 +167,6 @@ export default function Signup() {
                 {loading && tipe === "user" ? "Menghubungkan..." : "Daftar sebagai User"}
               </button>
 
-              <button
-                className="btn btn-outline btn-secondary btn-block gap-2 mt-2"
-                onClick={() => handleGoogleSignup("viewer")}
-                disabled={loading}
-              >
-                {loading && tipe === "viewer" ? <span className="loading loading-spinner loading-sm" /> : <Eye size={18} />}
-                {loading && tipe === "viewer" ? "Menghubungkan..." : "Daftar sebagai Viewer"}
-              </button>
-
               <p className="text-xs text-gray-400 text-center mt-4">
                 Gunakan akun Google Anda.
               </p>
@@ -183,7 +174,15 @@ export default function Signup() {
               <div className="divider text-xs text-gray-400">ATAU</div>
 
               <button
-                className="btn btn-ghost btn-sm text-gray-600"
+                className="btn btn-outline btn-sm btn-block gap-2 text-gray-700"
+                onClick={() => router.push("/viewer")}
+                disabled={loading}
+              >
+                <Eye size={16} /> Buka Viewer (tanpa login)
+              </button>
+
+              <button
+                className="btn btn-ghost btn-sm text-gray-600 mt-2"
                 onClick={() => router.push("/login")}
               >
                 Sudah punya akun? Login
@@ -246,14 +245,6 @@ export default function Signup() {
                   onChange={(e) => setPasswordConfirm(e.target.value)}
                 />
               </div>
-
-              {tipe === "viewer" && (
-                <div className="alert alert-info mt-3 py-2 text-xs">
-                  <span>
-                    Viewer bisa liat semua user yang terdaftar di website. Nggak perlu pilih owner.
-                  </span>
-                </div>
-              )}
 
               <button
                 className="btn btn-primary btn-block mt-4 gap-2"

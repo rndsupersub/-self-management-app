@@ -183,7 +183,7 @@ export default function Login() {
 
           {step === "choose" && (
             <>
-              <p className="text-sm text-gray-500 mb-4">Pilih tipe akun untuk masuk:</p>
+              <p className="text-sm text-gray-500 mb-4">Masuk untuk mengelola workspace:</p>
 
               <button
                 className="btn btn-primary btn-block gap-2"
@@ -194,21 +194,20 @@ export default function Login() {
                 {loading && mode === "user" ? "Menghubungkan..." : "Masuk sebagai User"}
               </button>
 
-              <button
-                className="btn btn-outline btn-secondary btn-block gap-2 mt-2"
-                onClick={() => handleGoogleLogin("viewer")}
-                disabled={loading}
-              >
-                {loading && mode === "viewer" ? <span className="loading loading-spinner loading-sm" /> : <Eye size={18} />}
-                {loading && mode === "viewer" ? "Menghubungkan..." : "Masuk sebagai Viewer"}
-              </button>
-
               <p className="text-xs text-gray-400 mt-4">Masuk dengan Google dan password akun.</p>
 
               <div className="divider text-xs text-gray-400">ATAU</div>
 
               <button
-                className="btn btn-ghost btn-sm text-gray-600"
+                className="btn btn-outline btn-sm btn-block gap-2 text-gray-700"
+                onClick={() => router.push("/viewer")}
+                disabled={loading}
+              >
+                <Eye size={16} /> Buka Viewer (tanpa login)
+              </button>
+
+              <button
+                className="btn btn-ghost btn-sm text-gray-600 mt-2"
                 onClick={() => router.push("/signup")}
               >
                 Belum punya akun? Sign Up

@@ -306,3 +306,23 @@ select.select:disabled {
   max-height: none !important;
   height: auto !important;
 }
+
+/* Mobile: tab dan breadcrumb panjang bisa digeser, bukan memaksa halaman
+   melebar ke samping. */
+@media (max-width: 640px) {
+  .tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .breadcrumbs {
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .card-body {
+    min-width: 0;
+  }
+}

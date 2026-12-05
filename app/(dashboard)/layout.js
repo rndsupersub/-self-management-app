@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import useTanggalHariIni from "@/lib/useTanggalHariIni";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -27,8 +27,6 @@ export default function DashboardLayout({ children }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const router = useRouter();
-  const pathname = usePathname();
-  const isViewerRoute = pathname?.startsWith("/viewer");
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -86,36 +84,6 @@ export default function DashboardLayout({ children }) {
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-base-200">
         <span className="h-8 w-8 animate-spin rounded-full border-2 border-stone-200 border-t-stone-800" />
         <p className="text-xs font-medium text-stone-500">Memuat workspace...</p>
-      </div>
-    );
-  }
-
-  if (isViewerRoute) {
-    return (
-      <div className="flex h-screen flex-col bg-base-200">
-        <div
-          className="flex items-center justify-between border-b border-stone-200/70 bg-white/80 px-4 py-3 backdrop-blur md:px-6"
-          data-html2canvas-ignore="true"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-stone-900 text-white shadow-sm">
-              <Brain size={18} />
-            </span>
-            <div>
-              <h1 className="text-sm font-bold text-stone-800">Self Management</h1>
-              <p className="text-[11px] text-stone-400">Mode Viewer</p>
-            </div>
-          </div>
-          <button
-            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
-            onClick={handleLogout}
-          >
-            <LogOut size={15} /> <span className="hidden sm:inline">Logout</span>
-          </button>
-        </div>
-        <main id="export-area" className="flex-1 overflow-y-auto p-4 md:p-6">
-          {children}
-        </main>
       </div>
     );
   }
