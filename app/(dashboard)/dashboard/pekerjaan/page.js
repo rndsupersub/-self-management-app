@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from "firebase/firestore";
-import { DEFAULT_PT, generateId } from "@/lib/pekerjaanData";
+import { DEFAULT_PT, DEFAULT_PT_BARU, generateId } from "@/lib/pekerjaanData";
+import { isAkunBaru } from "@/lib/akunBaru";
 import PageHeader from "@/components/PageHeader";
 import { Building2, Briefcase, Pencil, Trash2, ArrowRight, Home, Users } from "lucide-react";
 
@@ -38,12 +39,14 @@ export default function PekerjaanPage() {
         const data = snap.data();
         if (Array.isArray(data.pekerjaan)) setPekerjaan(data.pekerjaan);
         else {
-          await setDoc(docRef, { pekerjaan: DEFAULT_PT }, { merge: true });
-          setPekerjaan(DEFAULT_PT);
+          // Akun baru mulai tanpa PT; akun lama tetap memakai contoh lama.
+          const awal = isAkunBaru(data) ? DEFAULT_PT_BARU : DEFAULT_PT;
+          await setDoc(docRef, { pekerjaan: awal }, { merge: true });
+          setPekerjaan(awal);
         }
       } else {
-        await setDoc(docRef, { pekerjaan: DEFAULT_PT });
-        setPekerjaan(DEFAULT_PT);
+        await setDoc(docRef, { pekerjaan: DEFAULT_PT_BARU });
+        setPekerjaan(DEFAULT_PT_BARU);
       }
       setLoading(false);
     });

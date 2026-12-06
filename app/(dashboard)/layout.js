@@ -18,7 +18,6 @@ import { Menu, LogOut, CalendarDays, Brain } from "lucide-react";
 export default function DashboardLayout({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [isViewer, setIsViewer] = useState(false);
   const today = useTanggalHariIni();
   const [activities, setActivities] = useState(DEFAULT_ACTIVITIES);
   const [menus, setMenus] = useState(DEFAULT_MENUS);
@@ -35,16 +34,6 @@ export default function DashboardLayout({ children }) {
         return;
       }
       setUser(currentUser);
-
-      try {
-        const viewerRef = doc(db, "viewers", currentUser.uid);
-        const viewerSnap = await getDoc(viewerRef);
-        if (viewerSnap.exists() && viewerSnap.data().passwordHash) {
-          setIsViewer(true);
-          setLoading(false);
-          return;
-        }
-      } catch (err) {}
 
       const docRef = doc(db, "users", currentUser.uid);
       const docSnap = await getDoc(docRef);
@@ -116,21 +105,17 @@ export default function DashboardLayout({ children }) {
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-1.5">
-            {!isViewer && (
-              <>
-                <MenuManager
-                  menus={menus}
-                  activities={activities}
-                  menusCustom={menusCustom}
-                  user={user}
-                  onUpdate={handleUpdateMenus}
-                  onUpdateCustom={handleUpdateCustom}
-                />
-                <SyncSheetsButton user={user} />
-                <ViewerManager user={user} />
-                <TelegramSetting user={user} />
-              </>
-            )}
+            <MenuManager
+              menus={menus}
+              activities={activities}
+              menusCustom={menusCustom}
+              user={user}
+              onUpdate={handleUpdateMenus}
+              onUpdateCustom={handleUpdateCustom}
+            />
+            <SyncSheetsButton user={user} />
+            <ViewerManager user={user} />
+            <TelegramSetting user={user} />
 
             <div className="hidden items-center gap-1.5 rounded-xl bg-stone-200/80 px-3 py-1.5 text-[11px] font-medium text-stone-500 lg:flex">
               <CalendarDays size={14} /> {today}

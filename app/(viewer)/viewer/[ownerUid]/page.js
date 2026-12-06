@@ -12,6 +12,7 @@ import {
   Crown,
   Eye,
   KeyRound,
+  LayoutDashboard,
   RefreshCw,
   Tag,
   Users,
@@ -373,6 +374,17 @@ function ViewerOwnerPageInner() {
                 </p>
               </div>
             </div>
+
+            {pemilikLogin && (
+              <button
+                type="button"
+                className="btn btn-outline btn-xs gap-1 text-stone-600"
+                onClick={() => router.push("/dashboard")}
+              >
+                <LayoutDashboard size={13} />
+                <span className="hidden sm:inline">Dashboard</span>
+              </button>
+            )}
 
             {data && (
               <button
