@@ -29,6 +29,14 @@ cek("akun dengan kegiatan nyata tidak dianggap baru", !isAkunBaru({
   bisnisBrands: [],
 }));
 cek("PT buatan sendiri tidak dianggap template", !isAkunPristine({ pekerjaan: [{ id: "pt_saya", nama: "PT Saya", brands: [] }] }));
+cek("PT template dengan field tambahan tetap dianggap pristine", isAkunPristine({
+  pekerjaan: [{
+    ...DEFAULT_PT[0],
+    vendorStatus: "baru",
+    brands: DEFAULT_PT[0].brands.map((brand) => ({ ...brand, vendorStatus: "baru" })),
+  }],
+  bisnisBrands: [],
+}));
 cek("akun baru memakai PT kosong", samaData(pakaiTemplate(akunBaru, undefined, DEFAULT_PT, DEFAULT_PT_BARU), DEFAULT_PT_BARU));
 cek("akun baru yang masih berisi PT lama dibersihkan", samaData(pakaiTemplate(akunBaru, DEFAULT_PT, DEFAULT_PT, DEFAULT_PT_BARU), DEFAULT_PT_BARU));
 cek("akun lama tetap memakai PT lama", samaData(pakaiTemplate(akunLama, undefined, DEFAULT_PT, DEFAULT_PT_BARU), DEFAULT_PT));
