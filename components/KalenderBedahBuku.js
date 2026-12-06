@@ -205,7 +205,7 @@ export default function KalenderBedahBuku({ bukuList = [], onUpdateBuku }) {
 
             {showForm && (
               <div className="bg-stone-100 rounded p-3 space-y-3 border border-stone-200 mb-4">
-                <p className="text-xs font-semibold text-stone-700 flex items-center gap-1"><Pencil size={14}/> Input Baca Hari Ini</p>
+                <p className="text-xs font-semibold text-stone-700 flex items-center gap-1"><Pencil size={14}/> Input Baca</p>
 
                 <div>
                   <label className="text-xs font-semibold text-gray-600 mb-1 block flex items-center gap-1"><BookOpen size={14}/> Pilih Buku</label>
@@ -217,7 +217,7 @@ export default function KalenderBedahBuku({ bukuList = [], onUpdateBuku }) {
 
                 {bukuDipilih && (
                   <div className="bg-white rounded p-2 border border-gray-200 text-xs text-gray-600 space-y-1">
-                    <p className="flex items-center gap-1"><Target size={12}/> Target: <strong>{bukuDipilih.targetPerHari} halaman/hari</strong></p>
+                    <p className="flex items-center gap-1"><Target size={12}/> Target: <strong>{bukuDipilih.targetPerHari} halaman/sesi</strong></p>
                     <p className="flex items-center gap-1"><FileText size={12}/> Halaman berikutnya: <strong>{halamanNextBukuDipilih || "Selesai"}</strong></p>
                     <p className="flex items-center gap-1"><BookOpen size={12}/> Total: <strong>{bukuDipilih.totalHalaman}</strong> halaman</p>
                   </div>

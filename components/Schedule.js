@@ -28,6 +28,35 @@ import {
   parseJamJadwal,
   urutkanJadwal,
 } from "@/lib/jadwalHarian";
+import { DEFAULT_JADWAL } from "@/lib/jadwalData";
+
+const HARI_KERJA_OPTIONS = [
+  { value: "", label: "Semua hari kerja" },
+  { value: "1", label: "Senin" },
+  { value: "2", label: "Selasa" },
+  { value: "3", label: "Rabu" },
+  { value: "4", label: "Kamis" },
+  { value: "5", label: "Jumat" },
+  { value: "6", label: "Sabtu" },
+];
+
+const NAMA_HARI_SINGKAT = {
+  1: "Senin",
+  2: "Selasa",
+  3: "Rabu",
+  4: "Kamis",
+  5: "Jumat",
+  6: "Sabtu",
+  0: "Minggu",
+};
+
+function labelHariItem(hari) {
+  if (!Array.isArray(hari) || hari.length === 0) return "";
+  return hari
+    .map((h) => NAMA_HARI_SINGKAT[Number(h)] || "")
+    .filter(Boolean)
+    .join(", ");
+}
 
 // FUNGSI SAKTI UNTUK DAPET TANGGAL LOKAL (BUKAN UTC)
 const getLocalDateStr = (date = new Date()) => {
@@ -69,6 +98,7 @@ export default function Schedule({
     unit: "",
     jamMulai: "",
     jamSelesai: "",
+    hari: "",
   });
   const [editingItem, setEditingItem] = useState(null);
 
@@ -147,10 +177,11 @@ export default function Schedule({
         formBaru.jamMulai && formBaru.jamSelesai
           ? `${formBaru.jamMulai} - ${formBaru.jamSelesai}`
           : "",
+      ...(formBaru.hari ? { hari: [Number(formBaru.hari)] } : {}),
     };
     if (activeTab === "kerja") setEditKerja([...editKerja, newItem]);
     else setEditMinggu([...editMinggu, newItem]);
-    setFormBaru({ label: "", unit: "", jamMulai: "", jamSelesai: "" });
+    setFormBaru({ label: "", unit: "", jamMulai: "", jamSelesai: "", hari: "" });
   };
 
   const handleMoveUp = (index) => {
@@ -175,6 +206,20 @@ export default function Schedule({
     setEditMinggu(JSON.parse(JSON.stringify(jadwalUser?.minggu || [])));
     setEditingItem(null);
     setShowKelolaJadwal(true);
+  };
+
+  const resetKeTemplateBaru = () => {
+    if (
+      !confirm(
+        "Ganti jadwal dengan template terbaru? Item jadwal custom yang tidak ada di template akan hilang."
+      )
+    ) {
+      return;
+    }
+    setEditKerja(JSON.parse(JSON.stringify(DEFAULT_JADWAL.kerja)));
+    setEditMinggu(JSON.parse(JSON.stringify(DEFAULT_JADWAL.minggu)));
+    setEditingItem(null);
+    setActiveTab("kerja");
   };
 
   return (
@@ -387,6 +432,14 @@ export default function Schedule({
         )}
       </div>
 
+      {ditampilkan.length > 0 && (
+        <div className="border-t border-stone-100 px-4 py-2 text-[10px] leading-relaxed text-stone-400">
+          Target tidur <span className="font-semibold text-stone-500">22:00</span>. Kalau kondisional,
+          kegiatan tetap bisa dipindah ke atas 22:00 lewat Pindah Jadwal di Telegram atau ubah jam di
+          Kelola Jadwal.
+        </div>
+      )}
+
       {jumlahDipindah > 0 && (
         <div className="border-t border-stone-200 bg-amber-50/50 px-4 py-2.5 text-[11px] text-amber-700">
           Perubahan ini berlaku untuk <b>{namaHari(tanggalAktif)}</b>,{" "}
@@ -406,7 +459,8 @@ export default function Schedule({
               <div>
                 <h3 className="text-base font-bold text-stone-800">Kelola Jadwal</h3>
                 <p className="text-[11px] text-stone-400">
-                  Perubahan di sini jadi jadwal tetap (semua hari).
+                  Perubahan di sini jadi jadwal tetap. Item bisa berlaku semua hari kerja
+                  atau hari tertentu.
                 </p>
               </div>
               <button
@@ -450,6 +504,10 @@ export default function Schedule({
 
                     if (editingItem && editingItem.id === item.id) {
                       const parseEdit = parseJamJadwal(editingItem);
+                      const hariEdit =
+                        Array.isArray(editingItem.hari) && editingItem.hari.length > 0
+                          ? String(editingItem.hari[0])
+                          : "";
                       return (
                         <div
                           key={item.id}
@@ -492,6 +550,23 @@ export default function Schedule({
                               title="Jam Selesai"
                             />
                           </div>
+                          <select
+                            className="h-8 rounded-lg border border-stone-200 bg-white px-2 text-xs text-stone-800"
+                            value={hariEdit}
+                            onChange={(e) => {
+                              const next = { ...editingItem };
+                              if (e.target.value) next.hari = [Number(e.target.value)];
+                              else delete next.hari;
+                              setEditingItem(next);
+                            }}
+                            title="Berlaku hari"
+                          >
+                            {HARI_KERJA_OPTIONS.map((opsi) => (
+                              <option key={opsi.value || "semua"} value={opsi.value}>
+                                {opsi.label}
+                              </option>
+                            ))}
+                          </select>
                           <input
                             type="text"
                             className="h-8 min-w-[140px] flex-1 rounded-lg border border-stone-200 bg-white px-2.5 text-xs text-stone-800"
@@ -574,6 +649,11 @@ export default function Schedule({
                                 </span>
                               )}
                               {item.unit && <span>{item.unit}</span>}
+                              {labelHariItem(item.hari) && (
+                                <span className="rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600">
+                                  {labelHariItem(item.hari)}
+                                </span>
+                              )}
                             </p>
                           </div>
                         </div>
@@ -636,6 +716,18 @@ export default function Schedule({
                     }
                     title="Jam Selesai"
                   />
+                  <select
+                    className="h-9 rounded-lg border border-stone-200 bg-white px-2 text-xs text-stone-800"
+                    value={formBaru.hari}
+                    onChange={(e) => setFormBaru({ ...formBaru, hari: e.target.value })}
+                    title="Berlaku hari"
+                  >
+                    {HARI_KERJA_OPTIONS.map((opsi) => (
+                      <option key={opsi.value || "semua"} value={opsi.value}>
+                        {opsi.label}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="text"
                     className="h-9 min-w-[150px] flex-1 rounded-lg border border-stone-200 bg-white px-2.5 text-xs text-stone-800"
@@ -662,7 +754,14 @@ export default function Schedule({
                 </button>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  className="rounded-xl border border-stone-200 px-3 py-2 text-xs font-semibold text-stone-600 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700"
+                  onClick={resetKeTemplateBaru}
+                >
+                  Reset ke Template Baru
+                </button>
                 <button
                   type="button"
                   className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800"

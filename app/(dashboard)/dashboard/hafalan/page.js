@@ -9,7 +9,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderMembaca from "@/components/KalenderMembaca";
 import MurajaahMingguan from "@/components/MurajaahMingguan";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
-import { DEFAULT_TARGET_HARIAN, DEFAULT_JENIS_KESALAHAN, progresJuz } from "@/lib/hafalanData";
+import { DEFAULT_TARGET_MINGGUAN, DEFAULT_JENIS_KESALAHAN, getBagianMingguIni, getStreakMingguan, getTargetMingguan, progresJuz } from "@/lib/hafalanData";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Target, Calendar, RefreshCw, Library } from "lucide-react";
 
@@ -17,7 +17,7 @@ export default function HafalanPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("membaca");
-  const [targetHarian, setTargetHarian] = useState(DEFAULT_TARGET_HARIAN);
+  const [targetMingguan, setTargetMingguan] = useState(DEFAULT_TARGET_MINGGUAN);
   const [juzAktif, setJuzAktif] = useState("juz_1");
   const [hafalanMembaca, setHafalanMembaca] = useState({});
   const [hafalanMurajaah, setHafalanMurajaah] = useState({});
@@ -25,11 +25,17 @@ export default function HafalanPage() {
   const [hafalanSuratSelesai, setHafalanSuratSelesai] = useState({});
   const [jenisKesalahanList, setJenisKesalahanList] = useState(DEFAULT_JENIS_KESALAHAN);
   const [editTarget, setEditTarget] = useState(false);
-  const [targetInput, setTargetInput] = useState(DEFAULT_TARGET_HARIAN);
+  const [targetInput, setTargetInput] = useState(DEFAULT_TARGET_MINGGUAN);
 
   const router = useRouter();
   const hafalanActivity = DEFAULT_ACTIVITIES.find((a) => a.id === "hafalan");
   const allJuz = hafalanActivity?.children || [];
+  const mingguIni = getBagianMingguIni(hafalanMembaca);
+  const streakMinggu = getStreakMingguan(hafalanMembaca);
+  const persenMinggu =
+    targetMingguan > 0
+      ? Math.min(100, Math.round((mingguIni.jumlah / targetMingguan) * 100))
+      : 0;
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -40,7 +46,9 @@ export default function HafalanPage() {
 
       if (docSnap.exists()) {
         const data = docSnap.data();
-        if (data.hafalanTargetHarian) { setTargetHarian(data.hafalanTargetHarian); setTargetInput(data.hafalanTargetHarian); }
+        const target = getTargetMingguan(data);
+        setTargetMingguan(target);
+        setTargetInput(target);
         if (data.hafalanJuzAktif) setJuzAktif(data.hafalanJuzAktif);
         if (data.hafalanMembaca) setHafalanMembaca(data.hafalanMembaca);
         if (data.hafalanMurajaah) setHafalanMurajaah(data.hafalanMurajaah);
@@ -48,7 +56,7 @@ export default function HafalanPage() {
         if (data.hafalanSuratSelesai) setHafalanSuratSelesai(data.hafalanSuratSelesai);
         if (data.hafalanJenisKesalahan) setJenisKesalahanList(data.hafalanJenisKesalahan);
       } else {
-        await setDoc(docRef, { hafalanTargetHarian: DEFAULT_TARGET_HARIAN, hafalanJuzAktif: "juz_1", hafalanMembaca: {}, hafalanMurajaah: {}, hafalanTalaqy: {}, hafalanSuratSelesai: {}, hafalanJenisKesalahan: DEFAULT_JENIS_KESALAHAN });
+        await setDoc(docRef, { hafalanTargetMingguan: DEFAULT_TARGET_MINGGUAN, hafalanJuzAktif: "juz_1", hafalanMembaca: {}, hafalanMurajaah: {}, hafalanTalaqy: {}, hafalanSuratSelesai: {}, hafalanJenisKesalahan: DEFAULT_JENIS_KESALAHAN });
       }
       setLoading(false);
     });
@@ -63,8 +71,8 @@ export default function HafalanPage() {
   const handleSimpanTarget = async () => {
     const t = parseInt(targetInput);
     if (!t || t <= 0) return;
-    setTargetHarian(t);
-    await simpanSettings({ hafalanTargetHarian: t });
+    setTargetMingguan(t);
+    await simpanSettings({ hafalanTargetMingguan: t });
     setEditTarget(false);
   };
 
@@ -85,12 +93,12 @@ export default function HafalanPage() {
         actions={
           <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-sm">
             <span className="flex items-center gap-1 text-xs font-semibold text-stone-600">
-              <Target size={14} /> Target Harian
+              <Target size={14} /> Target Mingguan
             </span>
             {!editTarget ? (
               <>
-                <span className="text-sm font-bold text-stone-800">{targetHarian} bagian</span>
-                <button className="btn btn-ghost btn-xs text-stone-500" onClick={() => { setTargetInput(targetHarian); setEditTarget(true); }}>✏️</button>
+                <span className="text-sm font-bold text-stone-800">{targetMingguan} bagian</span>
+                <button className="btn btn-ghost btn-xs text-stone-500" onClick={() => { setTargetInput(targetMingguan); setEditTarget(true); }}>✏️</button>
               </>
             ) : (
               <>
@@ -103,12 +111,29 @@ export default function HafalanPage() {
         }
       />
 
+      <div className="card bg-white shadow border border-gray-200 mb-4">
+        <div className="card-body p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
+            <span>
+              📅 Minggu ini: <strong>{mingguIni.jumlah}</strong> / {targetMingguan} bagian
+            </span>
+            <span className="badge badge-ghost badge-sm">
+              {mingguIni.tanggalMulai} – {mingguIni.tanggalSelesai}
+            </span>
+            <span className="flex items-center gap-1 font-semibold text-orange-600">
+              🔥 Streak: {streakMinggu} minggu
+            </span>
+          </div>
+          <progress className="progress progress-primary w-full h-2 mt-2" value={persenMinggu} max="100" />
+        </div>
+      </div>
+
       <div className="tabs tabs-boxed bg-white shadow border border-gray-200 mb-4 p-1 w-fit" data-html2canvas-ignore="true">
         <button className={`tab ${activeTab === "membaca" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("membaca")}><Calendar size={16} className="mr-2" /> Kalender Membaca</button>
         <button className={`tab ${activeTab === "murajaah" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("murajaah")}><RefreshCw size={16} className="mr-2" /> Murajaah Mingguan</button>
       </div>
 
-      {activeTab === "membaca" && <KalenderMembaca hafalanMembaca={hafalanMembaca} hafalanSuratSelesai={hafalanSuratSelesai} targetHarian={targetHarian} juzAktif={juzAktif} onUpdateMembaca={(u) => { setHafalanMembaca(u); simpanSettings({ hafalanMembaca: u }); }} />}
+      {activeTab === "membaca" && <KalenderMembaca hafalanMembaca={hafalanMembaca} hafalanSuratSelesai={hafalanSuratSelesai} targetMingguan={targetMingguan} juzAktif={juzAktif} onUpdateMembaca={(u) => { setHafalanMembaca(u); simpanSettings({ hafalanMembaca: u }); }} />}
       {activeTab === "murajaah" && <MurajaahMingguan hafalanMurajaah={hafalanMurajaah} jenisKesalahanList={jenisKesalahanList} onUpdateMurajaah={(u) => { setHafalanMurajaah(u); simpanSettings({ hafalanMurajaah: u }); }} />}
 
       <div className="mt-8">

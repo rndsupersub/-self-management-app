@@ -130,7 +130,7 @@ export default function BedahBukuPage() {
                 <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="Misal: 292" value={formData.totalHalaman} onChange={(e) => setFormData({ ...formData, totalHalaman: e.target.value })} />
               </div>
               <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Target / Hari</label>
+                <label className="text-xs font-semibold text-gray-600 mb-1 block">Target / Sesi</label>
                 <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formData.targetPerHari} onChange={(e) => setFormData({ ...formData, targetPerHari: e.target.value })} />
               </div>
             </div>
@@ -190,8 +190,8 @@ export default function BedahBukuPage() {
                             </div>
                             <div className="flex flex-wrap gap-2 text-xs text-gray-500 mt-2">
                               <span className="flex items-center gap-1"><FileText size={12} /> {totalHal} hal</span>
-                              <span className="flex items-center gap-1"><Target size={12} /> {buku.targetPerHari}/hari</span>
-                              {streak > 0 && <span className="text-orange-600 font-semibold flex items-center gap-1"><Flame size={12} /> {streak} hari</span>}
+                              <span className="flex items-center gap-1"><Target size={12} /> {buku.targetPerHari}/sesi</span>
+                              {streak > 0 && <span className="text-orange-600 font-semibold flex items-center gap-1"><Flame size={12} /> {streak} minggu</span>}
                             </div>
                             <div className="card-actions justify-end mt-2"><span className="text-gray-400 text-xs">Buka →</span></div>
                           </div>

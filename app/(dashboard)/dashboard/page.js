@@ -10,7 +10,7 @@ import Schedule from "@/components/Schedule";
 import RingkasanKeuangan from "@/components/RingkasanKeuangan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import { DEFAULT_ACTIVITIES, DEFAULT_MENUS } from "@/lib/defaultData";
-import { DEFAULT_JADWAL } from "@/lib/jadwalData";
+import { DEFAULT_JADWAL, JADWAL_VERSI, normalisasiJadwal } from "@/lib/jadwalData";
 import { getJadwalHarian, namaHari } from "@/lib/jadwalHarian";
 import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING } from "@/lib/keuanganData";
 import { migrasiStatusVendorPekerjaan, migrasiStatusVendorBisnis } from "@/lib/vendorData";
@@ -72,20 +72,41 @@ export default function Dashboard() {
       }
     }
 
-    let jadwalBaru = data.jadwalUser;
-    if (!jadwalBaru || !jadwalBaru.kerja || !jadwalBaru.minggu) {
-      jadwalBaru = { ...DEFAULT_JADWAL, ...(jadwalBaru || {}) };
+    let jadwalBaru = normalisasiJadwal(data.jadwalUser, data.jadwalVersi);
+    if (jadwalBaru !== data.jadwalUser) {
       updates.jadwalUser = jadwalBaru;
       perluSimpan = true;
-    } else {
-      if (Array.isArray(jadwalBaru.kerja)) {
-        const adaNpdJadwal = jadwalBaru.kerja.some((item) => item.id === "npd");
-        if (adaNpdJadwal) {
-          jadwalBaru = { ...jadwalBaru, kerja: jadwalBaru.kerja.map((item) => item.id === "npd" ? { ...item, id: "bedah-buku", label: "📚 Bedah Buku", unit: "10 halaman" } : item) };
-          updates.jadwalUser = jadwalBaru;
-          perluSimpan = true;
-        }
+    }
+    if (Number(data.jadwalVersi || 0) < JADWAL_VERSI) {
+      updates.jadwalVersi = JADWAL_VERSI;
+      perluSimpan = true;
+    }
+    if (Array.isArray(jadwalBaru.kerja)) {
+      const adaNpdJadwal = jadwalBaru.kerja.some((item) => item.id === "npd");
+      if (adaNpdJadwal) {
+        jadwalBaru = {
+          ...jadwalBaru,
+          kerja: jadwalBaru.kerja.map((item) =>
+            item.id === "npd"
+              ? {
+                  ...item,
+                  id: "bedah-buku",
+                  label: "📚 Bedah Buku",
+                  unit: "10 halaman/sesi",
+                }
+              : item
+          ),
+        };
+        updates.jadwalUser = jadwalBaru;
+        perluSimpan = true;
       }
+    }
+    // Tandai jadwal custom sebagai versi terbaru supaya tidak dicek migrasi
+    // berulang kali dan nggak berubah lagi saat dibaca modul lain.
+    if (jadwalBaru && typeof jadwalBaru === "object" && Number(jadwalBaru.versi || 0) < JADWAL_VERSI) {
+      jadwalBaru = { ...jadwalBaru, versi: JADWAL_VERSI };
+      updates.jadwalUser = jadwalBaru;
+      perluSimpan = true;
     }
 
     let progressBaru = data.dailyProgress;
@@ -183,7 +204,7 @@ export default function Dashboard() {
         if (data.keuanganSetting && typeof data.keuanganSetting === "object") setKeuanganSetting({ ...DEFAULT_SETTING, ...data.keuanganSetting }); else { await setDoc(docRef, { keuanganSetting: DEFAULT_SETTING }, { merge: true }); setKeuanganSetting(DEFAULT_SETTING); }
 
       } else {
-        const initialData = { activities: DEFAULT_ACTIVITIES, menus: DEFAULT_MENUS, menusArsip: [], menusCustom: {}, menusCustomLogHarian: {}, menusCustomTargetHarian: {}, jadwalUser: DEFAULT_JADWAL, jadwalOverride: {}, dailyProgress: {}, keuanganDompet: DEFAULT_DOMPET, keuanganGoals: DEFAULT_GOALS, keuanganTransaksi: {}, keuanganSetting: DEFAULT_SETTING };
+        const initialData = { activities: DEFAULT_ACTIVITIES, menus: DEFAULT_MENUS, menusArsip: [], menusCustom: {}, menusCustomLogHarian: {}, menusCustomTargetHarian: {}, jadwalUser: DEFAULT_JADWAL, jadwalVersi: JADWAL_VERSI, jadwalOverride: {}, dailyProgress: {}, keuanganDompet: DEFAULT_DOMPET, keuanganGoals: DEFAULT_GOALS, keuanganTransaksi: {}, keuanganSetting: DEFAULT_SETTING };
         await setDoc(docRef, initialData);
         setUserData({ ...initialData, _uid: user.uid });
         setActivities(DEFAULT_ACTIVITIES); setMenus(DEFAULT_MENUS); setMenusCustom({}); setMenusCustomLogHarian({}); setMenusCustomTargetHarian({});         setJadwalUser(DEFAULT_JADWAL); setJadwalOverride({}); setProgress({});

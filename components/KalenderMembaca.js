@@ -26,7 +26,7 @@ const localDate = (date = new Date()) => {
 export default function KalenderMembaca({
   hafalanMembaca = {},
   hafalanSuratSelesai = {},
-  targetHarian = 1,
+  targetMingguan = 7,
   juzAktif = "juz_1",
   onUpdateMembaca,
 }) {
@@ -36,7 +36,7 @@ export default function KalenderMembaca({
   const [formData, setFormData] = useState({
     juzId: juzAktif,
     mulaiSuratId: "",
-    jumlah: targetHarian || 1,
+    jumlah: 1,
     bagianIds: [],
     sudah: true,
     catatan: "",
@@ -93,7 +93,7 @@ export default function KalenderMembaca({
     setFormData({
       juzId: juz,
       mulaiSuratId: pertama || pilihMulaiBerikutnya(juz),
-      jumlah: Math.max(1, ids.length || targetHarian || 1),
+      jumlah: Math.max(1, ids.length || 1),
       bagianIds: ids,
       sudah: entry ? entry.sudah !== false : true,
       catatan: entry?.catatan || "",
@@ -207,7 +207,7 @@ export default function KalenderMembaca({
       <div className="alert alert-info py-2 text-xs flex items-center gap-2">
         <Target size={16} />
         <span>
-          Target: <strong>{targetHarian} bagian/hari</strong> (1 bagian = satu potongan; umumnya 5 ayat).
+          Target: <strong>{targetMingguan} bagian/minggu</strong> (1 bagian = satu potongan; umumnya 5 ayat).
           Bisa lebih banyak, lebih sedikit, atau kosong — yang penting tetap tercatat.
         </span>
       </div>

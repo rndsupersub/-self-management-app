@@ -13,7 +13,6 @@ import {
   getStreak,
   getHalamanRange,
   getTotalHalamanBuku,
-  hitungHariKe,
 } from "@/lib/bedahBukuData";
 
 export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
@@ -276,10 +275,10 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
           </div>
         </div>
 
-        {/* Target per Hari */}
+        {/* Target per Sesi */}
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-3">
-            <p className="text-xs text-gray-500 mb-1">🎯 Target / Hari</p>
+            <p className="text-xs text-gray-500 mb-1">🎯 Target / Sesi</p>
             {!editTarget ? (
               <div className="flex items-center justify-between">
                 <p className="text-xl font-bold text-gray-800">
@@ -319,7 +318,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                 </button>
               </div>
             )}
-            <p className="text-xs text-gray-500 mt-1">halaman/hari</p>
+            <p className="text-xs text-gray-500 mt-1">halaman/sesi (mingguan)</p>
           </div>
         </div>
 
@@ -340,7 +339,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
               {estimasi ? formatTanggal(estimasi, "pendek") : "—"}
             </p>
             <p className="text-xs text-gray-500 mt-1">
-              🔥 Streak: {streak} hari
+              🔥 Streak: {streak} minggu
             </p>
           </div>
         </div>
@@ -498,7 +497,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-base font-bold text-gray-800 mb-3">
-            📅 Riwayat Baca ({riwayatBaca.length} hari)
+            📅 Riwayat Baca ({riwayatBaca.length} sesi)
           </h3>
 
           {riwayatBaca.length === 0 ? (
@@ -642,7 +641,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                   <textarea
                     className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white"
                     rows="3"
-                    placeholder="Catatan baca hari ini..."
+                    placeholder="Catatan baca sesi ini..."
                     value={editRiwayatForm.catatan}
                     onChange={(e) =>
                       setEditRiwayatForm({
