@@ -33,7 +33,6 @@ export default function DetailBukuPage() {
           setBedahBuku({ kategori: [], buku: [] });
         }
       } else {
-        await setDoc(docRef, { bedahBuku: { kategori: [], buku: [] } });
         setBedahBuku({ kategori: [], buku: [] });
       }
       setLoading(false);

@@ -7,9 +7,12 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import DetailKegiatan from "@/components/DetailKegiatan";
-import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
+import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU } from "@/lib/defaultData";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import {
   DEFAULT_BISNIS_BRANDS,
+  DEFAULT_BISNIS_BRANDS_BARU,
   DEFAULT_BISNIS_PRIORITAS,
   DEFAULT_BISNIS_SUMBER,
   DEFAULT_BISNIS_SECTIONS,
@@ -20,8 +23,8 @@ import { Home, Briefcase, Tag } from "lucide-react";
 export default function BisnisDetailKegiatanPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activities, setActivities] = useState(DEFAULT_ACTIVITIES);
-  const [brands, setBrands] = useState(DEFAULT_BISNIS_BRANDS);
+  const [activities, setActivities] = useState([]);
+  const [brands, setBrands] = useState([]);
 
   // ========== SETTINGS BISNIS ==========
   const [prioritasList, setPrioritasList] = useState(DEFAULT_BISNIS_PRIORITAS);
@@ -49,29 +52,27 @@ export default function BisnisDetailKegiatanPage() {
 
       if (docSnap.exists()) {
         const data = docSnap.data();
+        const akunBaru = isAkunBaru(data);
 
-        // Activities
-        if (data.activities && Array.isArray(data.activities)) {
-          setActivities(data.activities);
-        } else {
-          await setDoc(
-            docRef,
-            { activities: DEFAULT_ACTIVITIES },
-            { merge: true }
-          );
-          setActivities(DEFAULT_ACTIVITIES);
-        }
+        const activitiesSekarang = Array.isArray(data.activities)
+          ? pakaiTemplate(data, data.activities, DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU)
+          : (akunBaru ? DEFAULT_ACTIVITIES_BARU : DEFAULT_ACTIVITIES);
+        const brandsSekarang = Array.isArray(data.bisnisBrands)
+          ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
+          : (akunBaru ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS);
 
-        // Brands
-        if (data.bisnisBrands && Array.isArray(data.bisnisBrands)) {
-          setBrands(data.bisnisBrands);
-        } else {
-          await setDoc(
-            docRef,
-            { bisnisBrands: DEFAULT_BISNIS_BRANDS },
-            { merge: true }
-          );
-          setBrands(DEFAULT_BISNIS_BRANDS);
+        setActivities(activitiesSekarang);
+        setBrands(brandsSekarang);
+
+        if (
+          perluTulisTemplate(data, data.activities, DEFAULT_ACTIVITIES) ||
+          perluTulisTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS)
+        ) {
+          await setDoc(docRef, {
+            activities: activitiesSekarang,
+            bisnisBrands: brandsSekarang,
+            templateVersion: TEMPLATE_VERSION,
+          }, { merge: true });
         }
 
         // Settings
@@ -91,16 +92,8 @@ export default function BisnisDetailKegiatanPage() {
           setKategoriList(data.bisnisKategoriList);
         }
       } else {
-        // User baru
-        await setDoc(docRef, {
-          activities: DEFAULT_ACTIVITIES,
-          bisnisBrands: DEFAULT_BISNIS_BRANDS,
-          bisnisPrioritasList: DEFAULT_BISNIS_PRIORITAS,
-          bisnisSumberList: DEFAULT_BISNIS_SUMBER,
-          bisnisSections: DEFAULT_BISNIS_SECTIONS,
-        });
-        setActivities(DEFAULT_ACTIVITIES);
-        setBrands(DEFAULT_BISNIS_BRANDS);
+        setActivities(DEFAULT_ACTIVITIES_BARU);
+        setBrands(DEFAULT_BISNIS_BRANDS_BARU);
       }
       setLoading(false);
     });

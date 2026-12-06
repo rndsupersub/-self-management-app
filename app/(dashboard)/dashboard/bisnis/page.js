@@ -10,14 +10,15 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
 import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU, DEFAULT_BISNIS_PRIORITAS, DEFAULT_BISNIS_SUMBER, DEFAULT_BISNIS_SECTIONS, DEFAULT_BISNIS_KATEGORI, DEFAULT_BISNIS_VENDOR_KATEGORI, DEFAULT_BISNIS_VENDOR_PERTANYAAN, DEFAULT_BISNIS_VENDOR_TUJUAN, DEFAULT_BISNIS_VENDOR_SATUAN_MOQ, DEFAULT_BISNIS_FIELD_EVALUASI, DEFAULT_BISNIS_FIELD_EVALUASI_VENDOR, DEFAULT_BISNIS_PERIODE_EVALUASI, generateId, migrasiBisnisLama } from "@/lib/bisnisData";
-import { isAkunBaru } from "@/lib/akunBaru";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { Briefcase, Tag, Pencil, Trash2, ArrowRight, Home } from "lucide-react";
 
 export default function BisnisPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const today = useTanggalHariIni();
-  const [brands, setBrands] = useState(DEFAULT_BISNIS_BRANDS);
+  const [brands, setBrands] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ nama: "" });
   const [editingId, setEditingId] = useState(null);
@@ -35,10 +36,8 @@ export default function BisnisPage() {
       if (docSnap.exists()) {
         const data = docSnap.data();
         let brandsSekarang = Array.isArray(data.bisnisBrands)
-          ? data.bisnisBrands
-          : isAkunBaru(data)
-            ? DEFAULT_BISNIS_BRANDS_BARU
-            : DEFAULT_BISNIS_BRANDS;
+          ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
+          : (isAkunBaru(data) ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS);
         const { brands: brandsHasilMigrasi, migrated } = migrasiBisnisLama(data.bisnisKegiatan, brandsSekarang);
 
         if (migrated) {
@@ -47,9 +46,14 @@ export default function BisnisPage() {
           setMigrasiNotif(true);
           setTimeout(() => setMigrasiNotif(false), 5000);
         }
+        if (perluTulisTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS)) {
+          await setDoc(docRef, {
+            bisnisBrands: brandsSekarang,
+            templateVersion: TEMPLATE_VERSION,
+          }, { merge: true });
+        }
         setBrands(brandsSekarang);
       } else {
-        await setDoc(docRef, { bisnisBrands: DEFAULT_BISNIS_BRANDS_BARU });
         setBrands(DEFAULT_BISNIS_BRANDS_BARU);
       }
       setLoading(false);

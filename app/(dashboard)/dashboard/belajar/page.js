@@ -3,17 +3,19 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { DEFAULT_KATEGORI, generateId } from "@/lib/belajarData";
+import { DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, generateId } from "@/lib/belajarData";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Pencil, Trash2, ArrowRight } from "lucide-react";
 
 export default function BelajarPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [kategori, setKategori] = useState(DEFAULT_KATEGORI);
+  const [kategori, setKategori] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ nama: "" });
   const router = useRouter();
@@ -25,17 +27,24 @@ export default function BelajarPage() {
       const docRef = doc(db, "users", user.uid);
       const docSnap = await getDoc(docRef);
 
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        if (data.belajar && Array.isArray(data.belajar.kategori)) {
-          setKategori(data.belajar.kategori);
-        } else {
-          await setDoc(docRef, { belajar: { kategori: DEFAULT_KATEGORI } }, { merge: true });
-          setKategori(DEFAULT_KATEGORI);
-        }
-      } else {
-        await setDoc(docRef, { belajar: { kategori: DEFAULT_KATEGORI } });
-        setKategori(DEFAULT_KATEGORI);
+      if (!docSnap.exists()) {
+        await signOut(auth);
+        router.replace("/login");
+        return;
+      }
+
+      const data = docSnap.data();
+      const akunBaru = isAkunBaru(data);
+      const kategoriSekarang = Array.isArray(data.belajar?.kategori)
+        ? pakaiTemplate(data, data.belajar.kategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)
+        : (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI);
+      setKategori(kategoriSekarang);
+
+      if (!Array.isArray(data.belajar?.kategori) || perluTulisTemplate(data, data.belajar?.kategori, DEFAULT_KATEGORI)) {
+        await setDoc(docRef, {
+          belajar: { ...(data.belajar || {}), kategori: kategoriSekarang },
+          templateVersion: TEMPLATE_VERSION,
+        }, { merge: true });
       }
       setLoading(false);
     });

@@ -7,7 +7,9 @@ import { useRouter, useParams } from "next/navigation";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { DEFAULT_ACTIVITIES, DEFAULT_MENUS } from "@/lib/defaultData";
+import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/lib/defaultData";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import Sidebar from "@/components/Sidebar";
 import SuratDetail from "@/components/SuratDetail";
 import MurajaahTracker from "@/components/MurajaahTracker";
@@ -41,45 +43,42 @@ export default function ActivityPage() {
       setUser(user);
       const docRef = doc(db, "users", user.uid);
       const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data();
+      if (!docSnap.exists()) {
+        await signOut(auth);
+        router.replace("/login");
+        return;
+      }
 
-        if (data.activities && Array.isArray(data.activities)) setActivities(data.activities);
-        else {
-          await setDoc(docRef, { activities: DEFAULT_ACTIVITIES }, { merge: true });
-          setActivities(DEFAULT_ACTIVITIES);
-        }
+      const data = docSnap.data();
+      const akunBaru = isAkunBaru(data);
+      const activitiesSekarang = Array.isArray(data.activities)
+        ? pakaiTemplate(data, data.activities, DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU)
+        : (akunBaru ? DEFAULT_ACTIVITIES_BARU : DEFAULT_ACTIVITIES);
 
-        if (data.menus && Array.isArray(data.menus)) setMenus(data.menus);
-        else {
-          await setDoc(docRef, { menus: DEFAULT_MENUS }, { merge: true });
-          setMenus(DEFAULT_MENUS);
-        }
-
-        setMenusCustom(data.menusCustom || {});
-        setMenusCustomLogHarian(data.menusCustomLogHarian || {});
-        setMenusCustomTargetHarian(data.menusCustomTargetHarian || {});
-
-        if (typeof data.dailyProgress === "object" && !Array.isArray(data.dailyProgress)) {
-          setProgress(data.dailyProgress || {});
-        } else {
-          await setDoc(docRef, { dailyProgress: {} }, { merge: true });
-          setProgress({});
-        }
-      } else {
+      setActivities(activitiesSekarang);
+      if (perluTulisTemplate(data, data.activities, DEFAULT_ACTIVITIES)) {
         await setDoc(docRef, {
-          activities: DEFAULT_ACTIVITIES,
-          menus: DEFAULT_MENUS,
-          menusCustom: {},
-          menusCustomLogHarian: {},
-          menusCustomTargetHarian: {},
-          dailyProgress: {},
-        });
-        setActivities(DEFAULT_ACTIVITIES);
+          activities: activitiesSekarang,
+          templateVersion: TEMPLATE_VERSION,
+        }, { merge: true });
+      } else if (akunBaru && Number(data.templateVersion) !== TEMPLATE_VERSION) {
+        await setDoc(docRef, { templateVersion: TEMPLATE_VERSION }, { merge: true });
+      }
+
+      if (Array.isArray(data.menus)) setMenus(data.menus);
+      else {
+        await setDoc(docRef, { menus: DEFAULT_MENUS }, { merge: true });
         setMenus(DEFAULT_MENUS);
-        setMenusCustom({});
-        setMenusCustomLogHarian({});
-        setMenusCustomTargetHarian({});
+      }
+
+      setMenusCustom(data.menusCustom || {});
+      setMenusCustomLogHarian(data.menusCustomLogHarian || {});
+      setMenusCustomTargetHarian(data.menusCustomTargetHarian || {});
+
+      if (typeof data.dailyProgress === "object" && !Array.isArray(data.dailyProgress)) {
+        setProgress(data.dailyProgress || {});
+      } else {
+        await setDoc(docRef, { dailyProgress: {} }, { merge: true });
         setProgress({});
       }
       setLoading(false);

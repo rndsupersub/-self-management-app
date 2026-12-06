@@ -3,11 +3,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderBedahBuku from "@/components/KalenderBedahBuku";
-import { DEFAULT_BEDAH_BUKU, DEFAULT_KATEGORI, generateId, getProgressBuku, getStreak, getTotalHalamanBuku, cekBukuSelesai } from "@/lib/bedahBukuData";
+import { DEFAULT_BEDAH_BUKU, DEFAULT_BEDAH_BUKU_BARU, DEFAULT_KATEGORI, generateId, getProgressBuku, getStreak, getTotalHalamanBuku, cekBukuSelesai } from "@/lib/bedahBukuData";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Library, Home, Pencil, Trash2, Calendar, Plus, FileText, Target, Flame, CheckCircle2, User, X, Save } from "lucide-react";
@@ -16,7 +17,7 @@ export default function BedahBukuPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("kalender");
-  const [bedahBuku, setBedahBuku] = useState(DEFAULT_BEDAH_BUKU);
+  const [bedahBuku, setBedahBuku] = useState(DEFAULT_BEDAH_BUKU_BARU);
   const [showForm, setShowForm] = useState(false);
   
   const [formData, setFormData] = useState({
@@ -36,11 +37,37 @@ export default function BedahBukuPage() {
       setUser(user);
       const docRef = doc(db, "users", user.uid);
       const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        if (data.bedahBuku) {
-          setBedahBuku({ kategori: data.bedahBuku.kategori || DEFAULT_KATEGORI, buku: data.bedahBuku.buku || [] });
-        }
+      if (!docSnap.exists()) {
+        await signOut(auth);
+        router.replace("/login");
+        return;
+      }
+
+      const data = docSnap.data();
+      const akunBaru = isAkunBaru(data);
+      const bukuLama = Array.isArray(data.bedahBuku?.buku)
+        && data.bedahBuku.buku.some((buku) => buku?.id === "pdma");
+
+      let bedahSekarang;
+      if (!data.bedahBuku) {
+        bedahSekarang = akunBaru ? DEFAULT_BEDAH_BUKU_BARU : DEFAULT_BEDAH_BUKU;
+      } else if (akunBaru && bukuLama) {
+        bedahSekarang = DEFAULT_BEDAH_BUKU_BARU;
+      } else {
+        bedahSekarang = data.bedahBuku;
+      }
+
+      const bedahFinal = {
+        kategori: bedahSekarang.kategori || DEFAULT_KATEGORI,
+        buku: Array.isArray(bedahSekarang.buku) ? bedahSekarang.buku : [],
+      };
+      setBedahBuku(bedahFinal);
+
+      if (!data.bedahBuku || (akunBaru && bukuLama)) {
+        await setDoc(docRef, {
+          bedahBuku: bedahFinal,
+          templateVersion: TEMPLATE_VERSION,
+        }, { merge: true });
       }
       setLoading(false);
     });

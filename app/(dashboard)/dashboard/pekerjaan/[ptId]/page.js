@@ -50,7 +50,6 @@ export default function PTDetailPage() {
         const data = docSnap.data();
         setPekerjaan(Array.isArray(data.pekerjaan) ? data.pekerjaan : []);
       } else {
-        if (ownerUid === user?.uid) await setDoc(docRef, { pekerjaan: [] }, { merge: true });
         setPekerjaan([]);
       }
       setLoading(false);

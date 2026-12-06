@@ -4,12 +4,14 @@
 import { useEffect, useState } from "react";
 import useTanggalHariIni from "@/lib/useTanggalHariIni";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
-import { YOUTUBE_CHANNELS } from "@/lib/youtubeData";
+import { YOUTUBE_CHANNELS, YOUTUBE_CHANNELS_BARU } from "@/lib/youtubeData";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { Video, Pencil, Trash2, ArrowRight, Home } from "lucide-react"; // Youtube diganti Video
 
 const generateId = (prefix = "ch") => `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
@@ -18,7 +20,7 @@ export default function YouTubePage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const today = useTanggalHariIni();
-  const [channels, setChannels] = useState(YOUTUBE_CHANNELS);
+  const [channels, setChannels] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ nama: "" });
   const router = useRouter();
@@ -30,17 +32,24 @@ export default function YouTubePage() {
       const docRef = doc(db, "users", user.uid);
       const docSnap = await getDoc(docRef);
       
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        if (data.youtube && Array.isArray(data.youtube.channels)) {
-          setChannels(data.youtube.channels);
-        } else {
-          await setDoc(docRef, { youtube: { channels: YOUTUBE_CHANNELS } }, { merge: true });
-          setChannels(YOUTUBE_CHANNELS);
-        }
-      } else {
-        await setDoc(docRef, { youtube: { channels: YOUTUBE_CHANNELS } });
-        setChannels(YOUTUBE_CHANNELS);
+      if (!docSnap.exists()) {
+        await signOut(auth);
+        router.replace("/login");
+        return;
+      }
+
+      const data = docSnap.data();
+      const akunBaru = isAkunBaru(data);
+      const channelsSekarang = Array.isArray(data.youtube?.channels)
+        ? pakaiTemplate(data, data.youtube.channels, YOUTUBE_CHANNELS, YOUTUBE_CHANNELS_BARU)
+        : (akunBaru ? YOUTUBE_CHANNELS_BARU : YOUTUBE_CHANNELS);
+      setChannels(channelsSekarang);
+
+      if (!Array.isArray(data.youtube?.channels) || perluTulisTemplate(data, data.youtube?.channels, YOUTUBE_CHANNELS)) {
+        await setDoc(docRef, {
+          youtube: { ...(data.youtube || {}), channels: channelsSekarang },
+          templateVersion: TEMPLATE_VERSION,
+        }, { merge: true });
       }
       setLoading(false);
     });
