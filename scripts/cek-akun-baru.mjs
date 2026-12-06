@@ -1,6 +1,6 @@
 // scripts/cek-akun-baru.mjs
 // Cek cepat: akun baru memakai template netral, akun lama tidak tersentuh.
-import { isAkunBaru, TEMPLATE_VERSION } from "../lib/akunBaru.js";
+import { isAkunBaru, isAkunPristine, TEMPLATE_VERSION } from "../lib/akunBaru.js";
 import { pakaiTemplate, perluTulisTemplate } from "../lib/templateAkun.js";
 import { samaData } from "../lib/sama.js";
 import { DEFAULT_PT, DEFAULT_PT_BARU } from "../lib/pekerjaanData.js";
@@ -23,6 +23,12 @@ const cek = (nama, benar) => hasil.push({ nama, lulus: Boolean(benar) });
 cek("akun bertanda templateVersion 2 dianggap baru", isAkunBaru(akunBaru));
 cek("akun uji yang dibuat setelah template netral dianggap baru", isAkunBaru(akunUjiBaru));
 cek("akun lama tetap dianggap lama", !isAkunBaru(akunLama));
+cek("akun uji yang masih berisi PT template dianggap baru", isAkunBaru({ pekerjaan: DEFAULT_PT, bisnisBrands: [], activities: [] }));
+cek("akun dengan kegiatan nyata tidak dianggap baru", !isAkunBaru({
+  pekerjaan: [{ ...DEFAULT_PT[0], brands: [{ ...DEFAULT_PT[0].brands[0], kegiatan: [{ id: "kegiatan_nyata" }] }] }],
+  bisnisBrands: [],
+}));
+cek("PT buatan sendiri tidak dianggap template", !isAkunPristine({ pekerjaan: [{ id: "pt_saya", nama: "PT Saya", brands: [] }] }));
 cek("akun baru memakai PT kosong", samaData(pakaiTemplate(akunBaru, undefined, DEFAULT_PT, DEFAULT_PT_BARU), DEFAULT_PT_BARU));
 cek("akun baru yang masih berisi PT lama dibersihkan", samaData(pakaiTemplate(akunBaru, DEFAULT_PT, DEFAULT_PT, DEFAULT_PT_BARU), DEFAULT_PT_BARU));
 cek("akun lama tetap memakai PT lama", samaData(pakaiTemplate(akunLama, undefined, DEFAULT_PT, DEFAULT_PT_BARU), DEFAULT_PT));
