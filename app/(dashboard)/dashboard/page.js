@@ -9,10 +9,11 @@ import { deleteField, doc, getDoc, setDoc } from "firebase/firestore";
 import Schedule from "@/components/Schedule";
 import RingkasanKeuangan from "@/components/RingkasanKeuangan";
 import ExportPDFButton from "@/components/ExportPDFButton";
-import { DEFAULT_ACTIVITIES, DEFAULT_MENUS } from "@/lib/defaultData";
-import { DEFAULT_JADWAL, JADWAL_VERSI, normalisasiJadwal } from "@/lib/jadwalData";
+import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/lib/defaultData";
+import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } from "@/lib/jadwalData";
 import { getJadwalHarian, namaHari } from "@/lib/jadwalHarian";
-import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_KATEGORI_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN_BARU } from "@/lib/keuanganData";
+import { isAkunBaru } from "@/lib/akunBaru";
 import { migrasiStatusVendorPekerjaan, migrasiStatusVendorBisnis } from "@/lib/vendorData";
 
 // FUNGSI SAKTI UNTUK DAPET TANGGAL LOKAL (BUKAN UTC)
@@ -161,30 +162,36 @@ export default function Dashboard() {
       if (!user) { router.push("/login"); return; }
       setUser(user);
 
-      try {
-        const viewerRef = doc(db, "viewers", user.uid);
-        const viewerSnap = await getDoc(viewerRef);
-        if (viewerSnap.exists() && viewerSnap.data().passwordHash) { router.push("/viewer"); return; }
-      } catch (err) {}
-
+      // Sumber kebenaran role cuma dokumen users/{uid}. Dokumen viewers/{uid}
+      // adalah sisa fitur viewer-login lama; jangan sampai mengalahkan akun
+      // User yang sah dan melempar pemiliknya ke halaman /viewer.
       const docRef = doc(db, "users", user.uid);
       const docSnap = await getDoc(docRef);
 
       if (docSnap.exists()) {
         const data = docSnap.data();
+        // Akun yang sudah pernah mengisi data apa pun tidak boleh berubah.
+        const akunBaru = isAkunBaru(data);
+        const activitiesAwal = akunBaru ? DEFAULT_ACTIVITIES_BARU : DEFAULT_ACTIVITIES;
+        const jadwalAwal = akunBaru ? DEFAULT_JADWAL_BARU : DEFAULT_JADWAL;
+        const dompetAwal = akunBaru ? DEFAULT_DOMPET_BARU : DEFAULT_DOMPET;
+        const goalsAwal = akunBaru ? DEFAULT_GOALS_BARU : DEFAULT_GOALS;
         setUserData({ ...data, _uid: user.uid });
 
         const { perluSimpan, updates, activitiesBaru, jadwalBaru, progressBaru, menusBaru, menusCustomBaru, logCustomBaru, targetCustomBaru } = runMigrasi(data);
         if (perluSimpan) await setDoc(docRef, updates, { merge: true });
 
-        if (Array.isArray(activitiesBaru)) setActivities(activitiesBaru); else { await setDoc(docRef, { activities: DEFAULT_ACTIVITIES }, { merge: true }); setActivities(DEFAULT_ACTIVITIES); }
+        if (Array.isArray(activitiesBaru)) setActivities(activitiesBaru); else { await setDoc(docRef, { activities: activitiesAwal }, { merge: true }); setActivities(activitiesAwal); }
         if (Array.isArray(menusBaru)) setMenus(menusBaru); else { await setDoc(docRef, { menus: DEFAULT_MENUS }, { merge: true }); setMenus(DEFAULT_MENUS); }
 
         setMenusCustom(menusCustomBaru || {});
         setMenusCustomLogHarian(logCustomBaru || {});
         setMenusCustomTargetHarian(targetCustomBaru || {});
 
-        setJadwalUser(jadwalBaru);
+        setJadwalUser(akunBaru ? jadwalAwal : jadwalBaru);
+        if (akunBaru) {
+          await setDoc(docRef, { jadwalUser: DEFAULT_JADWAL_BARU, jadwalVersi: JADWAL_VERSI, jadwalOverride: {} }, { merge: true });
+        }
         setJadwalOverride(
           data.jadwalOverride &&
             typeof data.jadwalOverride === "object" &&
@@ -194,8 +201,14 @@ export default function Dashboard() {
         );
         if (progressBaru && typeof progressBaru === "object" && !Array.isArray(progressBaru)) setProgress(progressBaru || {}); else { await setDoc(docRef, { dailyProgress: {} }, { merge: true }); setProgress({}); }
 
-        if (data.keuanganDompet && Array.isArray(data.keuanganDompet)) setDompetList(data.keuanganDompet); else { await setDoc(docRef, { keuanganDompet: DEFAULT_DOMPET }, { merge: true }); setDompetList(DEFAULT_DOMPET); }
-        if (data.keuanganGoals && Array.isArray(data.keuanganGoals)) setGoalsList(data.keuanganGoals); else { await setDoc(docRef, { keuanganGoals: DEFAULT_GOALS }, { merge: true }); setGoalsList(DEFAULT_GOALS); }
+        if (data.keuanganDompet && Array.isArray(data.keuanganDompet)) setDompetList(data.keuanganDompet); else { await setDoc(docRef, { keuanganDompet: dompetAwal }, { merge: true }); setDompetList(dompetAwal); }
+        if (data.keuanganGoals && Array.isArray(data.keuanganGoals)) setGoalsList(data.keuanganGoals); else { await setDoc(docRef, { keuanganGoals: goalsAwal }, { merge: true }); setGoalsList(goalsAwal); }
+        if (akunBaru) {
+          await setDoc(docRef, {
+            keuanganSumberPemasukan: DEFAULT_SUMBER_PEMASUKAN_BARU,
+            keuanganKategori: DEFAULT_KATEGORI_BARU,
+          }, { merge: true });
+        }
         // Jangan timpa data: kalau field-nya cuma belum ada, baru diinisialisasi.
         // (Versi lama menimpa jadi {} setiap tipe datanya aneh → transaksi bisa hilang.)
         if (data.keuanganTransaksi && typeof data.keuanganTransaksi === "object" && !Array.isArray(data.keuanganTransaksi)) setKeuanganTransaksi(data.keuanganTransaksi);
@@ -204,10 +217,10 @@ export default function Dashboard() {
         if (data.keuanganSetting && typeof data.keuanganSetting === "object") setKeuanganSetting({ ...DEFAULT_SETTING, ...data.keuanganSetting }); else { await setDoc(docRef, { keuanganSetting: DEFAULT_SETTING }, { merge: true }); setKeuanganSetting(DEFAULT_SETTING); }
 
       } else {
-        const initialData = { activities: DEFAULT_ACTIVITIES, menus: DEFAULT_MENUS, menusArsip: [], menusCustom: {}, menusCustomLogHarian: {}, menusCustomTargetHarian: {}, jadwalUser: DEFAULT_JADWAL, jadwalVersi: JADWAL_VERSI, jadwalOverride: {}, dailyProgress: {}, keuanganDompet: DEFAULT_DOMPET, keuanganGoals: DEFAULT_GOALS, keuanganTransaksi: {}, keuanganSetting: DEFAULT_SETTING };
+        const initialData = { activities: DEFAULT_ACTIVITIES_BARU, menus: DEFAULT_MENUS, menusArsip: [], menusCustom: {}, menusCustomLogHarian: {}, menusCustomTargetHarian: {}, jadwalUser: DEFAULT_JADWAL_BARU, jadwalVersi: JADWAL_VERSI, jadwalOverride: {}, dailyProgress: {}, keuanganDompet: DEFAULT_DOMPET_BARU, keuanganGoals: DEFAULT_GOALS_BARU, keuanganSumberPemasukan: DEFAULT_SUMBER_PEMASUKAN_BARU, keuanganKategori: DEFAULT_KATEGORI_BARU, keuanganTransaksi: {}, keuanganSetting: DEFAULT_SETTING };
         await setDoc(docRef, initialData);
         setUserData({ ...initialData, _uid: user.uid });
-        setActivities(DEFAULT_ACTIVITIES); setMenus(DEFAULT_MENUS); setMenusCustom({}); setMenusCustomLogHarian({}); setMenusCustomTargetHarian({});         setJadwalUser(DEFAULT_JADWAL); setJadwalOverride({}); setProgress({});
+        setActivities(DEFAULT_ACTIVITIES_BARU); setMenus(DEFAULT_MENUS); setMenusCustom({}); setMenusCustomLogHarian({}); setMenusCustomTargetHarian({});         setJadwalUser(DEFAULT_JADWAL_BARU); setJadwalOverride({}); setProgress({});
       }
       setLoading(false);
     });

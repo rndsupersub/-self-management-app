@@ -11,7 +11,6 @@ import { UserPlus, User, Eye, CheckCircle2, Brain } from "lucide-react";
 
 export default function Signup() {
   const [step, setStep] = useState("choose");
-  const [tipe, setTipe] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -22,31 +21,20 @@ export default function Signup() {
 
   const router = useRouter();
 
-  const handleGoogleSignup = async (type) => {
+  const handleGoogleSignup = async () => {
     setLoading(true);
     setError("");
-    setTipe(type);
 
     try {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
+      const userRef = doc(db, "users", user.uid);
+      const userSnap = await getDoc(userRef);
 
-      if (type === "user") {
-        const userRef = doc(db, "users", user.uid);
-        const userSnap = await getDoc(userRef);
-        if (userSnap.exists() && userSnap.data().passwordHash) {
-          setError("Akun ini udah terdaftar sebagai User. Silakan login.");
-          setLoading(false);
-          return;
-        }
-      } else if (type === "viewer") {
-        const viewerRef = doc(db, "viewers", user.uid);
-        const viewerSnap = await getDoc(viewerRef);
-        if (viewerSnap.exists() && viewerSnap.data().passwordHash) {
-          setError("Akun ini udah terdaftar sebagai Viewer. Silakan login.");
-          setLoading(false);
-          return;
-        }
+      if (userSnap.exists() && userSnap.data().passwordHash) {
+        setError("Akun ini udah terdaftar sebagai User. Silakan login.");
+        setLoading(false);
+        return;
       }
 
       setGoogleUser({
@@ -87,38 +75,25 @@ export default function Signup() {
     try {
       const passwordHash = await hashPassword(password);
 
-      if (tipe === "user") {
-        const userRef = doc(db, "users", googleUser.uid);
-        const userSnap = await getDoc(userRef);
+      const userRef = doc(db, "users", googleUser.uid);
+      const userSnap = await getDoc(userRef);
 
-        if (userSnap.exists()) {
-          await setDoc(userRef, {
-            email: googleUser.email,
-            nama: nama || googleUser.displayName,
-            photoURL: googleUser.photoURL,
-            passwordHash,
-            role: "owner",
-            updatedAt: nowISO(),
-          }, { merge: true });
-        } else {
-          await setDoc(userRef, {
-            email: googleUser.email,
-            nama: nama || googleUser.displayName,
-            photoURL: googleUser.photoURL,
-            passwordHash,
-            role: "owner",
-            createdAt: nowISO(),
-            updatedAt: nowISO(),
-          });
-        }
-      } else if (tipe === "viewer") {
-        const viewerRef = doc(db, "viewers", googleUser.uid);
-        await setDoc(viewerRef, {
+      if (userSnap.exists()) {
+        await setDoc(userRef, {
           email: googleUser.email,
           nama: nama || googleUser.displayName,
           photoURL: googleUser.photoURL,
           passwordHash,
-          role: "viewer",
+          role: "owner",
+          updatedAt: nowISO(),
+        }, { merge: true });
+      } else {
+        await setDoc(userRef, {
+          email: googleUser.email,
+          nama: nama || googleUser.displayName,
+          photoURL: googleUser.photoURL,
+          passwordHash,
+          role: "owner",
           createdAt: nowISO(),
           updatedAt: nowISO(),
         });
@@ -160,11 +135,11 @@ export default function Signup() {
 
               <button
                 className="btn btn-primary btn-block gap-2"
-                onClick={() => handleGoogleSignup("user")}
+                onClick={() => handleGoogleSignup()}
                 disabled={loading}
               >
-                {loading && tipe === "user" ? <span className="loading loading-spinner loading-sm" /> : <User size={18} />}
-                {loading && tipe === "user" ? "Menghubungkan..." : "Daftar sebagai User"}
+                {loading ? <span className="loading loading-spinner loading-sm" /> : <User size={18} />}
+                {loading ? "Menghubungkan..." : "Daftar sebagai User"}
               </button>
 
               <p className="text-xs text-gray-400 text-center mt-4">
@@ -192,9 +167,9 @@ export default function Signup() {
 
           {step === "form" && googleUser && (
             <>
-              <div className={`badge ${tipe === "user" ? "badge-primary" : "badge-secondary"} mx-auto mb-2 gap-1`}>
-                {tipe === "user" ? <User size={12} /> : <Eye size={12} />}
-                {tipe === "user" ? "User" : "Viewer"}
+              <div className="badge badge-primary mx-auto mb-2 gap-1">
+                <User size={12} />
+                User
               </div>
 
               <div className="flex items-center gap-3 mt-2 p-3 bg-base-200 rounded-lg">

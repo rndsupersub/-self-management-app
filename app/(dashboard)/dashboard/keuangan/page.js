@@ -14,7 +14,8 @@ import GoalsManager from "@/components/GoalsManager";
 import SettingKeuangan from "@/components/SettingKeuangan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
-import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_KATEGORI, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
+import { isAkunBaru } from "@/lib/akunBaru";
 import { Home, Wallet, BarChart3, Pencil, Target, Settings, History } from "lucide-react";
 
 export default function KeuanganPage() {
@@ -48,12 +49,17 @@ export default function KeuanganPage() {
 
       if (docSnap.exists()) {
         const data = docSnap.data();
+        const akunBaru = isAkunBaru(data);
         if (data.keuanganDompet) setDompetList(data.keuanganDompet);
+        else if (akunBaru) setDompetList(DEFAULT_DOMPET_BARU);
         if (data.keuanganGoals) setGoalsList(data.keuanganGoals);
+        else if (akunBaru) setGoalsList(DEFAULT_GOALS_BARU);
         if (data.keuanganTransaksi) setKeuanganTransaksi(data.keuanganTransaksi);
         if (data.keuanganSetting) setSetting({ ...DEFAULT_SETTING, ...data.keuanganSetting });
         if (data.keuanganSumberPemasukan) setSumberPemasukanList(data.keuanganSumberPemasukan);
+        else if (akunBaru) setSumberPemasukanList(DEFAULT_SUMBER_PEMASUKAN_BARU);
         if (data.keuanganKategori) setKategoriList(getKategoriList(data.keuanganKategori));
+        else if (akunBaru) setKategoriList(DEFAULT_KATEGORI_BARU);
       }
       setLoading(false);
     });

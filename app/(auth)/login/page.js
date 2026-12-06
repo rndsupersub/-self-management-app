@@ -4,14 +4,13 @@
 import { useState } from "react";
 import { signInWithPopup, signOut } from "firebase/auth";
 import { auth, provider, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore"; // Tambah setDoc
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { verifyPassword, hashPassword } from "@/lib/authdata"; // Tambah hashPassword
 import { User, Eye, Lock, ArrowRight, Brain, RefreshCw, Save, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState(null);
   const [step, setStep] = useState("choose"); // "choose" | "password" | "reset"
   const [password, setPassword] = useState("");
   const [userData, setUserData] = useState(null);
@@ -25,63 +24,46 @@ export default function Login() {
 
   const router = useRouter();
 
-  const handleGoogleLogin = async (type) => {
+  const handleGoogleLogin = async () => {
     setLoading(true);
     setError("");
-    setMode(type);
 
     try {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
-      const email = user.email;
+      const userRef = doc(db, "users", user.uid);
+      const userSnap = await getDoc(userRef);
 
-      if (type === "user") {
-        const userRef = doc(db, "users", user.uid);
-        const userSnap = await getDoc(userRef);
+      if (!userSnap.exists()) {
+        // Bedakan akun yang belum pernah daftar dengan akun Viewer lama,
+        // supaya pesannya jelas dan tidak menyuruh orang menebak.
+        let viewerLama = false;
+        try {
+          const viewerSnap = await getDoc(doc(db, "viewers", user.uid));
+          viewerLama = viewerSnap.exists();
+        } catch (err) {}
 
-        if (!userSnap.exists()) {
-          await signOut(auth);
-          setError("Akun ini belum terdaftar sebagai User. Silakan Sign Up dulu.");
-          setLoading(false);
-          return;
-        }
-
-        const data = userSnap.data();
-        if (!data.passwordHash) {
-          await signOut(auth);
-          setError("Akun ini belum punya password. Silakan Sign Up ulang.");
-          setLoading(false);
-          return;
-        }
-
-        setUserData({ ...data, _uid: user.uid, _type: "user" });
-        setStep("password");
+        await signOut(auth);
+        setError(
+          viewerLama
+            ? "Akun ini terdaftar sebagai Viewer lama. Viewer sekarang tidak perlu login. Silakan Sign Up sebagai User dengan akun Google yang sama untuk membuat workspace sendiri."
+            : "Akun ini belum terdaftar sebagai User. Silakan Sign Up dulu."
+        );
         setLoading(false);
-      } else if (type === "viewer") {
-        const q = query(collection(db, "viewers"), where("email", "==", email));
-        const querySnap = await getDocs(q);
-
-        if (querySnap.empty) {
-          await signOut(auth);
-          setError("Akun ini belum terdaftar sebagai Viewer. Silakan Sign Up dulu.");
-          setLoading(false);
-          return;
-        }
-
-        const viewerDoc = querySnap.docs[0];
-        const data = viewerDoc.data();
-
-        if (!data.passwordHash) {
-          await signOut(auth);
-          setError("Akun viewer ini belum punya password. Silakan Sign Up ulang.");
-          setLoading(false);
-          return;
-        }
-
-        setUserData({ ...data, _uid: viewerDoc.id, _type: "viewer" });
-        setStep("password");
-        setLoading(false);
+        return;
       }
+
+      const data = userSnap.data();
+      if (!data.passwordHash) {
+        await signOut(auth);
+        setError("Akun ini belum punya password. Silakan Sign Up ulang.");
+        setLoading(false);
+        return;
+      }
+
+      setUserData({ ...data, _uid: user.uid });
+      setStep("password");
+      setLoading(false);
     } catch (err) {
       console.error("[login] Error:", err);
       setError("Login gagal: " + err.message);
@@ -105,11 +87,7 @@ export default function Login() {
         return;
       }
 
-      if (userData._type === "user") {
-        router.push("/dashboard");
-      } else {
-        router.push("/viewer");
-      }
+      router.push("/dashboard");
     } catch (err) {
       console.error("[login] Verify error:", err);
       setError("Terjadi error: " + err.message);
@@ -134,11 +112,7 @@ export default function Login() {
     try {
       const newHash = await hashPassword(newPassword);
       
-      if (userData._type === "user") {
-        await setDoc(doc(db, "users", userData._uid), { passwordHash: newHash }, { merge: true });
-      } else {
-        await setDoc(doc(db, "viewers", userData._uid), { passwordHash: newHash }, { merge: true });
-      }
+      await setDoc(doc(db, "users", userData._uid), { passwordHash: newHash }, { merge: true });
 
       // Update state lokal biar langsung sinkron
       setUserData({ ...userData, passwordHash: newHash });
@@ -187,11 +161,11 @@ export default function Login() {
 
               <button
                 className="btn btn-primary btn-block gap-2"
-                onClick={() => handleGoogleLogin("user")}
+                onClick={() => handleGoogleLogin()}
                 disabled={loading}
               >
-                {loading && mode === "user" ? <span className="loading loading-spinner loading-sm" /> : <User size={18} />}
-                {loading && mode === "user" ? "Menghubungkan..." : "Masuk sebagai User"}
+                {loading ? <span className="loading loading-spinner loading-sm" /> : <User size={18} />}
+                {loading ? "Menghubungkan..." : "Masuk sebagai User"}
               </button>
 
               <p className="text-xs text-gray-400 mt-4">Masuk dengan Google dan password akun.</p>
@@ -217,9 +191,9 @@ export default function Login() {
 
           {step === "password" && userData && (
             <>
-              <div className={`badge ${userData._type === "user" ? "badge-primary" : "badge-secondary"} mb-2 gap-1`}>
-                {userData._type === "user" ? <User size={12} /> : <Eye size={12} />}
-                {userData._type === "user" ? "User" : "Viewer"}
+              <div className="badge badge-primary mb-2 gap-1">
+                <User size={12} />
+                User
               </div>
               <p className="text-sm text-gray-600 mb-1">
                 Halo, <b className="text-gray-800">{userData.nama || userData.email}</b>!

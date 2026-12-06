@@ -3,6 +3,9 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth, db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
 import {
   ArrowRight,
   Briefcase,
@@ -10,6 +13,7 @@ import {
   Crown,
   Eye,
   KeyRound,
+  LayoutDashboard,
   RefreshCw,
   ShieldCheck,
   Users,
@@ -50,6 +54,7 @@ function ViewerLandingInner() {
   const [owners, setOwners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [akunLogin, setAkunLogin] = useState(null);
 
   const muat = async () => {
     setLoading(true);
@@ -69,6 +74,26 @@ function ViewerLandingInner() {
     muat();
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        setAkunLogin(null);
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        setAkunLogin(
+          snap.exists()
+            ? { nama: snap.data().nama || user.displayName || user.email || "Pemilik" }
+            : null
+        );
+      } catch (err) {
+        setAkunLogin(null);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     if (!ownerParam) return;
@@ -123,6 +148,21 @@ function ViewerLandingInner() {
               </p>
             </div>
           </div>
+
+          {akunLogin && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
+              <p className="text-xs text-emerald-900">
+                Login sebagai <b>{akunLogin.nama}</b>. Ini viewer publik, bukan workspace Anda.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary btn-xs gap-1"
+                onClick={() => router.push("/dashboard")}
+              >
+                <LayoutDashboard size={13} /> Buka Dashboard
+              </button>
+            </div>
+          )}
 
           <div>
             <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
