@@ -3,13 +3,15 @@
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import BelajarUpload from "@/components/BelajarUpload";
 import KaryaMingguan from "@/components/KaryaMingguan";
 import KalenderBelajar from "@/components/KalenderBelajar";
-import { DEFAULT_KATEGORI, DEFAULT_TARGET_HARIAN, WARNA_OPTIONS, findItem, updateItem, addItem, deleteItem, generateId, kategoriPunyaKaryaMingguan, syncLogToMateri, hapusLogDariMateri, getWarnaStyle, getSubKategoriSiblings } from "@/lib/belajarData";
+import { DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, DEFAULT_TARGET_HARIAN, DEFAULT_TARGET_HARIAN_BARU, WARNA_OPTIONS, findItem, updateItem, addItem, deleteItem, generateId, kategoriPunyaKaryaMingguan, syncLogToMateri, hapusLogDariMateri, getWarnaStyle, getSubKategoriSiblings } from "@/lib/belajarData";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import PageHeader from "@/components/PageHeader";
 import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import { BookOpen, Home, Pencil, Trash2, ArrowRight, Palette, Folder, Link, FileText, ChevronRight, CheckCircle2 } from "lucide-react";
@@ -17,7 +19,7 @@ import { BookOpen, Home, Pencil, Trash2, ArrowRight, Palette, Folder, Link, File
 export default function BelajarDetailPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [kategori, setKategori] = useState(DEFAULT_KATEGORI);
+  const [kategori, setKategori] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ nama: "" });
   const [activeTab, setActiveTab] = useState("materi");
@@ -39,15 +41,32 @@ export default function BelajarDetailPage() {
       setUser(user);
       const docRef = doc(db, "users", user.uid);
       const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        if (data.belajar && Array.isArray(data.belajar.kategori)) setKategori(data.belajar.kategori);
-        else { await setDoc(docRef, { belajar: { kategori: DEFAULT_KATEGORI } }, { merge: true }); setKategori(DEFAULT_KATEGORI); }
-        if (data.belajarLogHarian && typeof data.belajarLogHarian === "object") setLogHarian(data.belajarLogHarian);
-        if (data.belajarTargetHarian) setTargetHarian({ ...DEFAULT_TARGET_HARIAN, ...data.belajarTargetHarian });
-      } else {
-        await setDoc(docRef, { belajar: { kategori: DEFAULT_KATEGORI }, belajarLogHarian: {}, belajarTargetHarian: DEFAULT_TARGET_HARIAN });
-        setKategori(DEFAULT_KATEGORI);
+      if (!docSnap.exists()) {
+        await signOut(auth);
+        router.replace("/login");
+        return;
+      }
+
+      const data = docSnap.data();
+      const akunBaru = isAkunBaru(data);
+      const kategoriSekarang = Array.isArray(data.belajar?.kategori)
+        ? pakaiTemplate(data, data.belajar.kategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)
+        : (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI);
+      setKategori(kategoriSekarang);
+
+      if (data.belajarLogHarian && typeof data.belajarLogHarian === "object") setLogHarian(data.belajarLogHarian);
+
+      const targetSekarang = data.belajarTargetHarian
+        ? pakaiTemplate(data, data.belajarTargetHarian, DEFAULT_TARGET_HARIAN, DEFAULT_TARGET_HARIAN_BARU)
+        : (akunBaru ? DEFAULT_TARGET_HARIAN_BARU : DEFAULT_TARGET_HARIAN);
+      setTargetHarian(targetSekarang);
+
+      if (!Array.isArray(data.belajar?.kategori) || perluTulisTemplate(data, data.belajar?.kategori, DEFAULT_KATEGORI)) {
+        await setDoc(docRef, {
+          belajar: { ...(data.belajar || {}), kategori: kategoriSekarang },
+          belajarTargetHarian: targetSekarang,
+          templateVersion: TEMPLATE_VERSION,
+        }, { merge: true });
       }
       setLoading(false);
     });

@@ -9,7 +9,9 @@ import { doc, getDoc, updateDoc } from "firebase/firestore";
 import KalenderYouTube from "@/components/KalenderYouTube";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
-import { YOUTUBE_CHANNELS, KONTEN_STATUS } from "@/lib/youtubeData";
+import { YOUTUBE_CHANNELS, YOUTUBE_CHANNELS_BARU, KONTEN_STATUS } from "@/lib/youtubeData";
+import { isAkunBaru } from "@/lib/akunBaru";
+import { pakaiTemplate } from "@/lib/templateAkun";
 import { Video, Home, Calendar, List, Smartphone, Monitor } from "lucide-react";
 
 export default function YouTubeDetailPage() {
@@ -31,8 +33,11 @@ export default function YouTubeDetailPage() {
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         const data = docSnap.data();
-        if (data.youtube && data.youtube.channels) setChannels(data.youtube.channels);
-        else setChannels(YOUTUBE_CHANNELS);
+        const akunBaru = isAkunBaru(data);
+        const channelsSekarang = Array.isArray(data.youtube?.channels)
+          ? pakaiTemplate(data, data.youtube.channels, YOUTUBE_CHANNELS, YOUTUBE_CHANNELS_BARU)
+          : (akunBaru ? YOUTUBE_CHANNELS_BARU : YOUTUBE_CHANNELS);
+        setChannels(channelsSekarang);
         if (data.youtube_logs) setLogs(data.youtube_logs);
       }
       setLoading(false);
@@ -53,7 +58,7 @@ export default function YouTubeDetailPage() {
 
   if (loading) return <div className="p-6">Loading...</div>;
 
-  const currentChannel = channels.find((c) => c.id === channelId) || YOUTUBE_CHANNELS.find((c) => c.id === channelId);
+  const currentChannel = channels.find((c) => c.id === channelId);
   if (!currentChannel) return <div className="p-6 text-center">Channel tidak ditemukan.</div>;
 
   const channelLogs = logs.filter((log) => log.channel === channelId).sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));

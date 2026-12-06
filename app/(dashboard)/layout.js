@@ -37,12 +37,19 @@ export default function DashboardLayout({ children }) {
 
       const docRef = doc(db, "users", currentUser.uid);
       const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        if (Array.isArray(data.activities)) setActivities(data.activities);
-        if (Array.isArray(data.menus)) setMenus(data.menus);
-        setMenusCustom(data.menusCustom || {});
+      if (!docSnap.exists()) {
+        // Jangan biarkan akun Google yang belum mendaftar masuk ke dashboard.
+        // Sebelumnya halaman dashboard membuat dokumen user otomatis, jadi
+        // akun asing bisa melihat template dan ruang kerja.
+        await signOut(auth);
+        router.replace("/login");
+        return;
       }
+
+      const data = docSnap.data();
+      if (Array.isArray(data.activities)) setActivities(data.activities);
+      if (Array.isArray(data.menus)) setMenus(data.menus);
+      setMenusCustom(data.menusCustom || {});
       setLoading(false);
     });
     return () => unsubscribe();

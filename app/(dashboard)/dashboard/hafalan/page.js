@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderMembaca from "@/components/KalenderMembaca";
@@ -56,7 +56,9 @@ export default function HafalanPage() {
         if (data.hafalanSuratSelesai) setHafalanSuratSelesai(data.hafalanSuratSelesai);
         if (data.hafalanJenisKesalahan) setJenisKesalahanList(data.hafalanJenisKesalahan);
       } else {
-        await setDoc(docRef, { hafalanTargetMingguan: DEFAULT_TARGET_MINGGUAN, hafalanJuzAktif: "juz_1", hafalanMembaca: {}, hafalanMurajaah: {}, hafalanTalaqy: {}, hafalanSuratSelesai: {}, hafalanJenisKesalahan: DEFAULT_JENIS_KESALAHAN });
+        await signOut(auth);
+        router.replace("/login");
+        return;
       }
       setLoading(false);
     });

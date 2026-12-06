@@ -14,13 +14,15 @@ import EvaluasiPekerjaan from "@/components/EvaluasiPekerjaan";
 import DumpIdeas from "@/components/DumpIdeas";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
-import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_PRIORITAS, DEFAULT_BISNIS_SUMBER, DEFAULT_BISNIS_SECTIONS, DEFAULT_BISNIS_KATEGORI, DEFAULT_BISNIS_VENDOR_KATEGORI, DEFAULT_BISNIS_VENDOR_PERTANYAAN, DEFAULT_BISNIS_VENDOR_TUJUAN, DEFAULT_BISNIS_VENDOR_SATUAN_MOQ, DEFAULT_BISNIS_FIELD_EVALUASI, DEFAULT_BISNIS_FIELD_EVALUASI_VENDOR, DEFAULT_BISNIS_PERIODE_EVALUASI } from "@/lib/bisnisData";
+import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU, DEFAULT_BISNIS_PRIORITAS, DEFAULT_BISNIS_SUMBER, DEFAULT_BISNIS_SECTIONS, DEFAULT_BISNIS_KATEGORI, DEFAULT_BISNIS_VENDOR_KATEGORI, DEFAULT_BISNIS_VENDOR_PERTANYAAN, DEFAULT_BISNIS_VENDOR_TUJUAN, DEFAULT_BISNIS_VENDOR_SATUAN_MOQ, DEFAULT_BISNIS_FIELD_EVALUASI, DEFAULT_BISNIS_FIELD_EVALUASI_VENDOR, DEFAULT_BISNIS_PERIODE_EVALUASI } from "@/lib/bisnisData";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Lightbulb } from "lucide-react";
 
 export default function BisnisBrandPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [brands, setBrands] = useState(DEFAULT_BISNIS_BRANDS);
+  const [brands, setBrands] = useState([]);
   
   const [prioritasList, setPrioritasList] = useState(DEFAULT_BISNIS_PRIORITAS);
   const [sumberList, setSumberList] = useState(DEFAULT_BISNIS_SUMBER);
@@ -53,7 +55,16 @@ export default function BisnisBrandPage() {
 
       if (docSnap.exists()) {
         const data = docSnap.data();
-        setBrands(data.bisnisBrands || DEFAULT_BISNIS_BRANDS);
+        const brandsSekarang = Array.isArray(data.bisnisBrands)
+          ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
+          : (isAkunBaru(data) ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS);
+        setBrands(brandsSekarang);
+        if (perluTulisTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS)) {
+          await setDoc(docRef, {
+            bisnisBrands: brandsSekarang,
+            templateVersion: TEMPLATE_VERSION,
+          }, { merge: true });
+        }
         if (data.bisnisPrioritasList) setPrioritasList(data.bisnisPrioritasList);
         if (data.bisnisSumberList) setSumberList(data.bisnisSumberList);
         if (data.bisnisKategoriList) setKategoriList(data.bisnisKategoriList);
@@ -65,7 +76,7 @@ export default function BisnisBrandPage() {
         if (data.bisnisFieldEvaluasiVendorList) setFieldEvaluasiVendorList(data.bisnisFieldEvaluasiVendorList);
         if (data.bisnisPeriodeEvaluasiList) setPeriodeEvaluasiList(data.bisnisPeriodeEvaluasiList);
       } else {
-        await setDoc(docRef, { bisnisBrands: DEFAULT_BISNIS_BRANDS });
+        setBrands(DEFAULT_BISNIS_BRANDS_BARU);
       }
       setLoading(false);
     });

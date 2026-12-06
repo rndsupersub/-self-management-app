@@ -7,7 +7,8 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from "firebase/firestore";
 import { DEFAULT_PT, DEFAULT_PT_BARU, generateId } from "@/lib/pekerjaanData";
-import { isAkunBaru } from "@/lib/akunBaru";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import PageHeader from "@/components/PageHeader";
 import { Building2, Briefcase, Pencil, Trash2, ArrowRight, Home, Users } from "lucide-react";
 
@@ -37,15 +38,18 @@ export default function PekerjaanPage() {
     const unsubscribe = onSnapshot(docRef, async (snap) => {
       if (snap.exists()) {
         const data = snap.data();
-        if (Array.isArray(data.pekerjaan)) setPekerjaan(data.pekerjaan);
-        else {
-          // Akun baru mulai tanpa PT; akun lama tetap memakai contoh lama.
-          const awal = isAkunBaru(data) ? DEFAULT_PT_BARU : DEFAULT_PT;
-          await setDoc(docRef, { pekerjaan: awal }, { merge: true });
-          setPekerjaan(awal);
+        const pekerjaanSekarang = Array.isArray(data.pekerjaan)
+          ? pakaiTemplate(data, data.pekerjaan, DEFAULT_PT, DEFAULT_PT_BARU)
+          : (isAkunBaru(data) ? DEFAULT_PT_BARU : DEFAULT_PT);
+        setPekerjaan(pekerjaanSekarang);
+
+        if (!Array.isArray(data.pekerjaan) || perluTulisTemplate(data, data.pekerjaan, DEFAULT_PT)) {
+          await setDoc(docRef, {
+            pekerjaan: pekerjaanSekarang,
+            templateVersion: TEMPLATE_VERSION,
+          }, { merge: true });
         }
       } else {
-        await setDoc(docRef, { pekerjaan: DEFAULT_PT_BARU });
         setPekerjaan(DEFAULT_PT_BARU);
       }
       setLoading(false);

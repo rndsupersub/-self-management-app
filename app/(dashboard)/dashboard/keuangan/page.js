@@ -15,7 +15,8 @@ import SettingKeuangan from "@/components/SettingKeuangan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
 import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
-import { isAkunBaru } from "@/lib/akunBaru";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { Home, Wallet, BarChart3, Pencil, Target, Settings, History } from "lucide-react";
 
 export default function KeuanganPage() {
@@ -50,16 +51,40 @@ export default function KeuanganPage() {
       if (docSnap.exists()) {
         const data = docSnap.data();
         const akunBaru = isAkunBaru(data);
-        if (data.keuanganDompet) setDompetList(data.keuanganDompet);
-        else if (akunBaru) setDompetList(DEFAULT_DOMPET_BARU);
-        if (data.keuanganGoals) setGoalsList(data.keuanganGoals);
-        else if (akunBaru) setGoalsList(DEFAULT_GOALS_BARU);
+        const dompetSekarang = Array.isArray(data.keuanganDompet)
+          ? pakaiTemplate(data, data.keuanganDompet, DEFAULT_DOMPET, DEFAULT_DOMPET_BARU)
+          : (akunBaru ? DEFAULT_DOMPET_BARU : DEFAULT_DOMPET);
+        const goalsSekarang = Array.isArray(data.keuanganGoals)
+          ? pakaiTemplate(data, data.keuanganGoals, DEFAULT_GOALS, DEFAULT_GOALS_BARU)
+          : (akunBaru ? DEFAULT_GOALS_BARU : DEFAULT_GOALS);
+        const sumberSekarang = Array.isArray(data.keuanganSumberPemasukan)
+          ? pakaiTemplate(data, data.keuanganSumberPemasukan, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU)
+          : (akunBaru ? DEFAULT_SUMBER_PEMASUKAN_BARU : DEFAULT_SUMBER_PEMASUKAN);
+        const kategoriSekarang = data.keuanganKategori
+          ? pakaiTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)
+          : (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI);
+
+        setDompetList(dompetSekarang);
+        setGoalsList(goalsSekarang);
         if (data.keuanganTransaksi) setKeuanganTransaksi(data.keuanganTransaksi);
         if (data.keuanganSetting) setSetting({ ...DEFAULT_SETTING, ...data.keuanganSetting });
-        if (data.keuanganSumberPemasukan) setSumberPemasukanList(data.keuanganSumberPemasukan);
-        else if (akunBaru) setSumberPemasukanList(DEFAULT_SUMBER_PEMASUKAN_BARU);
-        if (data.keuanganKategori) setKategoriList(getKategoriList(data.keuanganKategori));
-        else if (akunBaru) setKategoriList(DEFAULT_KATEGORI_BARU);
+        setSumberPemasukanList(sumberSekarang);
+        setKategoriList(getKategoriList(kategoriSekarang));
+
+        if (
+          perluTulisTemplate(data, data.keuanganDompet, DEFAULT_DOMPET) ||
+          perluTulisTemplate(data, data.keuanganGoals, DEFAULT_GOALS) ||
+          perluTulisTemplate(data, data.keuanganSumberPemasukan, DEFAULT_SUMBER_PEMASUKAN) ||
+          perluTulisTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI)
+        ) {
+          await setDoc(docRef, {
+            keuanganDompet: dompetSekarang,
+            keuanganGoals: goalsSekarang,
+            keuanganSumberPemasukan: sumberSekarang,
+            keuanganKategori: kategoriSekarang,
+            templateVersion: TEMPLATE_VERSION,
+          }, { merge: true });
+        }
       }
       setLoading(false);
     });

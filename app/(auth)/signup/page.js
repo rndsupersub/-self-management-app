@@ -7,6 +7,7 @@ import { auth, provider, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { hashPassword, validatePassword, validateEmail, nowISO } from "@/lib/authdata";
+import { TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { UserPlus, User, Eye, CheckCircle2, Brain } from "lucide-react";
 
 export default function Signup() {
@@ -84,6 +85,7 @@ export default function Signup() {
           nama: nama || googleUser.displayName,
           photoURL: googleUser.photoURL,
           passwordHash,
+          templateVersion: TEMPLATE_VERSION,
           role: "owner",
           updatedAt: nowISO(),
         }, { merge: true });
@@ -93,6 +95,7 @@ export default function Signup() {
           nama: nama || googleUser.displayName,
           photoURL: googleUser.photoURL,
           passwordHash,
+          templateVersion: TEMPLATE_VERSION,
           role: "owner",
           createdAt: nowISO(),
           updatedAt: nowISO(),
