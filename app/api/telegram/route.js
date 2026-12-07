@@ -49,7 +49,13 @@ import {
 
 // === TAMBAHAN BARU: Import helper buat reminder proyek ===
 import { REMINDER_PROYEK_CONFIG } from "@/lib/telegramReminderProyek";
-import { cariJuzSurat, getSuratListByJuz, getBagianIdsEntri } from "@/lib/hafalanData";
+import {
+  cariJuzSurat,
+  getBagianIdsEntri,
+  pilihBagianBerurutan,
+  labelRentangBagian,
+  formatDurasiVoiceNote,
+} from "@/lib/hafalanData";
 import { verifyTelegramWebhook } from "@/lib/telegramSecurity";
 import { syncUserToSheets } from "@/lib/sheetsSync";
 import { deriveWalletId, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
@@ -616,8 +622,9 @@ async function handleWizardCallback(firestore, chatId, data, state, userData, me
       }
 
       const jumlahTersimpan = hasilSimpan?.jumlahBagian || state.fields?.jumlahBagian || 1;
+      const ringkas = hasilSimpan?.ringkasBagian || "";
       const teks = vnInfo
-        ? `<b>✅ Tersimpan!</b>\n\nMenu: <b>${config.label}</b>\n📖 ${jumlahTersimpan} bagian (1 bagian = satu potongan; umumnya 5 ayat).\n\n🎙️ <b>Sekarang lo bisa langsung kirim voice note</b> buat bagian <b>${vnInfo.surat.label}</b>.\nRekaman masuk ke <b>Rekaman Hafalan</b> surat, <b>bukan</b> ke progress talaqy.\n\nMau backup ke Google Sheets juga?`
+        ? `<b>✅ Hafalan tersimpan!</b>\n\nMenu: <b>${config.label}</b>\n📖 ${ringkas || `${jumlahTersimpan} bagian`}\n\n🎙️ <b>Sekarang lo bisa langsung kirim voice note</b> buat <b>${vnInfo.surat.label}</b> — tinggal tekan ikon 🎙️, tanpa command apa pun.\nRekaman masuk ke <b>Rekaman Hafalan</b> bagian ini, <b>bukan</b> ke progress talaqy.\n\nMau backup ke Google Sheets juga?`
         : `<b>✅ Tersimpan!</b>\n\nMenu: <b>${config.label}</b>\n\nData udah masuk ke website. Mau backup ke Google Sheets sekarang?`;
 
       await editTelegramMessage(
@@ -833,11 +840,16 @@ async function saveWizard(firestore, userData, state) {
   if (menuId === "hafalan") {
     const info = cariJuzSurat(f.suratId);
     if (!info) throw new Error("Surat/bagian nggak ketemu");
-    const daftar = getSuratListByJuz(info.juzId);
-    const mulaiIndex = daftar.findIndex((s) => s.id === f.suratId);
-    if (mulaiIndex < 0) throw new Error("Bagian awal nggak ketemu");
-    const jumlah = Math.max(1, parseInt(f.jumlahBagian) || 1);
-    const idsBaru = daftar.slice(mulaiIndex, mulaiIndex + jumlah).map((s) => s.id);
+
+    // Pakai helper yang sama dengan form web, supaya urutan & arti
+    // "1 bagian" identik. Juz/bagian tetap dari activities milik user.
+    const pilihan = pilihBagianBerurutan(userData.activities, {
+      juzId: info.juzId,
+      mulaiSuratId: f.suratId,
+      jumlah: f.jumlahBagian,
+    });
+    if (!pilihan.ok) throw new Error(pilihan.error);
+    const idsBaru = pilihan.ids;
 
     const membaca = userData.hafalanMembaca || {};
     const sebelumnya = membaca[todayStr] || {};
@@ -855,7 +867,10 @@ async function saveWizard(firestore, userData, state) {
       updatedAt: new Date().toISOString(),
     };
     await userRef.update({ hafalanMembaca: membaca });
-    return { jumlahBagian: bagianIds.length };
+    return {
+      jumlahBagian: bagianIds.length,
+      ringkasBagian: labelRentangBagian(userData.activities, idsBaru),
+    };
   }
 
   // YOUTUBE
@@ -2779,9 +2794,11 @@ export async function POST(req) {
         );
 
         const suratInfo = cariJuzSurat(suratId);
+        const labelBagian = suratInfo?.surat?.label || suratId;
+        const jumlahRekaman = updated[suratId].length;
         await sendTelegramWithButtons(
           chatId,
-          `✅ <b>Voice Note tersimpan!</b>\n\n📖 Bagian: <b>${suratInfo?.surat?.label || suratId}</b>\n⏱️ Durasi: ${duration} detik\n📅 ${todayLocal}\n\nBuka web → <b>Hafalan</b> → bagian ini → <b>Rekaman Hafalan</b>.\nRekaman ini tidak mengubah progress talaqy.\n\nKirim VN lagi kalau mau, atau tekan Selesai.`,
+          `✅ <b>Voice note tersimpan!</b>\n\n📖 Bagian: <b>${labelBagian}</b>\n📚 ${suratInfo?.juzLabel || juzId}\n⏱️ Durasi: <b>${formatDurasiVoiceNote(duration)}</b> (${duration} detik)\n📅 ${todayLocal}\n🎧 Rekaman ke-<b>${jumlahRekaman}</b> untuk bagian ini\n\nBuka web → <b>Hafalan</b> → bagian ini → <b>Rekaman Hafalan</b>. Rekaman baru ditandai <b>Baru</b> di sana.\nRekaman ini tidak mengubah progress talaqy.\n\nKirim VN lagi kalau mau, atau tekan Selesai.`,
           [[{ text: "✅ Selesai", callback_data: "vn_selesai" }]]
         );
         return NextResponse.json({ ok: true });

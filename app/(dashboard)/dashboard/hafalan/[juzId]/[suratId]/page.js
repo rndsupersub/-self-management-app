@@ -1,13 +1,21 @@
-﻿// app/(dashboard)/dashboard/hafalan/[juzId]/[suratId]/page.js
+// app/(dashboard)/dashboard/hafalan/[juzId]/[suratId]/page.js
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
-import { formatTanggalPendek, getBagianIdsEntri, getSegmenSelesai, cariSegmen } from "@/lib/hafalanData";
+import {
+  formatTanggalPendek,
+  getBagianIdsEntri,
+  getSegmenSelesai,
+  cariSegmen,
+  getJuzListDari,
+  getSuratListDari,
+  formatDurasiVoiceNote,
+} from "@/lib/hafalanData";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Library, FileText, Play, Square, Mic, Trash2, CheckCircle2, Clock, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -17,11 +25,16 @@ export default function HafalanSuratPage() {
   const [hafalanMembaca, setHafalanMembaca] = useState({});
   const [hafalanSuratSelesai, setHafalanSuratSelesai] = useState({});
   const [hafalanVoiceNotes, setHafalanVoiceNotes] = useState({});
+  const [activities, setActivities] = useState(DEFAULT_ACTIVITIES);
   const [catatanSurat, setCatatanSurat] = useState("");
   const [editCatatan, setEditCatatan] = useState(false);
   const [catatanInput, setCatatanInput] = useState("");
   const [playingId, setPlayingId] = useState(null);
   const [loadingFileId, setLoadingFileId] = useState(null);
+  // Rekaman yang masuk setelah halaman dibuka (mis. baru dikirim lewat bot).
+  const [vnBaru, setVnBaru] = useState([]);
+  const [toastVN, setToastVN] = useState(null);
+  const vnDilihatRef = useRef(null);
   const audioRef = useRef(null);
 
   const router = useRouter();
@@ -29,34 +42,98 @@ export default function HafalanSuratPage() {
   const juzId = params.juzId;
   const suratId = params.suratId;
 
-  const hafalanActivity = DEFAULT_ACTIVITIES.find((a) => a.id === "hafalan");
-  const allJuz = hafalanActivity?.children || [];
+  const allJuz = useMemo(
+    () => getJuzListDari(activities),
+    [activities]
+  );
   const juzData = allJuz.find((j) => j.id === juzId);
-  const suratList = juzData?.children || [];
+  const suratList = useMemo(
+    () => getSuratListDari(activities, juzId),
+    [activities, juzId]
+  );
   const suratIndex = suratList.findIndex((s) => s.id === suratId);
   const suratData = suratList[suratIndex];
   const suratPrev = suratIndex > 0 ? suratList[suratIndex - 1] : null;
   const suratNext = suratIndex < suratList.length - 1 ? suratList[suratIndex + 1] : null;
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) { router.push("/login"); return; }
-      setUser(user);
-      const docRef = doc(db, "users", user.uid);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        if (data.hafalanMembaca) setHafalanMembaca(data.hafalanMembaca);
-        if (data.hafalanSuratSelesai) setHafalanSuratSelesai(data.hafalanSuratSelesai);
-        if (data.hafalanVoiceNotes) setHafalanVoiceNotes(data.hafalanVoiceNotes);
-        const catatanMap = data.hafalanCatatanSurat || {};
-        setCatatanSurat(catatanMap[suratId] || "");
-        setCatatanInput(catatanMap[suratId] || "");
+    let unsubDoc = null;
+    const unsubAuth = onAuthStateChanged(auth, (currentUser) => {
+      if (!currentUser) { router.push("/login"); return; }
+      setUser(currentUser);
+      if (unsubDoc) unsubDoc();
+
+      const kunci = `hafalan_vn_seen:${currentUser.uid}`;
+      if (vnDilihatRef.current === null) {
+        try {
+          const simpan = JSON.parse(localStorage.getItem(kunci) || "null");
+          vnDilihatRef.current = new Set(Array.isArray(simpan) ? simpan : []);
+        } catch {
+          vnDilihatRef.current = new Set();
+        }
       }
-      setLoading(false);
+
+      // onSnapshot, bukan getDoc sekali: voice note dari bot langsung muncul
+      // tanpa user harus reload.
+      unsubDoc = onSnapshot(
+        doc(db, "users", currentUser.uid),
+        (snap) => {
+          if (!snap.exists()) { setLoading(false); return; }
+          const data = snap.data();
+          setHafalanMembaca(data.hafalanMembaca || {});
+          setHafalanSuratSelesai(data.hafalanSuratSelesai || {});
+          if (Array.isArray(data.activities) && data.activities.length > 0) {
+            setActivities(data.activities);
+          }
+          const catatanMap = data.hafalanCatatanSurat || {};
+          setCatatanSurat(catatanMap[suratId] || "");
+          setCatatanInput(catatanMap[suratId] || "");
+
+          const vn = data.hafalanVoiceNotes || {};
+          const semuaId = Object.values(vn).flat().map((v) => v?.id).filter(Boolean);
+          if (vnDilihatRef.current.size === 0) {
+            // Kunjungan pertama: rekaman lama dianggap sudah dilihat.
+            semuaId.forEach((id) => vnDilihatRef.current.add(id));
+          }
+          const baru = semuaId.filter((id) => !vnDilihatRef.current.has(id));
+          setVnBaru(baru);
+          if (baru.length > 0) {
+            const daftarBagian = getJuzListDari(
+              Array.isArray(data.activities) && data.activities.length ? data.activities : undefined
+            ).flatMap((j) => j.children || []);
+            const terakhir = Object.values(vn).flat().find((v) => v?.id === baru[baru.length - 1]);
+            const labelBagian =
+              daftarBagian.find((s) => s.id === terakhir?.suratId)?.label || "Hafalan";
+            setToastVN({ jumlah: baru.length, label: labelBagian, suratId: terakhir?.suratId || "" });
+          }
+          setHafalanVoiceNotes(vn);
+          setLoading(false);
+        },
+        (err) => {
+          console.error("[hafalan] gagal memantau data:", err);
+          setLoading(false);
+        }
+      );
     });
-    return () => unsubscribe();
+    return () => {
+      unsubAuth();
+      if (unsubDoc) unsubDoc();
+    };
   }, [router, suratId]);
+
+  const tandaiVnDilihat = () => {
+    if (!user) return;
+    const semuaId = Object.values(hafalanVoiceNotes || {})
+      .flat()
+      .map((v) => v?.id)
+      .filter(Boolean);
+    vnDilihatRef.current = new Set(semuaId);
+    try {
+      localStorage.setItem(`hafalan_vn_seen:${user.uid}`, JSON.stringify(semuaId));
+    } catch {}
+    setVnBaru([]);
+    setToastVN(null);
+  };
 
   const simpanSettings = async (updates) => {
     if (!user) return;
@@ -149,6 +226,16 @@ export default function HafalanSuratPage() {
 
   return (
     <div className="max-w-6xl mx-auto">
+      {toastVN && (
+        <div className="alert alert-info mb-4 flex flex-wrap items-center gap-2 text-sm" data-html2canvas-ignore="true">
+          <Mic size={16} />
+          <span className="flex-1">
+            {toastVN.jumlah} voice note baru dari Telegram
+            {toastVN.label ? ` (${toastVN.label})` : ""}. Buka kartu Rekaman Hafalan di bawah.
+          </span>
+          <button className="btn btn-xs" onClick={tandaiVnDilihat}>Tandai dibaca</button>
+        </div>
+      )}
       <div className="text-sm breadcrumbs mb-4 text-gray-500" data-html2canvas-ignore="true">
         <ul>
           <li><a onClick={() => router.push("/dashboard")} className="cursor-pointer flex items-center gap-1 hover:text-primary"><Home size={14} /> Dashboard</a></li>
@@ -173,7 +260,7 @@ export default function HafalanSuratPage() {
         <div className="card-body p-4">
           <div className="flex justify-between items-center">
             <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2"><BookOpen size={16} /> Status Hafalan</h3>
-            <span className={`badge badge-sm ${sudahHafal ? "badge-success" : "badge-ghost"}`}>{sudahHafal ? "âœ… Sudah Hafal" : "â³ Belum"}</span>
+            <span className={`badge badge-sm ${sudahHafal ? "badge-success" : "badge-ghost"}`}>{sudahHafal ? "Sudah Hafal" : "Belum"}</span>
           </div>
           <button className={`btn btn-sm mt-3 ${sudahHafal ? "btn-ghost text-gray-700" : "btn-primary"}`} onClick={handleToggleHafal}>
             {sudahHafal ? <><Clock size={16} className="mr-2"/> Batalkan Status Hafal</> : <><CheckCircle2 size={16} className="mr-2"/> Tandai Sudah Hafal</>}
@@ -217,7 +304,7 @@ export default function HafalanSuratPage() {
                         <p className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Clock size={14} /> {formatTanggalPendek(entry.tanggal)}</p>
                         <span className={`badge badge-xs ${entry.sudah === false ? "badge-warning" : "badge-success"}`}>{entry.sudah === false ? "Belum" : "Sudah"}</span>
                       </div>
-                      <p className="text-xs text-gray-600 mt-1">{ids.length} bagian Â· {label || "-"}</p>
+                      <p className="text-xs text-gray-600 mt-1">{ids.length} bagian · {label || "-"}</p>
                       {entry.catatan && <p className="text-xs text-gray-600 mt-1 whitespace-pre-wrap">{entry.catatan}</p>}
                     </div>
                     <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => { if(confirm("Hapus?")) { const up = {...hafalanMembaca}; delete up[entry.tanggal]; setHafalanMembaca(up); simpanSettings({hafalanMembaca: up}); } }}><Trash2 size={14} /></button>
@@ -241,12 +328,13 @@ export default function HafalanSuratPage() {
           ) : (
             <div className="space-y-2">
               {voiceNotesSuratIni.map((vn) => (
-                <div key={vn.id} className="flex items-center gap-3 p-2 rounded border border-gray-200 bg-gray-50">
+                <div key={vn.id} className={`flex items-center gap-3 p-2 rounded border bg-gray-50 ${vnBaru.includes(vn.id) ? "border-primary border-2" : "border-gray-200"}`}>
                   <button className={`btn btn-circle btn-sm ${playingId === vn.id ? "btn-error" : "btn-primary"}`} onClick={() => handlePlayVoiceNote(vn)} disabled={loadingFileId === vn.id}>
                     {loadingFileId === vn.id ? "..." : playingId === vn.id ? <Square size={14} /> : <Play size={14} />}
                   </button>
                   <div className="flex-1">
-                    <p className="text-sm text-gray-800 flex items-center gap-1"><Clock size={14} /> {formatTanggalPendek(vn.tanggal)} â€¢ {vn.duration} detik</p>
+                    <p className="text-sm text-gray-800 flex items-center gap-1"><Clock size={14} /> {formatTanggalPendek(vn.tanggal)} · {formatDurasiVoiceNote(vn.duration)}</p>
+                    {vnBaru.includes(vn.id) && <span className="badge badge-primary badge-xs mt-1">Baru</span>}
                   </div>
                   <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => handleHapusVN(vn.id)}><Trash2 size={14} /></button>
                 </div>

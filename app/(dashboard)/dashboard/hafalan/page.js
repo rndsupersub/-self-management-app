@@ -9,7 +9,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderMembaca from "@/components/KalenderMembaca";
 import MurajaahMingguan from "@/components/MurajaahMingguan";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
-import { DEFAULT_TARGET_MINGGUAN, DEFAULT_JENIS_KESALAHAN, getBagianMingguIni, getStreakMingguan, getTargetMingguan, progresJuz } from "@/lib/hafalanData";
+import { DEFAULT_TARGET_MINGGUAN, DEFAULT_JENIS_KESALAHAN, getBagianMingguIni, getStreakMingguan, getTargetMingguan, progresJuz, getJuzListDari } from "@/lib/hafalanData";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Home, Target, Calendar, RefreshCw, Library } from "lucide-react";
 
@@ -26,10 +26,12 @@ export default function HafalanPage() {
   const [jenisKesalahanList, setJenisKesalahanList] = useState(DEFAULT_JENIS_KESALAHAN);
   const [editTarget, setEditTarget] = useState(false);
   const [targetInput, setTargetInput] = useState(DEFAULT_TARGET_MINGGUAN);
+  const [activities, setActivities] = useState(DEFAULT_ACTIVITIES);
 
   const router = useRouter();
-  const hafalanActivity = DEFAULT_ACTIVITIES.find((a) => a.id === "hafalan");
-  const allJuz = hafalanActivity?.children || [];
+  // Daftar Juz ikut data user, sama seperti bot Telegram. Kalau user belum
+  // mengubah apa pun, helper ini jatuh ke DEFAULT_ACTIVITIES.
+  const allJuz = getJuzListDari(activities);
   const mingguIni = getBagianMingguIni(hafalanMembaca);
   const streakMinggu = getStreakMingguan(hafalanMembaca);
   const persenMinggu =
@@ -55,6 +57,7 @@ export default function HafalanPage() {
         if (data.hafalanTalaqy) setHafalanTalaqy(data.hafalanTalaqy);
         if (data.hafalanSuratSelesai) setHafalanSuratSelesai(data.hafalanSuratSelesai);
         if (data.hafalanJenisKesalahan) setJenisKesalahanList(data.hafalanJenisKesalahan);
+        if (Array.isArray(data.activities) && data.activities.length > 0) setActivities(data.activities);
       } else {
         await signOut(auth);
         router.replace("/login");
@@ -135,7 +138,7 @@ export default function HafalanPage() {
         <button className={`tab ${activeTab === "murajaah" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("murajaah")}><RefreshCw size={16} className="mr-2" /> Murajaah Mingguan</button>
       </div>
 
-      {activeTab === "membaca" && <KalenderMembaca hafalanMembaca={hafalanMembaca} hafalanSuratSelesai={hafalanSuratSelesai} targetMingguan={targetMingguan} juzAktif={juzAktif} onUpdateMembaca={(u) => { setHafalanMembaca(u); simpanSettings({ hafalanMembaca: u }); }} />}
+      {activeTab === "membaca" && <KalenderMembaca hafalanMembaca={hafalanMembaca} hafalanSuratSelesai={hafalanSuratSelesai} targetMingguan={targetMingguan} juzAktif={juzAktif} activities={activities} onUpdateMembaca={(u) => { setHafalanMembaca(u); simpanSettings({ hafalanMembaca: u }); }} />}
       {activeTab === "murajaah" && <MurajaahMingguan hafalanMurajaah={hafalanMurajaah} jenisKesalahanList={jenisKesalahanList} onUpdateMurajaah={(u) => { setHafalanMurajaah(u); simpanSettings({ hafalanMurajaah: u }); }} />}
 
       <div className="mt-8">

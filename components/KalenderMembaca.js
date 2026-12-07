@@ -8,9 +8,9 @@ import {
   formatTanggal,
   getBagianIdsEntri,
   getSegmenSelesai,
-  getSuratListByJuz,
+  getJuzListDari,
+  getSuratListDari,
 } from "@/lib/hafalanData";
-import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
 import {
   BookOpen, Calendar, Target, Pin, Trash2, Pencil, Library, FileText,
   CheckCircle2, Clock, MessageSquare, AlertTriangle, Save, Plus, X,
@@ -28,6 +28,7 @@ export default function KalenderMembaca({
   hafalanSuratSelesai = {},
   targetMingguan = 7,
   juzAktif = "juz_1",
+  activities = null,
   onUpdateMembaca,
 }) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -43,8 +44,10 @@ export default function KalenderMembaca({
   });
   const [errorMsg, setErrorMsg] = useState("");
 
-  const hafalanActivity = DEFAULT_ACTIVITIES.find((a) => a.id === "hafalan");
-  const allJuz = hafalanActivity?.children || [];
+  const allJuz = getJuzListDari(activities);
+  const suratDari = (idJuz) => getSuratListDari(activities, idJuz);
+  const cariDi = (id) =>
+    allJuz.flatMap((j) => j.children || []).find((s) => s.id === id) || cariSegmen(id);
   const selesaiSet = useMemo(
     () => getSegmenSelesai(hafalanMembaca, hafalanSuratSelesai),
     [hafalanMembaca, hafalanSuratSelesai]
@@ -81,14 +84,14 @@ export default function KalenderMembaca({
   const handleYearChange = (e) => setCurrentMonth(new Date(parseInt(e.target.value), currentMonth.getMonth(), 1));
 
   const pilihMulaiBerikutnya = (juzId) => {
-    const list = getSuratListByJuz(juzId);
+    const list = suratDari(juzId);
     return (list.find((s) => !selesaiSet.has(s.id)) || list[0])?.id || "";
   };
 
   const isiFormDari = (entry, juzId = juzAktif) => {
     const ids = getBagianIdsEntri(entry);
     const pertama = ids[0] || "";
-    const info = cariSegmen(pertama);
+    const info = cariDi(pertama);
     const juz = info?.juzId || entry?.juzId || juzId;
     setFormData({
       juzId: juz,
@@ -112,7 +115,7 @@ export default function KalenderMembaca({
     isiFormDari(hafalanMembaca[date], juzAktif);
   };
 
-  const suratListForm = getSuratListByJuz(formData.juzId);
+  const suratListForm = suratDari(formData.juzId);
   const mulaiIndex = Math.max(0, suratListForm.findIndex((s) => s.id === formData.mulaiSuratId));
   const maksBagian = Math.max(0, suratListForm.length - mulaiIndex);
   const jumlahDiminta = Math.max(0, parseInt(formData.jumlah, 10) || 0);
@@ -126,8 +129,8 @@ export default function KalenderMembaca({
   const bagianBaru = bagianEksplisit.length > 0
     ? bagianEksplisit
     : suratListForm.slice(mulaiIndex, mulaiIndex + jumlahAkhir);
-  const labelAwal = cariSegmen(bagianBaru[0]?.id)?.label || "-";
-  const labelAkhir = cariSegmen(bagianBaru[bagianBaru.length - 1]?.id)?.label || "-";
+  const labelAwal = cariDi(bagianBaru[0]?.id)?.label || "-";
+  const labelAkhir = cariDi(bagianBaru[bagianBaru.length - 1]?.id)?.label || "-";
 
   const handleSimpan = () => {
     setErrorMsg("");
@@ -142,7 +145,7 @@ export default function KalenderMembaca({
     }
 
     const ids = bagianBaru.map((s) => s.id);
-    const info = cariSegmen(ids[0]);
+    const info = cariDi(ids[0]);
     const entry = {
       ...(hafalanMembaca[selectedDate] || {}),
       juzId: info?.juzId || formData.juzId,
@@ -200,7 +203,7 @@ export default function KalenderMembaca({
 
   const selectedEntry = selectedDate ? hafalanMembaca[selectedDate] : null;
   const selectedIds = getBagianIdsEntri(selectedEntry);
-  const getSuratLabel = (suratId) => cariSegmen(suratId)?.label || suratId;
+  const getSuratLabel = (suratId) => cariDi(suratId)?.label || suratId;
 
   return (
     <div className="space-y-4">
