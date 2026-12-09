@@ -94,7 +94,23 @@ export async function POST(req) {
           try {
             // Pakai ID reminder (config), bukan ID item jadwal: tombol callback
             // harus bisa di-resolve balik ke config yang sama.
-            await kirimReminder(chatId, rem.reminderId, rem.lapis, rem.config, rem.jamMulai, rem.deadline);
+            const hasilKirim = await kirimReminder(
+              chatId,
+              rem.reminderId,
+              rem.lapis,
+              rem.config,
+              rem.jamMulai,
+              rem.deadline
+            );
+            // Telegram bisa menolak pesan (chat diblokir, bot dihapus, dll).
+            // Dulu hasil itu tetap dicatat "terkirim", jadi reminder hilang.
+            if (hasilKirim && hasilKirim.ok === false) {
+              console.error(
+                `[reminder] Telegram menolak pesan ${rem.reminderId}:`,
+                hasilKirim.description || hasilKirim.error_code
+              );
+              continue;
+            }
 
             // Tulis log pakai ID jadwal + ID config lama + ID item hari ini.
             // Jadi web yang nulis progress dengan ID jadwal tetap kebaca,
@@ -138,7 +154,14 @@ export async function POST(req) {
 
         try {
           const { text, buttons } = buildReminderProyekMessage(rem);
-          await sendTelegramWithButtons(chatId, text, buttons);
+          const hasilKirim = await sendTelegramWithButtons(chatId, text, buttons);
+          if (hasilKirim && hasilKirim.ok === false) {
+            console.error(
+              `[reminder proyek] Telegram menolak pesan ${rem.id}:`,
+              hasilKirim.description || hasilKirim.error_code
+            );
+            continue;
+          }
 
           todayLog[rem.id] = true;
           sentProyek.push({ id: rem.id, tipe: rem.tipe });

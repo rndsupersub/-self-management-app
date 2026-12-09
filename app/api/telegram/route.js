@@ -38,6 +38,7 @@ import {
   cariJadwalUntukReminder,
   parseReminderCallback,
   getReminderConfig,
+  getJadwalSumber,
   todayStr,
 } from "@/lib/telegramReminder";
 import {
@@ -1828,8 +1829,11 @@ async function handleTextMessage(firestore, chatId, text, userData, messageId, f
     // Tanggal & hari pakai WIB. Dulu new Date().getDay() ikut zona server
     // (UTC), jadi jam 00:00–06:59 WIB masih kebaca hari sebelumnya.
     const tanggal = todayStr();
+    // Pakai jadwal yang sudah dinormalisasi, sama seperti reminder dan web.
+    // Dulu di sini masih baca jadwalUser mentah, jadi bot bisa menampilkan
+    // jam lama walau web sudah memakai jadwal baru.
     const infoHari = getJadwalHarian(
-      userData.jadwalUser,
+      getJadwalSumber(userData),
       userData.jadwalOverride?.[tanggal],
       tanggal
     );

@@ -28,7 +28,7 @@ import {
   parseJamJadwal,
   urutkanJadwal,
 } from "@/lib/jadwalHarian";
-import { DEFAULT_JADWAL } from "@/lib/jadwalData";
+import { cariBentrokJadwal, DEFAULT_JADWAL } from "@/lib/jadwalData";
 
 const HARI_KERJA_OPTIONS = [
   { value: "", label: "Semua hari kerja" },
@@ -114,6 +114,13 @@ export default function Schedule({
   const ditampilkan = urutkanJadwal(jadwalHariIni);
   const progressHariIni = progress[tanggalAktif] || {};
   const jumlahDipindah = jadwalHariIni.filter((item) => item._dipindah).length;
+  const bentrokHariIni = cariBentrokJadwal(ditampilkan, {
+    hariBawaan: [infoHari.dayIndex],
+  });
+  const bentrokEditor = cariBentrokJadwal(
+    activeTab === "minggu" ? editMinggu : editKerja,
+    { hariBawaan: activeTab === "minggu" ? [0] : [1, 2, 3, 4, 5, 6] }
+  );
 
   const sekarang = new Date();
   const isHariIni = tanggalAktif === getLocalDateStr(sekarang);
@@ -141,6 +148,17 @@ export default function Schedule({
   };
 
   const handleSimpanJadwal = async () => {
+    const semuaBentrok =
+      cariBentrokJadwal(editKerja, { hariBawaan: [1, 2, 3, 4, 5, 6] }).length +
+      cariBentrokJadwal(editMinggu, { hariBawaan: [0] }).length;
+    if (
+      semuaBentrok > 0 &&
+      !confirm(
+        `Masih ada ${semuaBentrok} jadwal yang tabrakan. Tetap simpan?`
+      )
+    ) {
+      return;
+    }
     if (onUpdateJadwal) {
       await onUpdateJadwal({ kerja: editKerja, minggu: editMinggu });
     }
@@ -431,6 +449,22 @@ export default function Schedule({
           </div>
         )}
       </div>
+
+      {bentrokHariIni.length > 0 && (
+        <div className="border-t border-rose-200 bg-rose-50/60 px-4 py-2.5 text-[11px] leading-relaxed text-rose-700">
+          <p className="font-semibold">⚠️ Ada jadwal yang tabrakan hari ini:</p>
+          <ul className="mt-1 space-y-0.5">
+            {bentrokHariIni.slice(0, 5).map((pasangan, i) => (
+              <li key={i}>
+                • {bersihkanLabel(pasangan.a.label)} ↔ {bersihkanLabel(pasangan.b.label)}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-rose-600/80">
+            Buka Kelola Jadwal untuk menggeser salah satu jamnya.
+          </p>
+        </div>
+      )}
 
       {ditampilkan.length > 0 && (
         <div className="border-t border-stone-100 px-4 py-2 text-[10px] leading-relaxed text-stone-400">
@@ -753,6 +787,22 @@ export default function Schedule({
                   Tambah ke Daftar
                 </button>
               </div>
+
+              {bentrokEditor.length > 0 && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-[11px] leading-relaxed text-rose-700">
+                  <p className="font-semibold">⚠️ Jadwal bertabrakan:</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {bentrokEditor.slice(0, 6).map((pasangan, i) => (
+                      <li key={i}>
+                        • {bersihkanLabel(pasangan.a.label)} ↔ {bersihkanLabel(pasangan.b.label)}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-rose-600/80">
+                    Geser jam salah satunya supaya tidak tumpang tindih.
+                  </p>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
