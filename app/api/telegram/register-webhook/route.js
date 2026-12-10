@@ -1,12 +1,15 @@
 // app/api/telegram/register-webhook/route.js
-// Daftarin / perbaiki webhook Telegram dari dashboard (cukup login Firebase).
-// Jadi nggak perlu curl manual tiap kali domain atau kode webhook berubah.
+// Daftarin / perbaiki webhook SEMUA bot Telegram dari dashboard (cukup login
+// Firebase). Tiap bot punya endpoint dan secret token sendiri.
 import { NextResponse } from "next/server";
-import { resolveWebhookUrl, getTelegramWebhookInfo, registerTelegramWebhook } from "@/lib/telegramWebhookSetup";
+import {
+  resolveWebhookUrl,
+  getTelegramWebhookInfo,
+  registerTelegramWebhook,
+} from "@/lib/telegramWebhookSetup";
 import { verifyFirebaseIdToken } from "@/lib/firebaseIdToken";
+import { DAFTAR_ROLE_BOT, getBotConfig, getBotToken, usernameBot } from "@/lib/telegramBots";
 
-// Verifikasi token pakai lib/firebaseIdToken (bukan firebase-admin/auth yang
-// crash 500 di runtime Vercel).
 async function verifyUser(req) {
   const header = req.headers.get("authorization") || "";
   const idToken = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
@@ -32,54 +35,97 @@ function statusFromInfo(info, expectedUrl) {
   };
 }
 
-// GET — status webhook sekarang (buat ditampilin di dashboard)
+async function statusBot(req, role) {
+  const config = getBotConfig(role);
+  const token = getBotToken(role);
+  const expectedUrl = resolveWebhookUrl(req, config.path);
+  if (!token) {
+    return {
+      role,
+      label: config.label,
+      deskripsi: config.deskripsi,
+      tokenEnv: config.tokenEnv,
+      usernameEnv: config.usernameEnv,
+      aktif: false,
+      url: "",
+      expectedUrl,
+    };
+  }
+  const info = await getTelegramWebhookInfo(token);
+  return {
+    role,
+    label: config.label,
+    deskripsi: config.deskripsi,
+    tokenEnv: config.tokenEnv,
+    usernameEnv: config.usernameEnv,
+    username: usernameBot(role) || null,
+    aktif: true,
+    url: info?.url || "",
+    expectedUrl,
+    ...statusFromInfo(info, expectedUrl),
+  };
+}
+
+// GET — status webhook semua bot
 export async function GET(req) {
   if (!(await verifyUser(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token) return NextResponse.json({ error: "TELEGRAM_BOT_TOKEN belum diset" }, { status: 500 });
-
-  const expectedUrl = resolveWebhookUrl(req);
-  const info = await getTelegramWebhookInfo(token);
-  return NextResponse.json({
-    ok: true,
-    url: info?.url || "",
-    expectedUrl,
-    secretDikonfigurasi: !!process.env.TELEGRAM_WEBHOOK_SECRET,
-    ...statusFromInfo(info, expectedUrl),
-  });
+  try {
+    const bots = [];
+    for (const role of DAFTAR_ROLE_BOT) {
+      bots.push(await statusBot(req, role));
+    }
+    return NextResponse.json({ ok: true, bots });
+  } catch (err) {
+    console.error("[register-webhook] GET error:", err.message);
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
 }
 
-// POST — daftarin ulang webhook + secret token
+// POST — daftarin ulang webhook semua bot yang tokennya sudah diset
 export async function POST(req) {
   if (!(await verifyUser(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token) return NextResponse.json({ error: "TELEGRAM_BOT_TOKEN belum diset" }, { status: 500 });
 
-  const url = resolveWebhookUrl(req);
-  if (!url) {
-    return NextResponse.json(
-      {
-        error:
-          "URL webhook belum bisa ditentukan. Set TELEGRAM_WEBHOOK_URL atau NEXT_PUBLIC_APP_URL di environment production.",
-      },
-      { status: 400 }
-    );
+  const hasilSemua = [];
+  for (const role of DAFTAR_ROLE_BOT) {
+    const token = getBotToken(role);
+    if (!token) {
+      hasilSemua.push({ role, ok: false, error: "Token belum diset" });
+      continue;
+    }
+    const config = getBotConfig(role);
+    const url = resolveWebhookUrl(req, config.path);
+    if (!url) {
+      hasilSemua.push({ role, ok: false, error: "URL webhook belum bisa ditentukan" });
+      continue;
+    }
+    try {
+      const hasil = await registerTelegramWebhook({ token, url });
+      hasilSemua.push({
+        role,
+        ok: hasil.ok,
+        url: hasil.url,
+        description: hasil.description,
+        ...statusFromInfo(hasil.info, hasil.url),
+      });
+    } catch (err) {
+      console.error(`[register-webhook] ${role} error:`, err.message);
+      hasilSemua.push({ role, ok: false, error: err.message });
+    }
   }
 
-  try {
-    const hasil = await registerTelegramWebhook({ token, url });
-    return NextResponse.json({
-      ok: hasil.ok,
-      url: hasil.url,
-      description: hasil.description,
-      ...statusFromInfo(hasil.info, hasil.url),
-    }, { status: hasil.ok ? 200 : 502 });
-  } catch (err) {
-    console.error("[register-webhook] Error:", err.message);
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+  const gagal = hasilSemua.filter((b) => !b.ok);
+  const adaYangAktif = hasilSemua.some((b) => b.ok);
+  return NextResponse.json(
+    {
+      ok: adaYangAktif,
+      bots: hasilSemua,
+      gagal: gagal.map((b) => b.role),
+      description: gagal.map((b) => `${b.role}: ${b.error || b.description || "gagal"}`).join("; "),
+    },
+    { status: adaYangAktif ? 200 : 502 }
+  );
 }

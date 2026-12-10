@@ -27,20 +27,7 @@ import {
   kemarin,
   vendorLists,
 } from "@/lib/telegramWizard";
-import {
-  REMINDER_CONFIG,
-  buildStatusReminderText,
-  buildStatusReminderButtons,
-  buildPindahText,
-  buildPindahButtons,
-  getPindahInfo,
-  getJadwalHariIni,
-  cariJadwalUntukReminder,
-  parseReminderCallback,
-  getReminderConfig,
-  getJadwalSumber,
-  todayStr,
-} from "@/lib/telegramReminder";
+import { getJadwalSumber, todayStr } from "@/lib/telegramReminder";
 import {
   formatJamJadwal,
   getJadwalHarian,
@@ -48,8 +35,6 @@ import {
   parseJamJadwal,
 } from "@/lib/jadwalHarian";
 
-// === TAMBAHAN BARU: Import helper buat reminder proyek ===
-import { REMINDER_PROYEK_CONFIG } from "@/lib/telegramReminderProyek";
 import {
   cariJuzSurat,
   getBagianIdsEntri,
@@ -58,6 +43,8 @@ import {
   formatDurasiVoiceNote,
 } from "@/lib/hafalanData";
 import { verifyTelegramWebhook } from "@/lib/telegramSecurity";
+import { ambilUsernameBot } from "@/lib/telegramBots";
+import { resolveUser } from "@/lib/telegramUser";
 import { syncUserToSheets } from "@/lib/sheetsSync";
 import { deriveWalletId, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
 import { getMingguRange, getBulanRange } from "@/lib/laporanData";
@@ -173,55 +160,6 @@ function simpanEvaluasiKeBrand(brand, f) {
   };
 }
 
-// === TAMBAHAN BARU: Helper UI Reminder Proyek ===
-function settingsProyek(userData) {
-  return {
-    ...REMINDER_PROYEK_CONFIG,
-    ...(userData?.reminderProyekSettings || {}),
-  };
-}
-
-function snoozeUntil(days) {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-}
-
-function simpanSnoozeProyek(userData, reminderId, days) {
-  return {
-    ...(userData.reminderProyekSnooze || {}),
-    [reminderId]: snoozeUntil(days),
-  };
-}
-
-function buildStatusReminderProyekText(settings) {
-  const isEnabled = settings?.enabled !== false;
-  const isDeadlineOn = settings?.deadlineH7 !== false;
-  const isVendorOn = settings?.vendorFollowUp !== false;
-
-  let text = `<b>📋 STATUS REMINDER PROYEK LO</b>\n\n`;
-  text += `${isDeadlineOn && isEnabled ? "🟢" : "🔴"} Deadline Kegiatan — <b>${isDeadlineOn && isEnabled ? "ON" : "OFF"}</b>\n`;
-  text += `${isVendorOn && isEnabled ? "🟢" : "🔴"} Vendor Follow Up — <b>${isVendorOn && isEnabled ? "ON" : "OFF"}</b>\n\n`;
-  text += `<i>Klik tombol buat toggle ON/OFF.</i>`;
-  return text;
-}
-
-function buildStatusReminderProyekButtons(settings) {
-  const isEnabled = settings?.enabled !== false;
-  const isDeadlineOn = settings?.deadlineH7 !== false;
-  const isVendorOn = settings?.vendorFollowUp !== false;
-
-  const btnDeadline = isDeadlineOn && isEnabled ? "🟢 Deadline Kegiatan" : "🔴 Deadline Kegiatan";
-  const btnVendor = isVendorOn && isEnabled ? "🟢 Vendor Follow Up" : "🔴 Vendor Follow Up";
-
-  return [
-    [{ text: btnDeadline, callback_data: "proyek_toggle_deadline" }],
-    [{ text: btnVendor, callback_data: "proyek_toggle_vendor" }],
-    [
-      { text: "⏸️ Pause Semua Proyek", callback_data: "proyek_pause_all" },
-      { text: "▶️ Resume Semua Proyek", callback_data: "proyek_resume_all" },
-    ],
-  ];
-}
-// === END HELPER UI REMINDER PROYEK ===
 
 // ========== FIREBASE ADMIN ==========
 let adminApp = null;
@@ -243,21 +181,6 @@ function getAdminApp() {
     }),
   });
   return adminApp;
-}
-
-// ========== RESOLVE USER ==========
-async function resolveUser(firestore, chatId) {
-  const chatIdNum = Number(chatId);
-  const chatIdStr = String(chatId);
-  try {
-    const snap = await firestore.collection("users").where("telegramChatId", "==", chatIdNum).limit(1).get();
-    if (!snap.empty) return { uid: snap.docs[0].id, data: snap.docs[0].data() };
-  } catch (e) {}
-  try {
-    const snap = await firestore.collection("users").where("telegramChatId", "==", chatIdStr).limit(1).get();
-    if (!snap.empty) return { uid: snap.docs[0].id, data: snap.docs[0].data() };
-  } catch (e) {}
-  return null;
 }
 
 // ========== STATE MANAGEMENT ==========
@@ -1894,68 +1817,19 @@ async function handleTextMessage(firestore, chatId, text, userData, messageId, f
     return;
   }
 
-  // ==== REMINDER PRIBADI ====
-  if (command === "reminder") {
-    const settings = userData.reminderSettings || {};
-    // Daftar reminder ngikutin jadwal web (sumber yang sama), bukan config statis.
-    const text = buildStatusReminderText(settings, userData);
-    const buttons = buildStatusReminderButtons(settings, userData);
+  // ==== REMINDER: PINDAH KE BOT KHUSUS ====
+  // Bot ini nggak nyimpen atau ngatur reminder lagi. Semua command reminder
+  // diarahkan ke bot Daily Reminder / bot proyek brand.
+  if (
+    command === "reminder" ||
+    command === "pause" ||
+    command === "resume" ||
+    command === "reminder-proyek" ||
+    command === "pause-proyek" ||
+    command === "resume-proyek"
+  ) {
+    const { text, buttons } = await tampilanArahReminder();
     await sendTelegramWithButtons(chatId, text, buttons);
-    return;
-  }
-
-  if (command === "pause") {
-    const settings = userData.reminderSettings || {};
-    const newSettings = { ...settings };
-    Object.keys(REMINDER_CONFIG).forEach((menuId) => {
-      newSettings[menuId] = { ...(newSettings[menuId] || {}), enabled: false };
-    });
-    await firestore.collection("users").doc(userData._uid).set(
-      { reminderSettings: newSettings },
-      { merge: true }
-    );
-    await sendTelegramMessage(chatId, `⏸️ <b>Semua reminder pribadi dimatiin.</b>\n\nKetik /reminder buat cek status.`);
-    return;
-  }
-
-  if (command === "resume") {
-    const settings = userData.reminderSettings || {};
-    const newSettings = { ...settings };
-    Object.keys(REMINDER_CONFIG).forEach((menuId) => {
-      newSettings[menuId] = { ...(newSettings[menuId] || {}), enabled: true };
-    });
-    await firestore.collection("users").doc(userData._uid).set(
-      { reminderSettings: newSettings },
-      { merge: true }
-    );
-    await sendTelegramMessage(chatId, `▶️ <b>Semua reminder pribadi dinyalain.</b>\n\nKetik /reminder buat cek status.`);
-    return;
-  }
-
-  // ==== REMINDER PROYEK ====
-  if (command === "reminder-proyek") {
-    const settings = settingsProyek(userData);
-    const textUI = buildStatusReminderProyekText(settings);
-    const buttons = buildStatusReminderProyekButtons(settings);
-    await sendTelegramWithButtons(chatId, textUI, buttons);
-    return;
-  }
-
-  if (command === "pause-proyek") {
-    await firestore.collection("users").doc(userData._uid).set(
-      { reminderProyekSettings: { ...settingsProyek(userData), enabled: false } },
-      { merge: true }
-    );
-    await sendTelegramMessage(chatId, `⏸️ <b>Reminder Proyek dimatiin.</b>\n\nReminder pribadi <b>TETAP JALAN</b>.\n\nKetik /resume-proyek buat nyalain lagi.`);
-    return;
-  }
-
-  if (command === "resume-proyek") {
-    await firestore.collection("users").doc(userData._uid).set(
-      { reminderProyekSettings: { ...settingsProyek(userData), enabled: true } },
-      { merge: true }
-    );
-    await sendTelegramMessage(chatId, `▶️ <b>Reminder Proyek dinyalain.</b>\n\nKetik /reminder-proyek buat cek status.`);
     return;
   }
 
@@ -2128,6 +2002,45 @@ async function renderStepSubMenu(firestore, chatId, state, userData) {
   await editTelegramMessage(chatId, state.messageId, `<b>📂 Mau isi yang mana?</b>`, buttons);
 }
 
+// ========== ARAHKAN KE BOT REMINDER ==========
+// Semua bot memakai chat ID yang sama, jadi user cukup buka bot yang dituju.
+async function tampilanArahReminder() {
+  const daftar = [
+    ["daily", "🔔 Reminder harian"],
+    ["supersub", "📋 Proyek Supersub"],
+    ["velqo", "📋 Proyek Velqo"],
+  ];
+  const rows = [];
+  const belum = [];
+  for (const [role, label] of daftar) {
+    const username = await ambilUsernameBot(role);
+    if (!username) {
+      belum.push(label);
+      continue;
+    }
+    rows.push([{ text: label, url: `https://t.me/${username}` }]);
+  }
+
+  const channel = String(process.env.TELEGRAM_CHANNEL_URL || "").trim();
+  if (channel) rows.push([{ text: "📣 Buka channel", url: channel }]);
+
+  const text = [
+    `<b>🔔 Reminder ada di bot terpisah</b>`,
+    ``,
+    `Bot ini khusus mencatat data. Reminder harian dan reminder proyek punya bot sendiri supaya chatnya rapi.`,
+    ``,
+    `• <b>Daily Reminder</b> — hafalan, olahraga, jadwal harian`,
+    `• <b>Supersub</b> — deadline & vendor brand Supersub`,
+    `• <b>Velqo</b> — deadline & vendor brand Velqo`,
+    ``,
+    belum.length > 0
+      ? `⚠️ Belum diset: ${belum.join(", ")}. Isi token bot di environment.`
+      : `Pilih bot di bawah. Kalau sudah pernah link, langsung kebuka tanpa link ulang.`,
+  ].join("\n");
+
+  return { text, buttons: rows };
+}
+
 // ========== HANDLE CALLBACK ==========
 async function handleCallback(callbackQuery, userData, firestore) {
   const { id: callbackId, message, data } = callbackQuery;
@@ -2147,22 +2060,9 @@ async function handleCallback(callbackQuery, userData, firestore) {
 
   if (action === "open") {
     const target = parts[1];
-    if (target === "reminder") {
-      const settings = userData?.reminderSettings || {};
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        buildStatusReminderText(settings, userData),
-        buildStatusReminderButtons(settings, userData)
-      );
-    } else if (target === "reminder_proyek") {
-      const settings = settingsProyek(userData);
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        buildStatusReminderProyekText(settings),
-        buildStatusReminderProyekButtons(settings)
-      );
+    if (target === "reminder" || target === "reminder_proyek") {
+      const { text, buttons } = await tampilanArahReminder();
+      await editTelegramMessage(chatId, messageId, text, buttons);
     }
     return;
   }
@@ -2254,437 +2154,12 @@ async function handleCallback(callbackQuery, userData, firestore) {
     return;
   }
 
-  // ==== REMINDER CALLBACK (PRIBADI) ====
-  if (action.startsWith("rem_")) {
-    const { action: remAction, menuId } = parseReminderCallback(data);
-
-    if (remAction === "rem_status") {
-      const settings = userData.reminderSettings || {};
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        buildStatusReminderText(settings, userData),
-        buildStatusReminderButtons(settings, userData)
-      );
-      return;
-    }
-
-    if (remAction === "rem_toggle" && menuId) {
-      const settings = userData.reminderSettings || {};
-      const settingKey = getReminderConfig(menuId)?.id || menuId;
-      const current = settings[settingKey]?.enabled ?? true;
-      const newSettings = {
-        ...settings,
-        [settingKey]: { ...(settings[settingKey] || {}), enabled: !current },
-      };
-      await firestore.collection("users").doc(userData._uid).set(
-        { reminderSettings: newSettings },
-        { merge: true }
-      );
-      const text = buildStatusReminderText(newSettings, userData);
-      const buttons = buildStatusReminderButtons(newSettings, userData);
-      await editTelegramMessage(chatId, messageId, text, buttons);
-      return;
-    }
-
-    if (remAction === "rem_pause_all") {
-      const settings = userData.reminderSettings || {};
-      const newSettings = { ...settings };
-      Object.keys(REMINDER_CONFIG).forEach((mid) => {
-        newSettings[mid] = { ...(newSettings[mid] || {}), enabled: false };
-      });
-      await firestore.collection("users").doc(userData._uid).set(
-        { reminderSettings: newSettings },
-        { merge: true }
-      );
-      const text = buildStatusReminderText(newSettings, userData);
-      const buttons = buildStatusReminderButtons(newSettings, userData);
-      await editTelegramMessage(chatId, messageId, text, buttons);
-      return;
-    }
-
-    if (remAction === "rem_resume_all") {
-      const settings = userData.reminderSettings || {};
-      const newSettings = { ...settings };
-      Object.keys(REMINDER_CONFIG).forEach((mid) => {
-        newSettings[mid] = { ...(newSettings[mid] || {}), enabled: true };
-      });
-      await firestore.collection("users").doc(userData._uid).set(
-        { reminderSettings: newSettings },
-        { merge: true }
-      );
-      const text = buildStatusReminderText(newSettings, userData);
-      const buttons = buildStatusReminderButtons(newSettings, userData);
-      await editTelegramMessage(chatId, messageId, text, buttons);
-      return;
-    }
-
-    // Satu sumber jadwal: config → item hari ini (termasuk yang dipindah).
-    const remInfo = getReminderConfig(menuId);
-    const reminderKey = remInfo?.id || menuId;
-    const scheduleKey = remInfo?.config?.scheduleId || menuId;
-    const reminderLabel = remInfo?.config?.label || menuId;
-    const todayLocal = todayStr();
-    const jadwalHariIni = getJadwalHariIni(userData, todayLocal);
-    const jadwalItem = remInfo
-      ? cariJadwalUntukReminder(jadwalHariIni, remInfo.config)
-      : null;
-    // ID yang benar-benar dibaca web hari ini (Minggu: olahraga_ringan).
-    const itemId = jadwalItem?.id || jadwalItem?._kunci || scheduleKey;
-    const reminderIds = [...new Set([reminderKey, scheduleKey, itemId].filter(Boolean))];
-
-    const logHariIni = { ...((userData.reminderLog || {})[todayLocal] || {}) };
-    // Lapis 5 ("sedang berjalan") juga wajib ditandai. Dulu cuma 1–4, jadi
-    // setelah user pilih "Skip Hari Ini" atau "Isi Sekarang" bot masih
-    // ngirim reminder "sedang berjalan" di menit berikutnya.
-    const tandaiSemuaLapis = () => {
-      reminderIds.forEach((id) => {
-        logHariIni[id] = {
-          ...(logHariIni[id] || {}),
-          1: true,
-          2: true,
-          3: true,
-          4: true,
-          5: true,
-        };
-      });
-    };
-    const simpanLog = () =>
-      firestore
-        .collection("users")
-        .doc(userData._uid)
-        .set(
-          {
-            reminderLog: {
-              ...(userData.reminderLog || {}),
-              [todayLocal]: logHariIni,
-            },
-          },
-          { merge: true }
-        );
-
-    if (remAction === "rem_mulai" && menuId) {
-      const progressHariIni = (userData.dailyProgress || {})[todayLocal] || {};
-      tandaiSemuaLapis();
-      await firestore.collection("users").doc(userData._uid).set(
-        {
-          dailyProgress: {
-            ...(userData.dailyProgress || {}),
-            [todayLocal]: {
-              ...progressHariIni,
-              // Pakai ID item hari ini (bukan cuma ID config), biar tombol
-              // "Udah Mulai" juga kebaca di web untuk item Minggu.
-              [itemId]: {
-                ...(progressHariIni[itemId] || {}),
-                mulai: true,
-                mulaiAt: new Date().toISOString(),
-                override: true,
-              },
-            },
-          },
-          reminderLog: {
-            ...(userData.reminderLog || {}),
-            [todayLocal]: logHariIni,
-          },
-        },
-        { merge: true }
-      );
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        `✅ <b>Mantap!</b>\n\nLo udah mulai <b>${reminderLabel}</b>.\n\n📝 Jangan lupa isi log-nya di web ya.\n\n<i>Reminder buat aktivitas ini dimatiin.</i>`
-      );
-      return;
-    }
-
-    if (remAction === "rem_belum" && menuId) {
-      // Tandai lapis 1–3 sudah dibaca. Dulu log nggak ditulis, jadi tombol
-      // "Belum Mau Mulai" tetap dibarengi reminder yang sama tiap menit.
-      reminderIds.forEach((id) => {
-        logHariIni[id] = { ...(logHariIni[id] || {}), 1: true, 2: true, 3: true };
-      });
-      await simpanLog();
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        `🚫 <b>Oke, dicatat.</b>\n\nReminder sebelum mulai buat <b>${reminderLabel}</b> dimatiin.\nKalau sampai jam mulai belum dikerjain, bot bakal nawarin <b>pindah jadwal</b> atau skip.\n\n<i>Semangat, bos!</i>`
-      );
-      return;
-    }
-
-    if (remAction === "rem_isi" && menuId) {
-      tandaiSemuaLapis();
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        `✅ <b>Oke!</b>\n\nLo mau isi <b>${reminderLabel}</b> sekarang.\n\n📝 Silakan buka web: <b>self-management-app</b>\n\n<i>Reminder dimatiin.</i>`
-      );
-      await simpanLog();
-      return;
-    }
-
-    if (remAction === "rem_skip" && menuId) {
-      tandaiSemuaLapis();
-      await simpanLog();
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        `🚫 <b>Oke, skip hari ini.</b>\n\nReminder buat <b>${reminderLabel}</b> dimatiin sampai besok.\n\n<i>Jangan lupa besok ya, bos!</i>`
-      );
-      return;
-    }
-
-    if (remAction === "rem_pindah" && menuId) {
-      const info = getPindahInfo(userData, reminderKey, todayLocal);
-      if (!info) {
-        await editTelegramMessage(
-          chatId,
-          messageId,
-          `⚠️ <b>${reminderLabel}</b> nggak ada di jadwal hari ini.\n\nJadi belum bisa dipindah sekarang. Cek <b>Kelola Jadwal</b> di web, atau ketik /reminder buat lihat aktivitas yang ada hari ini.`
-        );
-        return;
-      }
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        buildPindahText(info),
-        info.slots.length > 0
-          ? buildPindahButtons(reminderKey, info.slots)
-          : [
-              [
-                { text: "✅ Isi Sekarang", callback_data: `rem_isi|${reminderKey}` },
-                { text: "🚫 Skip Hari Ini", callback_data: `rem_skip|${reminderKey}` },
-              ],
-            ]
-      );
-      return;
-    }
-
-    if (remAction === "rem_slot" && menuId) {
-      const pilihan = parts[2] || "";
-      const info = getPindahInfo(userData, reminderKey, todayLocal);
-      // Versi baru ngirim jam ("21:30") supaya nggak geser kalau daftar slot
-      // berubah; pesan lama yang masih pakai index tetap didukung.
-      const slot = /^\d{1,2}:\d{2}$/.test(pilihan)
-        ? info?.slots?.find((s) => s.mulai === pilihan)
-        : info?.slots?.[Number(pilihan)];
-
-      // Fail-closed: slot dihitung ulang dari jadwal terbaru. Kalau jadwal
-      // sempat berubah, jangan pindah ke jam yang udah nggak kosong.
-      if (!info || !slot) {
-        await editTelegramMessage(
-          chatId,
-          messageId,
-          `⚠️ Slot itu udah nggak tersedia karena jadwal berubah.\n\nKetik /reminder atau tunggu pengingat berikutnya buat lihat pilihan terbaru.`
-        );
-        return;
-      }
-
-      const overrideHari = { ...(userData.jadwalOverride?.[todayLocal] || {}) };
-      overrideHari[info.item._kunci] = {
-        jam: `${slot.mulai} - ${slot.selesai}`,
-        mulai: slot.mulai,
-        selesai: slot.selesai,
-        asli:
-          info.item._jamAsli ||
-          formatJamJadwal(info.sekarang.mulai, info.sekarang.selesai),
-        label: reminderLabel,
-        at: new Date().toISOString(),
-      };
-
-      // Reset log hari ini buat aktivitas ini: reminder harus bunyi lagi
-      // sesuai jam baru, bukan dianggap "udah lewat".
-      reminderIds.forEach((id) => delete logHariIni[id]);
-
-      await firestore.collection("users").doc(userData._uid).set(
-        {
-          jadwalOverride: {
-            ...(userData.jadwalOverride || {}),
-            [todayLocal]: overrideHari,
-          },
-          reminderLog: {
-            ...(userData.reminderLog || {}),
-            [todayLocal]: logHariIni,
-          },
-        },
-        { merge: true }
-      );
-
-      await editTelegramMessage(
-        chatId,
-        messageId,
-        `✅ <b>${reminderLabel} dipindah</b>\n\n🕒 Jam baru: <b>${slot.mulai} – ${slot.selesai}</b>\n📅 Berlaku: hari ini (${todayLocal}) saja\n\nJadwal di web otomatis ikut berubah. Besok balik ke jam semula.\n\n<i>Reminder disesuaikan ke jam baru.</i>`
-      );
-      return;
-    }
-
-    return;
-  }
-
-  // ==== REMINDER PROYEK CALLBACK ====
-  if (action.startsWith("proyek_")) {
-    if (action === "proyek_toggle_deadline") {
-      const settings = settingsProyek(userData);
-      const newSettings = { ...settings, deadlineH7: settings.deadlineH7 === false, deadlineH3: settings.deadlineH7 === false, deadlineH1: settings.deadlineH7 === false, deadlineLewat: settings.deadlineH7 === false };
-      await firestore.collection("users").doc(userData._uid).set({ reminderProyekSettings: newSettings }, { merge: true });
-      await editTelegramMessage(chatId, messageId, buildStatusReminderProyekText(newSettings), buildStatusReminderProyekButtons(newSettings));
-      return;
-    }
-
-    if (action === "proyek_toggle_vendor") {
-      const settings = settingsProyek(userData);
-      const newSettings = { ...settings, vendorFollowUp: settings.vendorFollowUp === false };
-      await firestore.collection("users").doc(userData._uid).set({ reminderProyekSettings: newSettings }, { merge: true });
-      await editTelegramMessage(chatId, messageId, buildStatusReminderProyekText(newSettings), buildStatusReminderProyekButtons(newSettings));
-      return;
-    }
-
-    if (action === "proyek_pause_all") {
-      const settings = settingsProyek(userData);
-      const newSettings = { ...settings, enabled: false };
-      await firestore.collection("users").doc(userData._uid).set({ reminderProyekSettings: newSettings }, { merge: true });
-      await editTelegramMessage(chatId, messageId, buildStatusReminderProyekText(newSettings), buildStatusReminderProyekButtons(newSettings));
-      return;
-    }
-
-    if (action === "proyek_resume_all") {
-      const settings = settingsProyek(userData);
-      const newSettings = { ...settings, enabled: true };
-      await firestore.collection("users").doc(userData._uid).set({ reminderProyekSettings: newSettings }, { merge: true });
-      await editTelegramMessage(chatId, messageId, buildStatusReminderProyekText(newSettings), buildStatusReminderProyekButtons(newSettings));
-      return;
-    }
-
-    if (action === "proyek_selesai") {
-      const tipeData = parts[1];
-      const kegId = parts[2];
-      const isPekerjaan = tipeData === "pekerjaan_deadline";
-      let updated = false;
-
-      if (isPekerjaan) {
-        const pekerjaan = userData.pekerjaan || [];
-        for (let p of pekerjaan) {
-          for (let b of p.brands || []) {
-            const kegIdx = (b.kegiatan || []).findIndex((k) => k.id === kegId);
-            if (kegIdx !== -1) {
-              b.kegiatan[kegIdx].status = "selesai";
-              b.kegiatan[kegIdx].updatedAt = new Date().toISOString();
-              updated = true;
-              break;
-            }
-          }
-          if (updated) break;
-        }
-        if (updated) await firestore.collection("users").doc(userData._uid).set({ pekerjaan }, { merge: true });
-      } else {
-        const brands = userData.bisnisBrands || [];
-        for (let b of brands) {
-          const kegIdx = (b.kegiatan || []).findIndex((k) => k.id === kegId);
-          if (kegIdx !== -1) {
-            b.kegiatan[kegIdx].status = "selesai";
-            b.kegiatan[kegIdx].updatedAt = new Date().toISOString();
-            updated = true;
-            break;
-          }
-        }
-        if (updated) await firestore.collection("users").doc(userData._uid).set({ bisnisBrands: brands }, { merge: true });
-      }
-
-      if (updated) {
-        const reminderId = isPekerjaan ? `pekerjaan_${kegId}` : `bisnis_${kegId}`;
-        const snooze = { ...(userData.reminderProyekSnooze || {}) };
-        delete snooze[reminderId];
-        await firestore.collection("users").doc(userData._uid).set(
-          { reminderProyekSnooze: snooze },
-          { merge: true }
-        );
-        await editTelegramMessage(chatId, messageId, `✅ <b>Mantap!</b>\n\nKegiatan berhasil ditandai <b>Selesai</b>.`);
-      } else {
-        await editTelegramMessage(chatId, messageId, `⚠️ Gagal update, kegiatan nggak ketemu.`);
-      }
-      return;
-    }
-
-    if (action === "proyek_tunda") {
-      const tipeData = parts[1];
-      const idData = parts[2];
-      const reminderId = tipeData === "pekerjaan_deadline" ? `pekerjaan_${idData}` : `bisnis_${idData}`;
-      await firestore.collection("users").doc(userData._uid).set(
-        { reminderProyekSnooze: simpanSnoozeProyek(userData, reminderId, 1) },
-        { merge: true }
-      );
-      await editTelegramMessage(chatId, messageId, `⏳ Oke, reminder buat kegiatan ini ditunda 1 hari.`);
-      return;
-    }
-
-    if (action === "proyek_vendor_followup") {
-      await editTelegramMessage(chatId, messageId, `📞 <b>Siap Follow Up!</b>\n\nSilakan buka web di menu Pekerjaan/Bisnis untuk isi log kunjungan vendor.`);
-      return;
-    }
-
-    if (action === "proyek_vendor_tunda") {
-      const tipeData = parts[1];
-      const vendorId = parts[2];
-      const reminderId = tipeData === "vendor_followup" ? `vendor_${vendorId}` : `vendor_bisnis_${vendorId}`;
-      await firestore.collection("users").doc(userData._uid).set(
-        { reminderProyekSnooze: simpanSnoozeProyek(userData, reminderId, 7) },
-        { merge: true }
-      );
-      await editTelegramMessage(chatId, messageId, `⏳ Oke, reminder vendor ini ditunda 1 minggu.`);
-      return;
-    }
-
-    if (action === "proyek_vendor_belum") {
-      const tipeData = parts[1];
-      const vendorId = parts[2];
-      const isPekerjaan = tipeData === "vendor_followup";
-      let updated = false;
-
-      if (isPekerjaan) {
-        const pekerjaan = userData.pekerjaan || [];
-        for (let p of pekerjaan) {
-          for (let b of p.brands || []) {
-            const vIdx = (b.vendorList || []).findIndex((v) => v.id === vendorId);
-            if (vIdx !== -1) {
-              // Bukan status mentah: “Belum Digunakan” = belum ada status,
-              // dikunci manual supaya tidak tiba-tiba berubah jadi hitam.
-              b.vendorList[vIdx].status = "belum";
-              b.vendorList[vIdx].statusMode = "manual";
-              updated = true;
-              break;
-            }
-          }
-          if (updated) break;
-        }
-        if (updated) await firestore.collection("users").doc(userData._uid).set({ pekerjaan }, { merge: true });
-      } else {
-        const brands = userData.bisnisBrands || [];
-        for (let b of brands) {
-          const vIdx = (b.vendorList || []).findIndex((v) => v.id === vendorId);
-          if (vIdx !== -1) {
-            b.vendorList[vIdx].status = "belum";
-            b.vendorList[vIdx].statusMode = "manual";
-            updated = true;
-            break;
-          }
-        }
-        if (updated) await firestore.collection("users").doc(userData._uid).set({ bisnisBrands: brands }, { merge: true });
-      }
-
-      if (updated) {
-        const reminderId = isPekerjaan ? `vendor_${vendorId}` : `vendor_bisnis_${vendorId}`;
-        const snooze = { ...(userData.reminderProyekSnooze || {}) };
-        delete snooze[reminderId];
-        await firestore.collection("users").doc(userData._uid).set(
-          { reminderProyekSnooze: snooze },
-          { merge: true }
-        );
-      }
-
-      await editTelegramMessage(chatId, messageId, `🚫 Oke, vendor ini ditandai <b>Belum Digunakan</b>.\n\nDatanya tetap aman, cuma reminder-nya yang mati.`);
-      return;
-    }
-
+  // ==== REMINDER DIPINDAH KE BOT KHUSUS ====
+  // Bot utama nggak lagi ngirim atau ngatur reminder. Tombol lama yang masih
+  // nempel di chat diarahkan ke bot yang benar.
+  if (action.startsWith("rem_") || action.startsWith("proyek_")) {
+    const { text, buttons } = await tampilanArahReminder();
+    await editTelegramMessage(chatId, messageId, text, buttons);
     return;
   }
 

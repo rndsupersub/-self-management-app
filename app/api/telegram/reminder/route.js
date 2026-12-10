@@ -13,8 +13,9 @@ import {
   buildReminderProyekMessage,
   todayStr as todayStrProyek
 } from "@/lib/telegramReminderProyek";
-import { sendTelegramWithButtons } from "@/lib/telegramData";
+import { sendTelegramWithButtonsVia } from "@/lib/telegramData";
 import { safeEqual } from "@/lib/telegramSecurity";
+import { getBotToken } from "@/lib/telegramBots";
 
 let adminApp = null;
 function getAdminApp() {
@@ -89,7 +90,13 @@ export async function POST(req) {
       // → key sebelumnya ketimpa dan reminder terkirim ulang tiap menit.
       const logPribadiHariIni = { ...((userData.reminderLog || {})[tanggal] || {}) };
 
-      if (remindersPribadi.length > 0) {
+      const tokenDaily = getBotToken("daily");
+      if (remindersPribadi.length > 0 && !tokenDaily) {
+        console.error(
+          "[reminder] TELEGRAM_DAILY_BOT_TOKEN belum diset. Reminder harian dilewati."
+        );
+      }
+      if (remindersPribadi.length > 0 && tokenDaily) {
         for (const rem of remindersPribadi) {
           try {
             // Pakai ID reminder (config), bukan ID item jadwal: tombol callback
@@ -100,7 +107,8 @@ export async function POST(req) {
               rem.lapis,
               rem.config,
               rem.jamMulai,
-              rem.deadline
+              rem.deadline,
+              tokenDaily
             );
             // Telegram bisa menolak pesan (chat diblokir, bot dihapus, dll).
             // Dulu hasil itu tetap dicatat "terkirim", jadi reminder hilang.
@@ -152,9 +160,20 @@ export async function POST(req) {
         // Cek apakah hari ini udah dikirim
         if (todayLog[rem.id]) continue;
 
+        // Tiap brand punya bot sendiri. Kalau token bot brand belum diset,
+        // reminder TIDAK ditandai terkirim supaya bisa dicoba lagi nanti.
+        const roleBot = rem.bot || "supersub";
+        const tokenBot = getBotToken(roleBot);
+        if (!tokenBot) {
+          console.error(
+            `[reminder proyek] Token bot ${roleBot} belum diset. Reminder ${rem.id} dilewati.`
+          );
+          continue;
+        }
+
         try {
           const { text, buttons } = buildReminderProyekMessage(rem);
-          const hasilKirim = await sendTelegramWithButtons(chatId, text, buttons);
+          const hasilKirim = await sendTelegramWithButtonsVia(tokenBot, chatId, text, buttons);
           if (hasilKirim && hasilKirim.ok === false) {
             console.error(
               `[reminder proyek] Telegram menolak pesan ${rem.id}:`,

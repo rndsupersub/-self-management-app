@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // scripts/telegram-setup.mjs
-// Satu perintah buat cek & daftarin webhook Telegram (nggak perlu curl manual).
+// Cek & daftarin webhook SEMUA bot Telegram sekaligus.
 //
-//   npm run telegram:setup                      # cek status webhook
+//   npm run telegram:setup                      # cek status semua bot
 //   npm run telegram:setup -- --url=https://domain-lo.com
 //   npm run telegram:setup -- --status
 //
-// Token & secret dibaca dari .env.local / environment. Nggak ada yang dicetak.
-// Secret token yang didaftarin ke Telegram SAMA dengan yang dipakai server
-// (lib/telegramSecurity.js): TELEGRAM_WEBHOOK_SECRET, atau turunan SHA-256
-// dari TELEGRAM_BOT_TOKEN kalau env itu kosong.
+// Token dibaca dari .env.local / environment. Nggak ada yang dicetak.
+// Secret token tiap bot diturunkan dari token bot itu (sama dengan
+// lib/telegramSecurity.js), jadi server dan Telegram selalu cocok.
 
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -36,45 +35,49 @@ if (existsSync(envFile)) {
   }
 }
 
+const BOTS = [
+  { role: "self", label: "Self Management", tokenEnv: "TELEGRAM_BOT_TOKEN", path: "/api/telegram" },
+  { role: "daily", label: "Daily Reminder", tokenEnv: "TELEGRAM_DAILY_BOT_TOKEN", path: "/api/telegram/daily" },
+  { role: "supersub", label: "Proyek Supersub", tokenEnv: "TELEGRAM_SUPERSUB_BOT_TOKEN", path: "/api/telegram/proyek/supersub" },
+  { role: "velqo", label: "Proyek Velqo", tokenEnv: "TELEGRAM_VELQO_BOT_TOKEN", path: "/api/telegram/proyek/velqo" },
+];
+
 const args = process.argv.slice(2);
 const argValue = (name) => {
   const found = args.find((a) => a.startsWith(`--${name}=`));
   return found ? found.slice(name.length + 3) : "";
 };
 
-const token = (env.TELEGRAM_BOT_TOKEN || "").trim();
 const statusOnly = args.includes("--status");
 
 function safeSecret(value) {
   return String(value || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 256);
 }
 
-function webhookSecret() {
+function webhookSecret(token) {
   const explicit = safeSecret(env.TELEGRAM_WEBHOOK_SECRET);
   if (explicit) return explicit;
   if (!token) return "";
   return createHash("sha256").update(`telegram-webhook:${token}`).digest("hex");
 }
 
-function webhookUrl() {
+function baseUrl() {
   const explicit = (argValue("url") || env.TELEGRAM_WEBHOOK_URL || "").trim();
   if (explicit) {
     const clean = explicit.replace(/\/+$/, "");
-    return clean.endsWith("/api/telegram") ? clean : `${clean}/api/telegram`;
+    return clean.endsWith("/api/telegram") ? clean.slice(0, -"api/telegram".length) : clean;
   }
-  const base = (
+  return (
     env.NEXT_PUBLIC_APP_URL ||
     env.NEXT_PUBLIC_SITE_URL ||
-    (env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "") ||
+    (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
     (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : "")
-  ).trim();
-  if (base) return `${base.replace(/\/+$/, "")}/api/telegram`;
-  return "";
+  )
+    .trim()
+    .replace(/\/+$/, "");
 }
 
-async function telegram(method, payload) {
+async function telegram(token, method, payload) {
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: payload ? "POST" : "GET",
     headers: payload ? { "Content-Type": "application/json" } : undefined,
@@ -96,58 +99,72 @@ function ringkas(info, expectedUrl) {
 }
 
 async function main() {
-  if (!token) {
-    console.error("✖ TELEGRAM_BOT_TOKEN belum ada di .env.local / environment.");
-    process.exit(1);
-  }
-  const secret = webhookSecret();
-  let url = webhookUrl();
+  const base = baseUrl();
+  let adaToken = false;
+  const hasil = [];
 
-  // Nggak ada URL di env? Pakai URL webhook yang sekarang terdaftar, jadi
-  // `npm run telegram:setup` tanpa argumen tetap bisa "perbaiki" webhook.
-  const infoAwal = await telegram("getWebhookInfo");
-  if (!infoAwal.ok) {
-    console.error("✖ getWebhookInfo gagal:", infoAwal.description);
-    process.exit(1);
-  }
-  const urlTerdaftar = infoAwal.result?.url || "";
-  const urlTarget = url || urlTerdaftar;
-
-  if (statusOnly) {
-    console.log("📡 Status webhook:");
-    console.log(JSON.stringify(ringkas(infoAwal.result, urlTarget), null, 2));
-    console.log(`🔑 Secret token siap dipakai: ${secret ? "ya" : "tidak"}`);
-    if (!urlTarget) {
-      console.log("\nℹ Webhook belum pernah didaftarkan. Jalankan:");
-      console.log("  npm run telegram:setup -- --url=https://domain-lo.com");
+  for (const bot of BOTS) {
+    const token = String(env[bot.tokenEnv] || "").trim();
+    if (!token) {
+      hasil.push({ role: bot.role, label: bot.label, aktif: false, tokenEnv: bot.tokenEnv });
+      continue;
     }
-    return;
+    adaToken = true;
+    const info = await telegram(token, "getWebhookInfo");
+    if (!info.ok) {
+      hasil.push({ role: bot.role, label: bot.label, aktif: true, error: info.description });
+      continue;
+    }
+    const expectedUrl = base ? `${base}${bot.path}` : "";
+    const urlTarget = expectedUrl || info.result?.url || "";
+
+    if (statusOnly || !urlTarget) {
+      hasil.push({
+        role: bot.role,
+        label: bot.label,
+        aktif: true,
+        ...ringkas(info.result, urlTarget),
+        secretSiap: !!webhookSecret(token),
+      });
+      continue;
+    }
+
+    const set = await telegram(token, "setWebhook", {
+      url: urlTarget,
+      secret_token: webhookSecret(token),
+      allowed_updates: ["message", "callback_query"],
+      drop_pending_updates: false,
+    });
+    const infoBaru = await telegram(token, "getWebhookInfo");
+    hasil.push({
+      role: bot.role,
+      label: bot.label,
+      aktif: true,
+      didaftarkan: set.ok,
+      error: set.ok ? null : set.description,
+      ...ringkas(infoBaru.result, urlTarget),
+    });
   }
 
-  if (!url) url = urlTerdaftar;
-  if (!url) {
-    console.error("✖ URL tujuan belum diketahui. Jalankan:");
-    console.error("  npm run telegram:setup -- --url=https://domain-lo.com");
+  if (!adaToken) {
+    console.error(
+      "✖ Belum ada token bot. Isi TELEGRAM_BOT_TOKEN (bot utama) minimal, lalu token bot lain sesuai kebutuhan."
+    );
     process.exit(1);
   }
 
-  const set = await telegram("setWebhook", {
-    url,
+  console.log(statusOnly ? "📡 Status webhook semua bot:" : "📡 Hasil setup webhook:");
+  console.log(JSON.stringify(hasil, null, 2));
 
-    secret_token: secret,
-    allowed_updates: ["message", "callback_query"],
-    drop_pending_updates: false,
-  });
-  if (!set.ok) {
-    console.error("✖ setWebhook gagal:", set.description);
-    process.exit(1);
+  const belum = hasil.filter((b) => !b.aktif);
+  if (belum.length > 0) {
+    console.log("\nℹ Bot yang belum diset (opsional kalau belum dipakai):");
+    belum.forEach((b) => console.log(`  - ${b.label}: isi ${b.tokenEnv}`));
   }
-  const info = await telegram("getWebhookInfo");
-  console.log("✅ Webhook terdaftar (dengan secret token).");
-  console.log(JSON.stringify(ringkas(info.result, url), null, 2));
-  console.log(
-    "\nℹ Pastikan server pakai token bot yang sama. Kalau TELEGRAM_WEBHOOK_SECRET diisi manual di server, nilainya harus sama dengan secret di atas (pakai env yang sama, jangan beda)."
-  );
+  if (!base) {
+    console.log("\nℹ URL publik belum diketahui. Jalankan:");
+    console.log("  npm run telegram:setup -- --url=https://domain-lo.com");
+  }
 }
 
 main().catch((err) => {

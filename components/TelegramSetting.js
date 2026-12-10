@@ -54,8 +54,14 @@ export default function TelegramSetting({ user }) {
         body: "{}",
       });
       const data = await res.json();
-      if (data.ok) setWebhookMsg({ type: "success", msg: "✅ Webhook aktif dan pakai secret token." });
-      else setWebhookMsg({ type: "error", msg: `❌ ${data.error || data.description || "Gagal daftarin webhook"}` });
+      const jumlahOk = (data.bots || []).filter((b) => b.ok).length;
+      if (jumlahOk > 0 && (!data.gagal || data.gagal.length === 0)) {
+        setWebhookMsg({ type: "success", msg: `✅ ${jumlahOk} webhook bot aktif dan pakai secret token.` });
+      } else if (jumlahOk > 0) {
+        setWebhookMsg({ type: "success", msg: `✅ ${jumlahOk} webhook aktif. Belum aktif: ${(data.gagal || []).join(", ")}.` });
+      } else {
+        setWebhookMsg({ type: "error", msg: `❌ ${data.error || data.description || "Gagal daftarin webhook"}` });
+      }
       await cekWebhook();
     } catch (e) {
       setWebhookMsg({ type: "error", msg: `❌ ${e.message}` });
@@ -109,7 +115,7 @@ export default function TelegramSetting({ user }) {
 
               <div className="space-y-3">
                 <div className="alert alert-info py-2">
-                  <span className="text-xs">Bot: <b>@self_manage_alfathan_bot</b></span>
+                  <span className="text-xs">Bot utama: <b>@{status?.username || "self_manage_alfathan_bot"}</b> · reminder ada di bot terpisah</span>
                 </div>
 
                 {!status && <p className="text-center text-xs text-gray-500"><span className="loading loading-spinner loading-sm"></span> Cek status...</p>}
@@ -155,40 +161,44 @@ export default function TelegramSetting({ user }) {
                   </>
                 )}
 
-                {/* STATUS WEBHOOK: tanpa ini bot bisa diam total tanpa kelihatan error di web. */}
+                {/* DAFTAR BOT: fitur dipisah per bot, semuanya bisa ada di satu channel. */}
                 <div className="border-t border-gray-200 pt-3">
-                  <div className="flex justify-between items-center mb-1">
-                    <p className="text-xs font-semibold text-gray-700 flex items-center gap-1"><RefreshCw size={12} /> Webhook Bot</p>
-                    {webhook && !webhook.error && (
-                      <span className={`text-[10px] px-2 py-0.5 rounded border ${
-                        webhook.terdaftar && webhook.cocok
-                          ? "bg-green-50 text-green-700 border-green-200"
-                          : webhook.terdaftar
-                          ? "bg-yellow-50 text-yellow-700 border-yellow-200"
-                          : "bg-red-50 text-error border-red-200"
-                      }`}>
-                        {webhook.terdaftar && webhook.cocok ? "Aktif" : webhook.terdaftar ? "URL Beda" : "Belum Aktif"}
-                      </span>
-                    )}
-                  </div>
+                  <p className="text-xs font-semibold text-gray-700 mb-1">🤖 Bot &amp; Channel</p>
+                  <p className="text-[10px] text-gray-500 mb-2">
+                    Buat satu channel Telegram, lalu tambahkan semua bot di bawah sebagai admin. Setting <code>TELEGRAM_CHANNEL_URL</code> supaya tombol channel muncul di bot.
+                  </p>
 
                   {webhook?.error && <p className="text-xs text-error">{webhook.error}</p>}
+                  {!webhook && <p className="text-xs text-gray-500"><span className="loading loading-spinner loading-xs"></span> Cek bot...</p>}
 
-                  {webhook && !webhook.error && (
-                    <div className="bg-base-200 p-2 rounded text-[11px] space-y-1">
-                      <p className="break-all"><b>URL:</b> {webhook.url || "(kosong)"}</p>
-                      {webhook.expectedUrl && webhook.url && webhook.url !== webhook.expectedUrl && (
-                        <p className="break-all text-yellow-700"><b>Harusnya:</b> {webhook.expectedUrl}</p>
-                      )}
-                      {webhook.lastErrorMessage && (
-                        <p className="text-error break-all"><b>Error terakhir:</b> {webhook.lastErrorMessage}</p>
-                      )}
-                      <p><b>Pending update:</b> {webhook.pendingUpdateCount ?? 0}</p>
-                    </div>
+                  <div className="space-y-1">
+                    {(webhook?.bots || []).map((b) => (
+                      <div key={b.role} className="flex items-center justify-between gap-2 bg-base-200 rounded px-2 py-1">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-medium truncate">{b.label}</p>
+                          <p className="text-[10px] text-gray-500 truncate">
+                            {b.username ? `@${b.username}` : b.tokenEnv}
+                          </p>
+                        </div>
+                        <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded border ${
+                          !b.aktif
+                            ? "bg-stone-100 text-stone-500 border-stone-300"
+                            : b.cocok
+                            ? "bg-green-50 text-green-700 border-green-200"
+                            : "bg-yellow-50 text-yellow-700 border-yellow-200"
+                        }`}>
+                          {!b.aktif ? "Token belum diset" : b.cocok ? "Aktif" : "Belum aktif"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {(webhook?.bots || []).some((b) => b.aktif && !b.cocok) && (
+                    <p className="text-[10px] text-yellow-700 mt-1">Klik tombol di bawah buat daftarin webhook bot yang belum aktif.</p>
                   )}
 
                   <button className="btn btn-outline btn-xs w-full mt-2 gap-1" onClick={perbaikiWebhook} disabled={webhookBusy}>
-                    {webhookBusy ? <span className="loading loading-spinner loading-xs" /> : <RefreshCw size={12} />} Aktifkan / Perbaiki Webhook
+                    {webhookBusy ? <span className="loading loading-spinner loading-xs" /> : <RefreshCw size={12} />} Aktifkan / Perbaiki Semua Webhook
                   </button>
                   <p className="text-[10px] text-gray-500 mt-1">Klik ini kalau bot nggak merespon. Webhook didaftarin ulang + secret token biar aman.</p>
                   {webhookMsg && <p className={`text-[11px] mt-1 ${webhookMsg.type === "success" ? "text-green-700" : "text-error"}`}>{webhookMsg.msg}</p>}
