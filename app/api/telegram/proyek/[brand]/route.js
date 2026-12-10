@@ -18,10 +18,12 @@ import {
   buildStatusProyekBrand,
 } from "@/lib/telegramReminderProyek";
 import { handleProyekCallback, settingsProyek } from "@/lib/telegramProyekAksi";
+import { buildJadwalProyekText } from "@/lib/telegramJadwalHariIni";
 
 function commandsBrand(brandLabel) {
   return [
     { command: "start", description: `Reminder proyek ${brandLabel}` },
+    { command: "jadwalhariini", description: `Jadwal ${brandLabel} hari ini` },
     { command: "reminder", description: `Status reminder ${brandLabel}` },
     { command: "pause", description: "Matikan reminder proyek" },
     { command: "resume", description: "Nyalakan reminder proyek" },
@@ -57,6 +59,7 @@ async function kirimBantuan(token, chatId, role, userData) {
     linked,
     ``,
     `<b>Command:</b>`,
+    `/jadwalhariini — kegiatan ${label} yang jatuh tempo hari ini`,
     `/reminder — status & ON/OFF`,
     `/pause — matikan reminder proyek`,
     `/resume — nyalakan reminder proyek`,
@@ -118,7 +121,7 @@ export async function POST(req, { params }) {
       await sendTelegramMessageVia(
         token,
         chatId,
-        `📋 Bot ini hanya untuk reminder proyek ${labelBrand(role)}. Ketik /help atau /reminder.`
+        `📋 Bot ini hanya untuk reminder proyek ${labelBrand(role)}. Ketik /help atau /jadwalhariini.`
       );
       return NextResponse.json({ ok: true });
     }
@@ -167,6 +170,11 @@ export async function POST(req, { params }) {
         chatId,
         "⚠️ Belum di-link.\n\nBuka web → Telegram → Generate Pairing Code, lalu kirim <code>/link KODE</code> ke bot ini."
       );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === "jadwalhariini" || command === "jadwal") {
+      await sendTelegramMessageVia(token, chatId, buildJadwalProyekText(userData, role));
       return NextResponse.json({ ok: true });
     }
 

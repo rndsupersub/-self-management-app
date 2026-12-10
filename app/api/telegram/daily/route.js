@@ -19,9 +19,11 @@ import {
   buildStatusReminderButtons,
 } from "@/lib/telegramReminder";
 import { handleReminderCallback } from "@/lib/telegramReminderAksi";
+import { buildJadwalHariIniText } from "@/lib/telegramJadwalHariIni";
 
 const COMMANDS = [
   { command: "start", description: "Mulai & status reminder" },
+  { command: "jadwalhariini", description: "Lihat jadwal hari ini" },
   { command: "reminder", description: "Status + atur reminder harian" },
   { command: "pause", description: "Matikan semua reminder harian" },
   { command: "resume", description: "Nyalakan semua reminder harian" },
@@ -53,6 +55,7 @@ async function kirimBantuan(token, chatId, userData) {
     linked,
     ``,
     `<b>Command:</b>`,
+    `/jadwalhariini — lihat jadwal hari ini`,
     `/reminder — status & ON/OFF reminder`,
     `/pause — matikan semua`,
     `/resume — nyalakan semua`,
@@ -109,7 +112,7 @@ export async function POST(req) {
       await sendTelegramMessageVia(
         token,
         chatId,
-        "🔔 Bot ini hanya untuk reminder harian. Ketik /help atau /reminder."
+        "🔔 Bot ini hanya untuk reminder harian. Ketik /help atau /jadwalhariini."
       );
       return NextResponse.json({ ok: true });
     }
@@ -158,6 +161,11 @@ export async function POST(req) {
         chatId,
         "⚠️ Belum di-link.\n\nBuka web → Telegram → Generate Pairing Code, lalu kirim <code>/link KODE</code> ke bot ini."
       );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === "jadwalhariini" || command === "jadwal") {
+      await sendTelegramMessageVia(token, chatId, buildJadwalHariIniText(userData));
       return NextResponse.json({ ok: true });
     }
 
