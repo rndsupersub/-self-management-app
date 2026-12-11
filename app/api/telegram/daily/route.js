@@ -21,8 +21,7 @@ import {
 import { handleReminderCallback } from "@/lib/telegramReminderAksi";
 import { buildJadwalHariIniText } from "@/lib/telegramJadwalHariIni";
 import {
-  buildTimeScheduleText,
-  buildTimeScheduleButtons,
+  buildTimeScheduleView,
   handleTimeScheduleCallback,
   prosesDraftTimeSchedule,
   mulaiTambahTimeSchedule,
@@ -183,12 +182,8 @@ export async function POST(req) {
     }
 
     if (command === "jadwalhariini" || command === "jadwal") {
-      await sendTelegramWithButtonsVia(
-        token,
-        chatId,
-        buildTimeScheduleText(userData, "daily"),
-        buildTimeScheduleButtons("bulanan")
-      );
+      const view = buildTimeScheduleView(userData, "daily", "bulanan");
+      await sendTelegramWithButtonsVia(token, chatId, view.text, view.buttons);
       return NextResponse.json({ ok: true });
     }
 

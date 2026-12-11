@@ -19,8 +19,7 @@ import {
 } from "@/lib/telegramReminderProyek";
 import { handleProyekCallback, settingsProyek } from "@/lib/telegramProyekAksi";
 import {
-  buildTimeScheduleText,
-  buildTimeScheduleButtons,
+  buildTimeScheduleView,
   handleTimeScheduleCallback,
   prosesDraftTimeSchedule,
   mulaiTambahTimeSchedule,
@@ -197,12 +196,8 @@ export async function POST(req, { params }) {
     }
 
     if (command === "jadwalhariini" || command === "jadwal") {
-      await sendTelegramWithButtonsVia(
-        token,
-        chatId,
-        buildTimeScheduleText(userData, role),
-        buildTimeScheduleButtons("bulanan")
-      );
+      const view = buildTimeScheduleView(userData, role, "bulanan");
+      await sendTelegramWithButtonsVia(token, chatId, view.text, view.buttons);
       return NextResponse.json({ ok: true });
     }
 
