@@ -20,10 +20,19 @@ import {
 } from "@/lib/telegramReminder";
 import { handleReminderCallback } from "@/lib/telegramReminderAksi";
 import { buildJadwalHariIniText } from "@/lib/telegramJadwalHariIni";
+import {
+  buildTimeScheduleText,
+  buildTimeScheduleButtons,
+  handleTimeScheduleCallback,
+  prosesDraftTimeSchedule,
+  mulaiTambahTimeSchedule,
+} from "@/lib/telegramTimeSchedule";
 
 const COMMANDS = [
   { command: "start", description: "Mulai & status reminder" },
-  { command: "jadwalhariini", description: "Lihat jadwal hari ini" },
+  { command: "jadwalhariini", description: "Time Schedule (bulanan s/d tahunan)" },
+  { command: "tambahjadwal", description: "Isi Time Schedule baru" },
+  { command: "jadwalpribadi", description: "Jadwal harian pribadi" },
   { command: "reminder", description: "Status + atur reminder harian" },
   { command: "pause", description: "Matikan semua reminder harian" },
   { command: "resume", description: "Nyalakan semua reminder harian" },
@@ -55,7 +64,9 @@ async function kirimBantuan(token, chatId, userData) {
     linked,
     ``,
     `<b>Command:</b>`,
-    `/jadwalhariini — lihat jadwal hari ini`,
+    `/jadwalhariini — Time Schedule (pilih bulanan/triwulan/semester/tahunan)`,
+    `/tambahjadwal — isi Time Schedule baru`,
+    `/jadwalpribadi — jadwal harian pribadi`,
     `/reminder — status & ON/OFF reminder`,
     `/pause — matikan semua`,
     `/resume — nyalakan semua`,
@@ -95,6 +106,17 @@ export async function POST(req) {
         await sendTelegramMessageVia(token, chatId, "⚠️ Belum di-link. Kirim /link KODE dari web.");
         return NextResponse.json({ ok: true });
       }
+      const ditanganiJadwal = await handleTimeScheduleCallback({
+        token,
+        firestore,
+        chatId,
+        messageId: message.message_id,
+        data: update.callback_query.data || "",
+        userData,
+        role: "daily",
+      });
+      if (ditanganiJadwal) return NextResponse.json({ ok: true });
+
       await handleReminderCallback({
         token,
         firestore,
@@ -108,16 +130,8 @@ export async function POST(req) {
 
     const text = update.message?.text || "";
     const parsed = parseCommand(text);
-    if (!parsed) {
-      await sendTelegramMessageVia(
-        token,
-        chatId,
-        "🔔 Bot ini hanya untuk reminder harian. Ketik /help atau /jadwalhariini."
-      );
-      return NextResponse.json({ ok: true });
-    }
-
-    const { command, payload } = parsed;
+    const command = parsed?.command || "";
+    const payload = parsed?.payload || "";
 
     if (command === "start" || command === "help") {
       await setBotCommands(COMMANDS, token);
@@ -164,7 +178,32 @@ export async function POST(req) {
       return NextResponse.json({ ok: true });
     }
 
+    if (await prosesDraftTimeSchedule({ token, firestore, chatId, text, userData, role: "daily" })) {
+      return NextResponse.json({ ok: true });
+    }
+
     if (command === "jadwalhariini" || command === "jadwal") {
+      await sendTelegramWithButtonsVia(
+        token,
+        chatId,
+        buildTimeScheduleText(userData, "daily"),
+        buildTimeScheduleButtons("bulanan")
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === "tambahjadwal") {
+      await mulaiTambahTimeSchedule({
+        token,
+        firestore,
+        chatId,
+        userData,
+        role: "daily",
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === "jadwalpribadi") {
       await sendTelegramMessageVia(token, chatId, buildJadwalHariIniText(userData));
       return NextResponse.json({ ok: true });
     }

@@ -43,3 +43,5 @@ next-env.d.ts
 
 # secrets (private key Google Cloud)
 secret/
+.vercel
+.env*

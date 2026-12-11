@@ -18,12 +18,19 @@ import {
   buildStatusProyekBrand,
 } from "@/lib/telegramReminderProyek";
 import { handleProyekCallback, settingsProyek } from "@/lib/telegramProyekAksi";
-import { buildJadwalProyekText } from "@/lib/telegramJadwalHariIni";
+import {
+  buildTimeScheduleText,
+  buildTimeScheduleButtons,
+  handleTimeScheduleCallback,
+  prosesDraftTimeSchedule,
+  mulaiTambahTimeSchedule,
+} from "@/lib/telegramTimeSchedule";
 
 function commandsBrand(brandLabel) {
   return [
     { command: "start", description: `Reminder proyek ${brandLabel}` },
-    { command: "jadwalhariini", description: `Jadwal ${brandLabel} hari ini` },
+    { command: "jadwalhariini", description: `Time Schedule ${brandLabel}` },
+    { command: "tambahjadwal", description: "Isi Time Schedule baru" },
     { command: "reminder", description: `Status reminder ${brandLabel}` },
     { command: "pause", description: "Matikan reminder proyek" },
     { command: "resume", description: "Nyalakan reminder proyek" },
@@ -59,7 +66,8 @@ async function kirimBantuan(token, chatId, role, userData) {
     linked,
     ``,
     `<b>Command:</b>`,
-    `/jadwalhariini — kegiatan ${label} yang jatuh tempo hari ini`,
+    `/jadwalhariini — Time Schedule ${label} (bulanan/triwulan/semester/tahunan)`,
+    `/tambahjadwal — isi Time Schedule baru`,
     `/reminder — status & ON/OFF`,
     `/pause — matikan reminder proyek`,
     `/resume — nyalakan reminder proyek`,
@@ -104,6 +112,17 @@ export async function POST(req, { params }) {
         await sendTelegramMessageVia(token, chatId, "⚠️ Belum di-link. Kirim /link KODE dari web.");
         return NextResponse.json({ ok: true });
       }
+      const ditanganiJadwal = await handleTimeScheduleCallback({
+        token,
+        firestore,
+        chatId,
+        messageId: message.message_id,
+        data: update.callback_query.data || "",
+        userData,
+        role,
+      });
+      if (ditanganiJadwal) return NextResponse.json({ ok: true });
+
       await handleProyekCallback({
         token,
         firestore,
@@ -173,8 +192,22 @@ export async function POST(req, { params }) {
       return NextResponse.json({ ok: true });
     }
 
+    if (await prosesDraftTimeSchedule({ token, firestore, chatId, text: update.message?.text || "", userData, role })) {
+      return NextResponse.json({ ok: true });
+    }
+
     if (command === "jadwalhariini" || command === "jadwal") {
-      await sendTelegramMessageVia(token, chatId, buildJadwalProyekText(userData, role));
+      await sendTelegramWithButtonsVia(
+        token,
+        chatId,
+        buildTimeScheduleText(userData, role),
+        buildTimeScheduleButtons("bulanan")
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === "tambahjadwal") {
+      await mulaiTambahTimeSchedule({ token, firestore, chatId, userData, role });
       return NextResponse.json({ ok: true });
     }
 
