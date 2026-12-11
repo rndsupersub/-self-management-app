@@ -39,6 +39,8 @@ export default function KalenderPekerjaan({
   kegiatanLain = [],
   brandId = "",
   brandNama = "",
+  // Geser tanggal langsung dari Gantt atau panel bentrok.
+  onGeserKegiatan = null,
 }) {
   // STATE TAMPILAN (KALENDER vs TIME SCHEDULE)
   const [viewMode, setViewMode] = useState("kalender");
@@ -60,6 +62,54 @@ export default function KalenderPekerjaan({
   const [filterSumber, setFilterSumber] = useState([]);
   const [filterKategori, setFilterKategori] = useState([]);
   const [filterVendor, setFilterVendor] = useState([]);
+  // Filter yang disimpan di browser, supaya kombinasi favorit bisa dipakai lagi.
+  const kunciFilter = `kalender-filter:${brandId || "umum"}`;
+  const [filterTersimpan, setFilterTersimpan] = useState(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const simpan = JSON.parse(localStorage.getItem(kunciFilter) || "[]");
+      return Array.isArray(simpan) ? simpan : [];
+    } catch (e) {
+      return [];
+    }
+  });
+  const [dragInfo, setDragInfo] = useState(null);
+
+  const simpanFilterSekarang = () => {
+    const nama = window.prompt("Nama tampilan filter:", `Filter ${filterTersimpan.length + 1}`);
+    if (!nama) return;
+    const baru = [
+      ...filterTersimpan.filter((f) => f.nama !== nama),
+      {
+        nama,
+        prioritas: filterPrioritas,
+        sumber: filterSumber,
+        kategori: filterKategori,
+        vendor: filterVendor,
+      },
+    ];
+    setFilterTersimpan(baru);
+    try {
+      localStorage.setItem(kunciFilter, JSON.stringify(baru));
+    } catch (e) {
+      // localStorage penuh atau dimatikan: filter tetap jalan di sesi ini.
+    }
+  };
+
+  const hapusFilterTersimpan = (nama) => {
+    const baru = filterTersimpan.filter((f) => f.nama !== nama);
+    setFilterTersimpan(baru);
+    try {
+      localStorage.setItem(kunciFilter, JSON.stringify(baru));
+    } catch (e) {}
+  };
+
+  const pakaiFilterTersimpan = (f) => {
+    setFilterPrioritas(f.prioritas || []);
+    setFilterSumber(f.sumber || []);
+    setFilterKategori(f.kategori || []);
+    setFilterVendor(f.vendor || []);
+  };
 
   const [formData, setFormData] = useState({
     judul: "",
@@ -393,6 +443,29 @@ export default function KalenderPekerjaan({
     return { bars, columns, totalDays };
   }, [currentMonth, timeRange, filteredKegiatan, viewMode]);
 
+  // Beban kerja per PIC di periode yang sedang dilihat.
+  const bebanPIC = useMemo(() => {
+    if (viewMode !== "timeschedule") return [];
+    const hariIni = getTanggalHariIniLokal();
+    const map = new Map();
+    timeScheduleData.bars.forEach((k) => {
+      const relasi = relasiVendorMap.get(k.id);
+      const info = infoPIC(relasi?.mode);
+      const nama = relasi?.vendor?.nama || (info ? `${info.emoji} ${info.label}` : "Belum ada PIC");
+      const item = map.get(nama) || { nama, aktif: 0, selesai: 0, telat: 0 };
+      if (k.status === "selesai") item.selesai += 1;
+      else {
+        item.aktif += 1;
+        const akhir = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
+        if (akhir && akhir < hariIni) item.telat += 1;
+      }
+      map.set(nama, item);
+    });
+    return [...map.values()]
+      .filter((x) => x.aktif > 0)
+      .sort((a, b) => b.aktif - a.aktif || a.nama.localeCompare(b.nama));
+  }, [viewMode, timeScheduleData, relasiVendorMap]);
+
 
   const semuaRingkasTertutup =
     timeScheduleData.bars.length > 0 &&
@@ -454,6 +527,21 @@ export default function KalenderPekerjaan({
             {(daftarPilihan(filterPrioritas).length > 0 || daftarPilihan(filterSumber).length > 0 || daftarPilihan(filterKategori).length > 0 || daftarPilihan(filterVendor).length > 0) && (
               <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => { setFilterPrioritas([]); setFilterSumber([]); setFilterKategori([]); setFilterVendor([]); }}><X size={14} /> Reset</button>
             )}
+            {(daftarPilihan(filterPrioritas).length > 0 || daftarPilihan(filterSumber).length > 0 || daftarPilihan(filterKategori).length > 0 || daftarPilihan(filterVendor).length > 0) && (
+              <button className="btn btn-ghost btn-xs text-gray-600" onClick={simpanFilterSekarang} title="Simpan kombinasi filter ini">
+                💾 Simpan filter
+              </button>
+            )}
+            {filterTersimpan.map((f) => (
+              <span key={f.nama} className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-0.5 text-[11px] text-stone-700">
+                <button type="button" onClick={() => pakaiFilterTersimpan(f)} className="hover:underline" title="Pakai filter ini">
+                  {f.nama}
+                </button>
+                <button type="button" onClick={() => hapusFilterTersimpan(f.nama)} className="text-stone-400 hover:text-error" title="Hapus filter">
+                  ×
+                </button>
+              </span>
+            ))}
             <div className="ml-auto flex items-center gap-1">
               {canEdit && (
                 <KelolaLabelKegiatan
@@ -485,8 +573,23 @@ export default function KalenderPekerjaan({
               {[...bentrokMap.entries()].slice(0, 5).map(([id, daftar]) => {
                 const keg = daftarSemuaKegiatan.find((x) => String(x.id) === String(id));
                 return (
-                  <li key={id}>
-                    • <strong>{keg?.judul || "Tanpa nama"}</strong> — {pesanBentrok(daftar, 2)}
+                  <li key={id} className="flex flex-wrap items-center gap-1.5">
+                    <span>• <strong>{keg?.judul || "Tanpa nama"}</strong> — {pesanBentrok(daftar, 2)}</span>
+                    {canEdit && onGeserKegiatan && keg?.id && (
+                      <span className="inline-flex gap-1" data-html2canvas-ignore="true">
+                        <button type="button" className="btn btn-xs btn-ghost px-1 py-0 h-auto text-[10px] text-amber-800" onClick={() => onGeserKegiatan(keg.id, 1)}>
+                          +1 hari
+                        </button>
+                        <button type="button" className="btn btn-xs btn-ghost px-1 py-0 h-auto text-[10px] text-amber-800" onClick={() => onGeserKegiatan(keg.id, 7)}>
+                          +7 hari
+                        </button>
+                        {onEditKegiatan && (
+                          <button type="button" className="btn btn-xs btn-ghost px-1 py-0 h-auto text-[10px] text-amber-800" onClick={() => onEditKegiatan(keg)}>
+                            Ubah
+                          </button>
+                        )}
+                      </span>
+                    )}
                   </li>
                 );
               })}
@@ -612,7 +715,50 @@ export default function KalenderPekerjaan({
           )}
 
           {viewMode === 'timeschedule' && (
-            <div className="overflow-x-auto pb-4 animate-fade-in">
+            <div className="md:hidden space-y-2 pb-4 animate-fade-in">
+              <p className="text-[11px] text-gray-500">Tampilan kartu untuk layar kecil.</p>
+              {timeScheduleData.bars.length === 0 ? (
+                <p className="text-sm text-center py-6 text-gray-500 italic">Tidak ada kegiatan di periode ini.</p>
+              ) : (
+                timeScheduleData.bars.map((k) => {
+                  const info = infoPIC(relasiVendorMap.get(k.id)?.mode);
+                  const vendor = relasiVendorMap.get(k.id)?.vendor;
+                  return (
+                    <div
+                      key={k.id}
+                      className="rounded border border-gray-200 bg-white p-3"
+                      onClick={() => onClickKegiatan(k.id)}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className={`text-sm font-semibold ${k.status === "selesai" ? "line-through text-gray-400" : "text-gray-800"}`}>
+                          {k.judul}
+                          {bentrokMap.has(k.id) && <span className="ml-1 text-amber-600">⚠️</span>}
+                        </p>
+                        {canEdit && (
+                          <button
+                            className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center ${k.status === "selesai" ? "bg-green-500 text-white" : "bg-gray-200 text-gray-600"}`}
+                            onClick={(e) => { e.stopPropagation(); onToggleStatusKegiatan(k.id); }}
+                            title={k.status === "selesai" ? "Tandai belum selesai" : "Tandai selesai"}
+                          >
+                            {k.status === "selesai" ? <CheckCircle2 size={13} /> : <Circle size={13} />}
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11px] text-gray-500">
+                        {formatTanggalRange(k.tanggalMulai || k.tanggal, k.tanggalSelesai || k.tanggal)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-gray-500">
+                        👤 {vendor?.nama || (info ? `${info.emoji} ${info.label}` : "Belum ada PIC")}
+                      </p>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {viewMode === 'timeschedule' && (
+            <div className="hidden md:block overflow-x-auto pb-4 animate-fade-in">
               <div className="min-w-[1000px]">
                 <div className="flex border-b border-gray-300 mb-2 pb-1">
                   <div className="w-[320px] shrink-0 font-bold text-gray-700 text-sm px-2">Nama Kegiatan</div>
@@ -699,13 +845,29 @@ export default function KalenderPekerjaan({
                             </div>
                             
                             <div 
-                              className={`absolute top-1 bottom-1 rounded shadow-sm text-[10px] text-white flex items-center px-1.5 truncate z-10 ${style.isCustom ? '' : style.bg}`}
+                              className={`absolute top-1 bottom-1 rounded shadow-sm text-[10px] text-white flex items-center px-1.5 truncate z-10 ${style.isCustom ? '' : style.bg} ${canEdit && onGeserKegiatan ? "cursor-grab active:cursor-grabbing" : ""}`}
                               style={{ 
                                 left: `${k.leftPct}%`, 
                                 width: `${k.widthPct}%`,
                                 ...(style.isCustom ? style.inlineStyle : {})
                               }}
-                              title={`${k.judul} (${k.tanggalMulai} - ${k.tanggalSelesai})`}
+                              title={`${k.judul} (${k.tanggalMulai} - ${k.tanggalSelesai})${canEdit && onGeserKegiatan ? " — tarik batang untuk geser tanggal" : ""}`}
+                              draggable={Boolean(canEdit && onGeserKegiatan)}
+                              onDragStart={(e) => {
+                                if (!canEdit || !onGeserKegiatan) return;
+                                const rect = e.currentTarget.parentElement?.getBoundingClientRect();
+                                setDragInfo({ id: k.id, x: e.clientX, lebar: rect?.width || 1 });
+                              }}
+                              onDragEnd={(e) => {
+                                if (!dragInfo || dragInfo.id !== k.id || !onGeserKegiatan) {
+                                  setDragInfo(null);
+                                  return;
+                                }
+                                const perHari = dragInfo.lebar / Math.max(1, timeScheduleData.totalDays);
+                                const hari = Math.round((e.clientX - dragInfo.x) / perHari);
+                                setDragInfo(null);
+                                if (hari !== 0) onGeserKegiatan(k.id, hari);
+                              }}
                             >
                               {k.judul}
                             </div>
@@ -715,6 +877,28 @@ export default function KalenderPekerjaan({
                     })
                   )}
                 </div>
+
+                {bebanPIC.length > 0 && (
+                  <div className="mt-6 rounded border border-gray-200 bg-white p-3">
+                    <h4 className="text-xs font-bold text-gray-700 mb-2">👥 Beban Kerja per PIC</h4>
+                    <div className="space-y-1.5">
+                      {bebanPIC.map((pic) => {
+                        const maks = bebanPIC[0]?.aktif || 1;
+                        return (
+                          <div key={pic.nama} className="flex items-center gap-2 text-[11px]">
+                            <span className="w-40 shrink-0 truncate text-gray-700" title={pic.nama}>{pic.nama}</span>
+                            <div className="flex-1 h-2 rounded bg-gray-100 overflow-hidden">
+                              <div className="h-full rounded bg-stone-500" style={{ width: `${Math.max(8, (pic.aktif / maks) * 100)}%` }} />
+                            </div>
+                            <span className="shrink-0 text-gray-600">{pic.aktif} aktif</span>
+                            {pic.telat > 0 && <span className="shrink-0 text-red-600">⚠️ {pic.telat} telat</span>}
+                            {pic.selesai > 0 && <span className="shrink-0 text-green-700">✅ {pic.selesai}</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-8">
                   <div className="flex flex-wrap justify-between items-center gap-2 mb-2" data-html2canvas-ignore="true">

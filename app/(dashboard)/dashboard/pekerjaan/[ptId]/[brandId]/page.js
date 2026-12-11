@@ -1,7 +1,7 @@
 // app/(dashboard)/dashboard/pekerjaan/[ptId]/[brandId]/page.js
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
@@ -45,6 +45,9 @@ export default function BrandPage() {
   const [confirmHapusBrand, setConfirmHapusBrand] = useState(false);
   const [activeTab, setActiveTab] = useState("kalender");
   const [selectedVendorId, setSelectedVendorId] = useState(null);
+  // Undo di web: simpan data sebelum perubahan, tampilkan tombol urungkan.
+  const [undoInfo, setUndoInfo] = useState(null);
+  const undoTimer = useRef(null);
 
   const router = useRouter();
   const params = useParams();
@@ -135,9 +138,38 @@ export default function BrandPage() {
 
   // Edit kegiatan sekarang cuma punya satu pintu: halaman detail (?edit=1).
 
+  const tampilkanUndo = (label, dataLama) => {
+    setUndoInfo({ label, data: dataLama });
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndoInfo(null), 12000);
+  };
+
+  const batalkanPerubahan = async () => {
+    if (!undoInfo?.data) return;
+    const data = undoInfo.data;
+    setUndoInfo(null);
+    await simpanKeFirestore(data);
+  };
+
+  const geserTanggal = (tanggal, hari) => {
+    if (!tanggal) return tanggal;
+    const d = new Date(`${tanggal}T00:00:00`);
+    d.setDate(d.getDate() + hari);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  const handleGeserKegiatan = async (kegId, hari) => {
+    const sebelum = pekerjaan;
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).map((k) => k.id === kegId ? { ...k, tanggalMulai: geserTanggal(k.tanggalMulai || k.tanggal, hari), tanggalSelesai: geserTanggal(k.tanggalSelesai || k.tanggal || k.tanggalMulai, hari), tanggal: geserTanggal(k.tanggal || k.tanggalMulai, hari), updatedAt: new Date().toISOString() } : k) } : b) } : p);
+    await simpanKeFirestore(updated);
+    tampilkanUndo(`Tanggal kegiatan digeser ${hari > 0 ? "+" : ""}${hari} hari.`, sebelum);
+  };
+
   const handleToggleStatusKegiatan = async (kegId) => {
+    const sebelum = pekerjaan;
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).map((k) => k.id === kegId ? { ...k, status: k.status === "selesai" ? "belum" : "selesai", updatedAt: new Date().toISOString() } : k) } : b) } : p);
     await simpanKeFirestore(updated);
+    tampilkanUndo("Status kegiatan diubah.", sebelum);
   };
 
   const handleHapusKegiatan = async (kegId) => {
@@ -162,8 +194,10 @@ export default function BrandPage() {
       }
     }
 
+    const sebelum = pekerjaan;
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).filter((k) => k.id !== kegId) } : b) } : p);
     await simpanKeFirestore(updated);
+    tampilkanUndo("Kegiatan dihapus.", sebelum);
   };
 
   const handleSimpanNamaBrand = async () => {
@@ -349,6 +383,7 @@ export default function BrandPage() {
             onEditKegiatan={(keg) => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}/${keg.id}?${ownerParam ? `owner=${ownerParam}&` : ""}edit=1`)}
             onDeleteKegiatan={handleHapusKegiatan}
             onToggleStatusKegiatan={handleToggleStatusKegiatan}
+            onGeserKegiatan={handleGeserKegiatan}
             vendorList={vendorList}
             onBukaVendor={(id) => { setActiveTab("vendor"); setSelectedVendorId(id); }}
             prioritasList={prioritasList} 
@@ -402,6 +437,18 @@ export default function BrandPage() {
           />
         )}
       </div>
+
+      {undoInfo && (
+        <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full border border-stone-700 bg-stone-900 px-4 py-2 text-xs text-white shadow-lg" data-html2canvas-ignore="true">
+          {undoInfo.label}
+          <button className="ml-3 font-semibold text-amber-300 hover:underline" onClick={batalkanPerubahan}>
+            ↩️ Urungkan
+          </button>
+          <button className="ml-2 text-stone-400 hover:text-white" onClick={() => setUndoInfo(null)} title="Tutup">
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }

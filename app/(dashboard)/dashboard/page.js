@@ -8,6 +8,7 @@ import { auth, db } from "@/lib/firebase";
 import { deleteField, doc, getDoc, setDoc } from "firebase/firestore";
 import Schedule from "@/components/Schedule";
 import RingkasanKeuangan from "@/components/RingkasanKeuangan";
+import FokusProyek from "@/components/FokusProyek";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/lib/defaultData";
 import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } from "@/lib/jadwalData";
@@ -406,6 +407,11 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+
+      <FokusProyek
+        pekerjaan={userData?.pekerjaan || []}
+        bisnisBrands={userData?.bisnisBrands || []}
+      />
 
       <Schedule
         jadwalUser={jadwalUser}
