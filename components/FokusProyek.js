@@ -1,16 +1,14 @@
 // components/FokusProyek.js
 // Ringkasan jadwal proyek di dashboard utama: apa yang sedang berjalan,
 // apa yang telat, apa yang mulai besok, dan apa yang baru selesai.
-// Data tetap dipisah per PT dan per brand, seperti prinsip website:
-// Supersub dan Velqo tidak dicampur, brand baru otomatis dapat pilihan sendiri.
-// Sumber data sama dengan Time Schedule brand (pekerjaan + bisnis).
+// Bertingkat seperti prinsip website: Pekerjaan / Bisnis → PT → brand.
+// Supersub dan Velqo tidak dicampur, dan PT/brand baru otomatis ikut muncul.
 "use client";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Briefcase, ArrowRight } from "lucide-react";
 
-const SEMUA = "semua";
 const KUNCI_SIMPAN = "fokus-jadwal-lingkup";
 
 function hariIni() {
@@ -45,17 +43,29 @@ const BAGIAN = [
   { id: "selesai", judul: "Baru Selesai", emoji: "✅", warna: "text-stone-600 bg-stone-100 border-stone-200" },
 ];
 
+const AWAL = { jalur: "pekerjaan", ptId: null, brandId: null };
+
+function bacaPilihan() {
+  if (typeof window === "undefined") return AWAL;
+  try {
+    const simpan = window.localStorage.getItem(KUNCI_SIMPAN);
+    if (!simpan) return AWAL;
+    const isi = JSON.parse(simpan);
+    if (!isi || typeof isi !== "object") return AWAL;
+    return {
+      jalur: isi.jalur === "bisnis" ? "bisnis" : "pekerjaan",
+      ptId: typeof isi.ptId === "string" ? isi.ptId : null,
+      brandId: typeof isi.brandId === "string" ? isi.brandId : null,
+    };
+  } catch {
+    return AWAL;
+  }
+}
+
 export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
   const router = useRouter();
-  // Pilihan tersimpan dibaca sekali saat komponen dibuat, tanpa effect.
-  const [lingkup, setLingkup] = useState(() => {
-    if (typeof window === "undefined") return SEMUA;
-    try {
-      return window.localStorage.getItem(KUNCI_SIMPAN) || SEMUA;
-    } catch {
-      return SEMUA;
-    }
-  });
+  // Pilihan bertingkat, tersimpan di perangkat ini seperti filter kalender.
+  const [pilihan, setPilihan] = useState(bacaPilihan);
 
   const kegiatan = useMemo(() => {
     const hasil = [];
@@ -66,6 +76,8 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
             ...keg,
             lingkupId: `brand:${pt.id}:${brand.id}`,
             ptId: pt.id,
+            brandId: brand.id,
+            jalur: "pekerjaan",
             lokasi: `${labelPt(pt.nama)} · ${brand.nama}`,
             href: `/dashboard/pekerjaan/${pt.id}/${brand.id}`,
           });
@@ -78,6 +90,8 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
           ...keg,
           lingkupId: `bisnis:${brand.id}`,
           ptId: null,
+          brandId: brand.id,
+          jalur: "bisnis",
           lokasi: `Bisnis ${brand.nama}`,
           href: `/dashboard/bisnis/${brand.id}`,
         });
@@ -86,44 +100,34 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
     return hasil;
   }, [pekerjaan, bisnisBrands]);
 
-  // Daftar pilihan: tiap PT (semua brandnya) dan tiap brand (pekerjaan + bisnis).
-  const opsi = useMemo(() => {
-    const hasil = [];
-    (pekerjaan || []).forEach((pt) => {
-      hasil.push({ id: `pt:${pt.id}`, label: labelPt(pt.nama), sub: "Semua brand" });
-      (pt.brands || []).forEach((brand) => {
-        hasil.push({ id: `brand:${pt.id}:${brand.id}`, label: brand.nama, sub: labelPt(pt.nama) });
-      });
-    });
-    (bisnisBrands || []).forEach((brand) => {
-      hasil.push({ id: `bisnis:${brand.id}`, label: brand.nama, sub: "Bisnis" });
-    });
-    return hasil;
-  }, [pekerjaan, bisnisBrands]);
+  // Pilihan yang PT/brandnya sudah dihapus kembali ke tingkat di atasnya.
+  const ptAktif = (pekerjaan || []).find((pt) => pt.id === pilihan.ptId) || null;
+  const jalur = pilihan.jalur;
+  const ptId = jalur === "pekerjaan" && ptAktif ? ptAktif.id : null;
+  const brandList = jalur === "pekerjaan" ? (ptAktif?.brands || []) : (bisnisBrands || []);
+  const brandAktif = brandList.some((b) => b.id === pilihan.brandId) ? pilihan.brandId : null;
 
-  const pilihLingkup = (id) => {
-    setLingkup(id);
+  const simpanPilihan = (baru) => {
+    setPilihan(baru);
     try {
-      window.localStorage.setItem(KUNCI_SIMPAN, id);
+      window.localStorage.setItem(KUNCI_SIMPAN, JSON.stringify(baru));
     } catch {
-      // abaikan
+      // localStorage bisa diblokir; pilihan tetap jalan di sesi ini.
     }
   };
 
-  // Pilihan lama yang PT/brandnya sudah dihapus kembali ke Semua.
-  const lingkupAktif = lingkup === SEMUA || opsi.some((o) => o.id === lingkup) ? lingkup : SEMUA;
-  const terpilih = opsi.find((o) => o.id === lingkupAktif);
+  const pilihJalur = (baru) => simpanPilihan({ jalur: baru, ptId: null, brandId: null });
+  const pilihPt = (id) => simpanPilihan({ jalur: "pekerjaan", ptId: id, brandId: null });
+  const pilihBrand = (id) => simpanPilihan({ ...pilihan, jalur, ptId, brandId: id });
 
-  const tersaring = useMemo(() => {
-    if (lingkupAktif === SEMUA) return kegiatan;
-    if (lingkupAktif.startsWith("pt:")) {
-      const ptId = lingkupAktif.slice(3);
-      return kegiatan.filter((k) => k.ptId === ptId);
-    }
-    return kegiatan.filter((k) => k.lingkupId === lingkupAktif);
-  }, [kegiatan, lingkupAktif]);
+  const tersaring = kegiatan.filter((k) => {
+    if (k.jalur !== jalur) return false;
+    if (jalur === "pekerjaan" && ptId && k.ptId !== ptId) return false;
+    if (brandAktif && k.brandId !== brandAktif) return false;
+    return true;
+  });
 
-  const kelompok = useMemo(() => {
+  const kelompok = (() => {
     const today = hariIni();
     const besok = geser(today, 1);
     const hasil = { berjalan: [], telat: [], besok: [], selesai: [] };
@@ -148,10 +152,20 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
       );
     });
     return hasil;
-  }, [tersaring]);
+  })();
 
   const totalAktif = tersaring.filter((k) => k.status !== "selesai").length;
-  const pisahBrand = lingkupAktif === SEMUA || lingkupAktif.startsWith("pt:");
+  // Label brand hanya perlu saat lebih dari satu brand tampil bersamaan.
+  const brandTampil = new Set(tersaring.map((k) => k.lingkupId));
+  const pisahBrand = brandTampil.size > 1;
+
+  const keterangan = [
+    jalur === "pekerjaan" ? "Pekerjaan" : "Bisnis",
+    jalur === "pekerjaan" ? (ptAktif ? labelPt(ptAktif.nama) : "Semua PT") : null,
+    brandAktif ? brandList.find((b) => b.id === brandAktif)?.nama : "Semua brand",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   if (kegiatan.length === 0) {
     return (
@@ -172,6 +186,18 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
     );
   }
 
+  const tombolLingkup = (aktif, label, onClick, judul) => (
+    <button
+      key={label}
+      type="button"
+      title={judul}
+      className={`btn btn-xs shrink-0 ${aktif ? "btn-neutral" : "btn-ghost text-gray-600"}`}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -180,8 +206,7 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
             <Briefcase size={16} /> Fokus Jadwal Proyek
           </h2>
           <p className="text-xs text-gray-500">
-            {terpilih ? `${terpilih.sub} · ${terpilih.label}` : "Semua PT dan brand"} · {totalAktif} kegiatan aktif ·{" "}
-            {kelompok.selesai.length} selesai 7 hari terakhir
+            {keterangan} · {totalAktif} kegiatan aktif · {kelompok.selesai.length} selesai 7 hari terakhir
           </p>
         </div>
         <div className="flex gap-2" data-html2canvas-ignore="true">
@@ -194,27 +219,31 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
         </div>
       </div>
 
-      {/* Pemisah PT dan brand. Pilihan tersimpan di perangkat ini. */}
+      {/* Tingkat 1: Pekerjaan atau Bisnis. */}
       <div className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto pb-1" data-html2canvas-ignore="true">
-        <button
-          type="button"
-          className={`btn btn-xs shrink-0 ${lingkupAktif === SEMUA ? "btn-neutral" : "btn-ghost text-gray-600"}`}
-          onClick={() => pilihLingkup(SEMUA)}
-        >
-          Semua
-        </button>
-        {opsi.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            title={o.sub}
-            className={`btn btn-xs shrink-0 ${lingkupAktif === o.id ? "btn-neutral" : "btn-ghost text-gray-600"}`}
-            onClick={() => pilihLingkup(o.id)}
-          >
-            {o.label}
-          </button>
-        ))}
+        {tombolLingkup(jalur === "pekerjaan", "🏢 Pekerjaan", () => pilihJalur("pekerjaan"), "Jadwal PT dan brand pekerjaan")}
+        {tombolLingkup(jalur === "bisnis", "💼 Bisnis", () => pilihJalur("bisnis"), "Jadwal brand bisnis")}
       </div>
+
+      {/* Tingkat 2: PT di dalam Pekerjaan. */}
+      {jalur === "pekerjaan" && (pekerjaan || []).length > 0 && (
+        <div className="-mx-1 mt-1.5 flex gap-1.5 overflow-x-auto pb-1" data-html2canvas-ignore="true">
+          {tombolLingkup(!ptAktif, "Semua PT", () => pilihJalur("pekerjaan"), "Semua PT dan brand")}
+          {(pekerjaan || []).map((pt) =>
+            tombolLingkup(ptAktif?.id === pt.id, labelPt(pt.nama), () => pilihPt(pt.id), `Brand di ${labelPt(pt.nama)}`)
+          )}
+        </div>
+      )}
+
+      {/* Tingkat 3: brand. Pilih satu, atau "Semua brand" untuk keduanya. */}
+      {((jalur === "pekerjaan" && ptAktif) || (jalur === "bisnis" && brandList.length > 0)) && (
+        <div className="-mx-1 mt-1.5 flex gap-1.5 overflow-x-auto pb-1" data-html2canvas-ignore="true">
+          {tombolLingkup(!brandAktif, "Semua brand", () => pilihBrand(null), "Tampilkan semua brand")}
+          {brandList.map((brand) =>
+            tombolLingkup(brandAktif === brand.id, brand.nama, () => pilihBrand(brand.id), `Jadwal ${brand.nama}`)
+          )}
+        </div>
+      )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {BAGIAN.map((bagian) => {
