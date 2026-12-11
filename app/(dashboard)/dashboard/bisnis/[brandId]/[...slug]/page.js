@@ -244,6 +244,13 @@ export default function BisnisDetailKegiatanPage() {
         onDelete={handleDeleteKegiatan}
         onToggleStatus={handleToggleStatus}
         onUpdateSections={handleUpdateSections}
+        daftarKegiatan={(brand?.kegiatan || []).map((k) => ({
+          ...k,
+          brandId: brand?.id,
+          brandNama: brand?.nama,
+        }))}
+        brandId={brandId}
+        brandNama={brand?.nama || ""}
       />
     </div>
   );

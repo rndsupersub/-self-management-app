@@ -16,6 +16,8 @@ import {
 import { sendTelegramWithButtonsVia } from "@/lib/telegramData";
 import { safeEqual } from "@/lib/telegramSecurity";
 import { getBotToken } from "@/lib/telegramBots";
+import { buildRingkasanMingguan, buildRekapBulanan } from "@/lib/telegramRingkasan";
+import { syncUserToSheets } from "@/lib/sheetsSync";
 
 let adminApp = null;
 function getAdminApp() {
@@ -62,6 +64,7 @@ export async function POST(req) {
     const firestore = getFirestore(admin);
     const sekarang = nowHHMM();
     const tanggal = todayStr();
+    const menitSekarang = Number(sekarang.slice(0, 2)) * 60 + Number(sekarang.slice(3, 5));
 
     console.log(`[reminder] Cek reminder jam ${sekarang}, tanggal ${tanggal}`);
 
@@ -200,6 +203,97 @@ export async function POST(req) {
           },
           { merge: true }
         );
+      }
+
+      // ==========================================
+      // 3. RINGKASAN OTOMATIS + BACKUP HARIAN
+      // ==========================================
+      const tokenRingkas = getBotToken("daily");
+      const hariAngka = new Date(`${tanggal}T00:00:00`).getDay(); // 1 = Senin
+      const logRingkas = { ...(userData.ringkasanLog || {}) };
+
+      // Ringkasan mingguan: Senin 07:00–07:09 WIB.
+      if (
+        tokenRingkas &&
+        hariAngka === 1 &&
+        menitSekarang >= 420 &&
+        menitSekarang < 430 &&
+        logRingkas.mingguan !== tanggal
+      ) {
+        try {
+          const hasil = await sendTelegramWithButtonsVia(
+            tokenRingkas,
+            chatId,
+            buildRingkasanMingguan(userData, tanggal),
+            [[{ text: "📊 Time Schedule", callback_data: "proyek_ts|bulanan" }]]
+          );
+          if (!(hasil && hasil.ok === false)) {
+            logRingkas.mingguan = tanggal;
+            await firestore.collection("users").doc(userDoc.id).set(
+              { ringkasanLog: logRingkas },
+              { merge: true }
+            );
+          }
+        } catch (err) {
+          console.error("[ringkasan mingguan] Gagal kirim:", err.message);
+        }
+      }
+
+      // Rekap bulanan: tanggal 1, 07:00–07:09 WIB. Sekalian sinkron ke Sheets.
+      if (
+        tokenRingkas &&
+        tanggal.slice(8, 10) === "01" &&
+        menitSekarang >= 420 &&
+        menitSekarang < 430 &&
+        logRingkas.bulanan !== tanggal.slice(0, 7)
+      ) {
+        try {
+          let catatanSheets = "";
+          try {
+            await syncUserToSheets(userData);
+            catatanSheets = "\n📗 Rekap juga sudah dikirim ke Google Sheets.";
+          } catch (err) {
+            console.error("[rekap bulanan] Sync Sheets gagal:", err.message);
+          }
+          const teks = `${buildRekapBulanan(userData, tanggal)}${catatanSheets}`;
+          const hasil = await sendTelegramWithButtonsVia(
+            tokenRingkas,
+            chatId,
+            teks.slice(0, 4000),
+            [[{ text: "🌐 Buka Laporan di Web", url: process.env.NEXT_PUBLIC_APP_URL || "https://self-management-app-rho.vercel.app" }]]
+          );
+          if (!(hasil && hasil.ok === false)) {
+            logRingkas.bulanan = tanggal.slice(0, 7);
+            await firestore.collection("users").doc(userDoc.id).set(
+              { ringkasanLog: logRingkas },
+              { merge: true }
+            );
+          }
+        } catch (err) {
+          console.error("[rekap bulanan] Gagal kirim:", err.message);
+        }
+      }
+
+      // Backup harian Time Schedule: 02:00–02:09 WIB.
+      if (menitSekarang >= 120 && menitSekarang < 130 && userData.backupLog !== tanggal) {
+        try {
+          await firestore
+            .collection("users")
+            .doc(userDoc.id)
+            .collection("backupJadwal")
+            .doc(tanggal)
+            .set({
+              at: new Date().toISOString(),
+              pekerjaan: userData.pekerjaan || [],
+              bisnisBrands: userData.bisnisBrands || [],
+            });
+          await firestore.collection("users").doc(userDoc.id).set(
+            { backupLog: tanggal },
+            { merge: true }
+          );
+        } catch (err) {
+          console.error("[backup] Gagal simpan backup:", err.message);
+        }
       }
 
       results.push({ 

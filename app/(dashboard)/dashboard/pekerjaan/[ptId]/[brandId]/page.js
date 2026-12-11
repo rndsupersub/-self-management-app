@@ -250,6 +250,10 @@ export default function BrandPage() {
 
   const vendorList = brand.vendorList || [];
   const selectedVendor = selectedVendorId ? vendorList.find((v) => v.id === selectedVendorId) : null;
+  // Kegiatan semua brand di PT ini, buat cek bentrok PIC / brand.
+  const semuaKegiatanPt = (pt.brands || []).flatMap((b) =>
+    (b.kegiatan || []).map((k) => ({ ...k, brandId: b.id, brandNama: b.nama }))
+  );
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -336,6 +340,9 @@ export default function BrandPage() {
         {activeTab === "kalender" && (
           <KalenderPekerjaan 
             kegiatan={brand.kegiatan || []} 
+            kegiatanLain={semuaKegiatanPt}
+            brandId={brand.id}
+            brandNama={brand.nama}
             canEdit={akses.canEdit}
             onAdd={handleTambahKegiatan} 
             onClickKegiatan={(id) => router.push(`/dashboard/pekerjaan/${ptId}/${brandId}/${id}${ownerQuery}`)}

@@ -20,6 +20,7 @@ import {
   normalisasiModeTanpaVendor,
   infoPIC,
 } from "@/lib/kegiatanVendor";
+import { cariBentrok, pesanBentrok } from "@/lib/bentrokJadwal";
 
 function formDariKegiatan(keg) {
   const { mulai, selesai } = rentangKegiatan(keg);
@@ -71,6 +72,10 @@ export default function DetailKegiatan({
   onToggleStatus,
   onUpdateSections,
   canEdit = true,
+  // Kegiatan lain di brand yang sama, buat cek bentrok jadwal.
+  daftarKegiatan = [],
+  brandId = "",
+  brandNama = "",
 }) {
   // ?edit=1 dari tombol pensil di list → langsung buka mode edit.
   // Dibaca sekali saat mount (halaman ini cuma render setelah data Firestore siap).
@@ -82,6 +87,8 @@ export default function DetailKegiatan({
   const [form, setForm] = useState(() => formDariKegiatan(kegiatan));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Bentrok jadwal tetap boleh disimpan, tapi harus dikonfirmasi sekali.
+  const [konfirmasiBentrok, setKonfirmasiBentrok] = useState(false);
 
   const [formTambah, setFormTambah] = useState({});
   const [editCatatan, setEditCatatan] = useState(null);
@@ -141,12 +148,14 @@ export default function DetailKegiatan({
   const mulaiEdit = () => {
     setForm(formDariKegiatan(kegiatan));
     setError("");
+    setKonfirmasiBentrok(false);
     setIsEditing(true);
   };
 
   const batalEdit = () => {
     setForm(formDariKegiatan(kegiatan));
     setError("");
+    setKonfirmasiBentrok(false);
     setIsEditing(false);
   };
 
@@ -162,6 +171,31 @@ export default function DetailKegiatan({
     const tanggalSelesai = form.tanggalSelesai || form.tanggalMulai;
     if (tanggalSelesai < form.tanggalMulai) {
       setError("Tanggal selesai nggak boleh sebelum tanggal mulai.");
+      return;
+    }
+
+    // Cek bentrok: brand sama atau PIC sama di tanggal yang tumpang tindih.
+    const bentrok = cariBentrok(
+      {
+        id: kegiatan.id,
+        judul: form.judul,
+        tanggalMulai: form.tanggalMulai,
+        tanggalSelesai,
+        brandId,
+        brandNama,
+        vendorId: form.vendorMode === "manual" ? form.vendorId || "" : "",
+        vendorMode:
+          form.vendorMode === "manual"
+            ? "manual"
+            : normalisasiModeTanpaVendor(form.vendorMode) || "otomatis",
+      },
+      daftarKegiatan
+    );
+    if (bentrok.length > 0 && !konfirmasiBentrok) {
+      setKonfirmasiBentrok(true);
+      setError(
+        `⚠️ Bentrok jadwal dengan: ${pesanBentrok(bentrok)}. Tekan Simpan sekali lagi kalau tetap mau disimpan.`
+      );
       return;
     }
 
@@ -184,6 +218,7 @@ export default function DetailKegiatan({
         tanggal: form.tanggalMulai,
       });
       setError("");
+      setKonfirmasiBentrok(false);
       setIsEditing(false);
     } catch (e) {
       setError("Gagal nyimpen: " + (e?.message || "coba lagi."));

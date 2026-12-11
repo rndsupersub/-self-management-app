@@ -85,6 +85,17 @@ export default function DetailKegiatanPage() {
     return brand?.kegiatan?.find((k) => k.id === kegId) || null;
   }, [pekerjaan, ptId, brandId, kegId]);
 
+  // Kegiatan lain di brand ini, buat cek bentrok jadwal saat edit.
+  const daftarKegiatanBrand = useMemo(() => {
+    const pt = pekerjaan.find((p) => p.id === ptId);
+    const brand = pt?.brands?.find((b) => b.id === brandId);
+    return (brand?.kegiatan || []).map((k) => ({
+      ...k,
+      brandId: brand?.id,
+      brandNama: brand?.nama,
+    }));
+  }, [pekerjaan, ptId, brandId]);
+
   // ========== SIMPAN KE FIRESTORE ==========
   const simpanKeFirestore = async (updatedPekerjaan) => {
     if (!akses.canEdit) {
@@ -306,6 +317,9 @@ export default function DetailKegiatanPage() {
           onDelete={handleDelete}
           onToggleStatus={handleToggleStatus}
           onUpdateSections={handleUpdateSections}
+          daftarKegiatan={daftarKegiatanBrand}
+          brandId={brandId}
+          brandNama={daftarKegiatanBrand[0]?.brandNama || ""}
         />
       </div>
     </div>

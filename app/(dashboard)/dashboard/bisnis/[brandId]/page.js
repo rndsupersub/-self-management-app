@@ -154,6 +154,10 @@ export default function BisnisBrandPage() {
 
   const vendorList = brand.vendorList || [];
   const selectedVendor = selectedVendorId ? vendorList.find((v) => v.id === selectedVendorId) : null;
+  // Kegiatan semua brand bisnis, buat cek bentrok PIC / brand.
+  const semuaKegiatanBisnis = (brands || []).flatMap((b) =>
+    (b.kegiatan || []).map((k) => ({ ...k, brandId: b.id, brandNama: b.nama }))
+  );
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -212,6 +216,9 @@ export default function BisnisBrandPage() {
           <>
             <KalenderPekerjaan 
               kegiatan={brand.kegiatan || []} 
+              kegiatanLain={semuaKegiatanBisnis}
+              brandId={brand.id}
+              brandNama={brand.nama}
               onAdd={handleTambahKegiatan} 
               onClickKegiatan={(id) => router.push(`/dashboard/bisnis/${brandId}/${id}`)} 
               onEditKegiatan={(keg) => router.push(`/dashboard/bisnis/${brandId}/${keg.id}?edit=1`)}

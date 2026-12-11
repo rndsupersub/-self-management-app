@@ -11,6 +11,7 @@ import { cocokPilihan, daftarPilihan } from "@/lib/filterMulti";
 import { getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import { cariSaranVendorKegiatanSemua, vendorEfektifKegiatan, PIC_TANPA_VENDOR, MODE_PIC_TANPA_VENDOR, normalisasiModeTanpaVendor, adalahModeTanpaVendor, infoPIC } from "@/lib/kegiatanVendor";
+import { cariBentrok, hitungBentrokSemua, pesanBentrok } from "@/lib/bentrokJadwal";
 
 // Nilai filter khusus untuk kegiatan yang tidak dihubungkan ke vendor.
 // Tiap peran (R&D / belum ada PIC / produksi sendiri) punya nilai sendiri
@@ -34,6 +35,10 @@ export default function KalenderPekerjaan({
   onUpdatePrioritasList,
   onUpdateSumberList,
   canEdit = true,
+  // Data tambahan buat deteksi bentrok: kegiatan brand ini + brand lain.
+  kegiatanLain = [],
+  brandId = "",
+  brandNama = "",
 }) {
   // STATE TAMPILAN (KALENDER vs TIME SCHEDULE)
   const [viewMode, setViewMode] = useState("kalender");
@@ -99,6 +104,44 @@ export default function KalenderPekerjaan({
       return true;
     });
   }, [kegiatan, filterPrioritas, filterSumber, filterKategori, filterVendor, relasiVendorMap]);
+
+  // ========== DETEKSI BENTROK JADWAL ==========
+  // Brand sama atau PIC sama di tanggal yang tumpang tindih.
+  const daftarSemuaKegiatan = useMemo(
+    () => [
+      ...kegiatan.map((k) => ({ ...k, brandId, brandNama })),
+      ...(kegiatanLain || []),
+    ],
+    [kegiatan, kegiatanLain, brandId, brandNama]
+  );
+
+  const bentrokMap = useMemo(
+    () => hitungBentrokSemua(daftarSemuaKegiatan),
+    [daftarSemuaKegiatan]
+  );
+
+  const bentrokForm = useMemo(() => {
+    if (!showForm || !selectStart) return [];
+    const awal = selectStart < (selectEnd || selectStart) ? selectStart : (selectEnd || selectStart);
+    const akhir = selectStart < (selectEnd || selectStart) ? (selectEnd || selectStart) : selectStart;
+    const mode =
+      formData.vendorMode === "manual" && formData.vendorId
+        ? "manual"
+        : normalisasiModeTanpaVendor(formData.vendorMode) || "otomatis";
+    return cariBentrok(
+      {
+        id: "__baru__",
+        judul: formData.judul,
+        tanggalMulai: awal,
+        tanggalSelesai: akhir,
+        brandId,
+        brandNama,
+        vendorId: mode === "manual" ? formData.vendorId : "",
+        vendorMode: mode,
+      },
+      daftarSemuaKegiatan
+    );
+  }, [showForm, selectStart, selectEnd, formData, daftarSemuaKegiatan, brandId, brandNama]);
 
   // --- LOGIKA KALENDER GRID ---
   const generateCalendar = () => {
@@ -431,6 +474,28 @@ export default function KalenderPekerjaan({
         </div>
       </div>
 
+      {bentrokMap.size > 0 && (
+        <div className="alert alert-warning py-2 text-xs mb-3 flex items-start gap-2" data-html2canvas-ignore="true">
+          <Info size={14} className="shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold">
+              ⚠️ {bentrokMap.size} kegiatan bentrok jadwal (brand atau PIC sama di tanggal yang sama).
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {[...bentrokMap.entries()].slice(0, 5).map(([id, daftar]) => {
+                const keg = daftarSemuaKegiatan.find((x) => String(x.id) === String(id));
+                return (
+                  <li key={id}>
+                    • <strong>{keg?.judul || "Tanpa nama"}</strong> — {pesanBentrok(daftar, 2)}
+                  </li>
+                );
+              })}
+            </ul>
+            {bentrokMap.size > 5 && <p>…dan {bentrokMap.size - 5} kegiatan lain.</p>}
+          </div>
+        </div>
+      )}
+
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <div className="flex justify-center mb-4" data-html2canvas-ignore="true">
@@ -587,6 +652,7 @@ export default function KalenderPekerjaan({
                                    style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
                                  >
                                    {k.judul}
+                                   {bentrokMap.has(k.id) && <span className="text-amber-600"> ⚠️</span>}
                                  </span>
                                  {chipVendor(k) && <div className="mt-0.5">{chipVendor(k)}</div>}
                                  {saran && (
@@ -681,7 +747,12 @@ export default function KalenderPekerjaan({
                       return (
                         <div key={k.id} className={`flex items-start gap-3 p-3 rounded border ${tertutup ? "bg-gray-50 border-dashed border-gray-300 opacity-60" : "bg-gray-50 border-gray-200"}`}>
                           <div className="flex-1">
-                            <p className={`text-sm font-semibold text-gray-800 ${k.status === "selesai" ? "line-through opacity-60" : ""}`}>{k.judul}</p>
+                            <p className={`text-sm font-semibold text-gray-800 ${k.status === "selesai" ? "line-through opacity-60" : ""}`}>
+                              {k.judul}
+                              {bentrokMap.has(k.id) && (
+                                <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(k.id))}>⚠️ bentrok</span>
+                              )}
+                            </p>
                             <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(mulai, selesai)}</p>
                             {chipVendor(k) && <div className="mt-1">{chipVendor(k)}</div>}
                             {saran && (
@@ -722,6 +793,13 @@ export default function KalenderPekerjaan({
             <div className="bg-stone-100 rounded p-2 mb-3 border border-stone-200">
               <p className="text-xs text-stone-700 font-semibold flex items-center gap-1"><Calendar size={14} /> {formatTanggalRange(selectStart, selectEnd || selectStart)}</p>
             </div>
+            {bentrokForm.length > 0 && (
+              <div className="alert alert-warning py-2 text-xs mb-3">
+                ⚠️ <strong>Bentrok jadwal</strong> dengan: {pesanBentrok(bentrokForm)}
+                <br />
+                PIC atau brand sama di tanggal yang tumpang tindih.
+              </div>
+            )}
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">Judul Kegiatan</label>
@@ -816,7 +894,12 @@ export default function KalenderPekerjaan({
                       <div className="flex items-start gap-3">
                         <div className={`w-1 self-stretch rounded ${style.isCustom ? "" : style.bg}`} style={style.isCustom ? style.inlineStyle : {}} />
                         <div>
-                          <p className={`text-sm font-semibold text-gray-800 ${keg.status === "selesai" ? "line-through opacity-60" : ""}`}>{keg.judul}</p>
+                          <p className={`text-sm font-semibold text-gray-800 ${keg.status === "selesai" ? "line-through opacity-60" : ""}`}>
+                            {keg.judul}
+                            {bentrokMap.has(keg.id) && (
+                              <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(keg.id))}>⚠️ bentrok</span>
+                            )}
+                          </p>
                           <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(mulai, selesai)}</p>
                           <div className="flex flex-wrap gap-1 mt-1">
                             <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(kategoriData?.warna || "gray")}`}>{kategoriData?.label || keg.kategori}</span>

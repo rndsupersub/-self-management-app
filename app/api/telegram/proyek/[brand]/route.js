@@ -20,15 +20,19 @@ import {
 import { handleProyekCallback, settingsProyek } from "@/lib/telegramProyekAksi";
 import {
   buildTimeScheduleView,
+  buildHasilCari,
   handleTimeScheduleCallback,
   prosesDraftTimeSchedule,
+  prosesAksiCepat,
   mulaiTambahTimeSchedule,
 } from "@/lib/telegramTimeSchedule";
+import { suaraSiap, pesanSuaraBelumAktif, transkripsiSuara } from "@/lib/telegramSuara";
 
 function commandsBrand(brandLabel) {
   return [
     { command: "start", description: `Reminder proyek ${brandLabel}` },
     { command: "jadwalhariini", description: `Time Schedule ${brandLabel}` },
+    { command: "cari", description: "Cari kegiatan" },
     { command: "tambahjadwal", description: "Isi Time Schedule baru" },
     { command: "reminder", description: `Status reminder ${brandLabel}` },
     { command: "pause", description: "Matikan reminder proyek" },
@@ -134,17 +138,9 @@ export async function POST(req, { params }) {
       return NextResponse.json({ ok: true });
     }
 
+    // Teks bebas boleh masuk: wizard time schedule dan pencarian pakai teks.
     const parsed = parseCommand(update.message?.text || "");
-    if (!parsed) {
-      await sendTelegramMessageVia(
-        token,
-        chatId,
-        `📋 Bot ini hanya untuk reminder proyek ${labelBrand(role)}. Ketik /help atau /jadwalhariini.`
-      );
-      return NextResponse.json({ ok: true });
-    }
-
-    const { command, payload } = parsed;
+    const { command = "", payload = "" } = parsed || {};
 
     if (command === "start" || command === "help") {
       await setBotCommands(commandsBrand(labelBrand(role)), token);
@@ -191,7 +187,53 @@ export async function POST(req, { params }) {
       return NextResponse.json({ ok: true });
     }
 
-    if (await prosesDraftTimeSchedule({ token, firestore, chatId, text: update.message?.text || "", userData, role })) {
+    // Foto dengan caption atau voice note: "selesai controlling" / "hapus rapat".
+    const foto = update.message?.photo;
+    const suara = update.message?.voice || update.message?.audio;
+    if (foto || suara) {
+      let isiAksi = String(update.message?.caption || "").trim();
+      if (!isiAksi && suara) {
+        if (!suaraSiap()) {
+          await sendTelegramMessageVia(token, chatId, pesanSuaraBelumAktif());
+          return NextResponse.json({ ok: true });
+        }
+        const transkrip = await transkripsiSuara(token, suara.file_id);
+        if (!transkrip.ok) {
+          await sendTelegramMessageVia(
+            token,
+            chatId,
+            "⚠️ Suaranya belum bisa dibaca. Coba kirim foto dengan caption, atau ketik langsung: <code>selesai controlling</code>."
+          );
+          return NextResponse.json({ ok: true });
+        }
+        isiAksi = transkrip.teks;
+      }
+      if (!isiAksi) {
+        await sendTelegramMessageVia(
+          token,
+          chatId,
+          "📷 Kirim foto dengan caption, contoh: <code>Selesai controlling produksi</code> atau <code>Hapus rapat vendor</code>."
+        );
+        return NextResponse.json({ ok: true });
+      }
+      const ditangani = await prosesAksiCepat({ token, firestore, chatId, userData, role, teks: isiAksi });
+      if (!ditangani) {
+        await sendTelegramMessageVia(
+          token,
+          chatId,
+          "⚠️ Caption belum kebaca. Contoh: <code>Selesai controlling produksi</code> atau <code>Hapus rapat vendor</code>."
+        );
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    const teksMasuk = update.message?.text || "";
+    if (await prosesDraftTimeSchedule({ token, firestore, chatId, text: teksMasuk, userData, role })) {
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === "cari") {
+      await sendTelegramMessageVia(token, chatId, buildHasilCari(userData, role, payload));
       return NextResponse.json({ ok: true });
     }
 
@@ -225,6 +267,11 @@ export async function POST(req, { params }) {
           ? "▶️ <b>Reminder proyek dinyalakan.</b>"
           : "⏸️ <b>Reminder proyek dimatikan.</b>"
       );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (!command && String(teksMasuk || "").trim()) {
+      await sendTelegramMessageVia(token, chatId, buildHasilCari(userData, role, teksMasuk));
       return NextResponse.json({ ok: true });
     }
 

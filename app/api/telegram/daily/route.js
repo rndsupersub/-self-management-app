@@ -22,15 +22,19 @@ import { handleReminderCallback } from "@/lib/telegramReminderAksi";
 import { buildJadwalHariIniText } from "@/lib/telegramJadwalHariIni";
 import {
   buildTimeScheduleView,
+  buildHasilCari,
   handleTimeScheduleCallback,
   prosesDraftTimeSchedule,
+  prosesAksiCepat,
   mulaiTambahTimeSchedule,
 } from "@/lib/telegramTimeSchedule";
+import { suaraSiap, pesanSuaraBelumAktif, transkripsiSuara } from "@/lib/telegramSuara";
 
 const COMMANDS = [
   { command: "start", description: "Mulai & status reminder" },
   { command: "jadwalhariini", description: "Time Schedule (bulanan s/d tahunan)" },
   { command: "tambahjadwal", description: "Isi Time Schedule baru" },
+  { command: "cari", description: "Cari kegiatan di Time Schedule" },
   { command: "jadwalpribadi", description: "Jadwal harian pribadi" },
   { command: "reminder", description: "Status + atur reminder harian" },
   { command: "pause", description: "Matikan semua reminder harian" },
@@ -177,7 +181,59 @@ export async function POST(req) {
       return NextResponse.json({ ok: true });
     }
 
+    // Foto dengan caption atau voice note: "selesai controlling" / "hapus rapat".
+    const foto = update.message?.photo;
+    const suara = update.message?.voice || update.message?.audio;
+    if (foto || suara) {
+      let isiAksi = String(update.message?.caption || "").trim();
+      if (!isiAksi && suara) {
+        if (!suaraSiap()) {
+          await sendTelegramMessageVia(token, chatId, pesanSuaraBelumAktif());
+          return NextResponse.json({ ok: true });
+        }
+        const transkrip = await transkripsiSuara(token, suara.file_id);
+        if (!transkrip.ok) {
+          await sendTelegramMessageVia(
+            token,
+            chatId,
+            "⚠️ Suaranya belum bisa dibaca. Coba kirim foto dengan caption, atau ketik langsung: <code>selesai controlling</code>."
+          );
+          return NextResponse.json({ ok: true });
+        }
+        isiAksi = transkrip.teks;
+      }
+      if (!isiAksi) {
+        await sendTelegramMessageVia(
+          token,
+          chatId,
+          "📷 Kirim foto dengan caption, contoh: <code>Selesai controlling produksi</code> atau <code>Hapus rapat vendor</code>."
+        );
+        return NextResponse.json({ ok: true });
+      }
+      const ditangani = await prosesAksiCepat({
+        token,
+        firestore,
+        chatId,
+        userData,
+        role: "daily",
+        teks: isiAksi,
+      });
+      if (!ditangani) {
+        await sendTelegramMessageVia(
+          token,
+          chatId,
+          "⚠️ Caption belum kebaca. Contoh: <code>Selesai controlling produksi</code> atau <code>Hapus rapat vendor</code>."
+        );
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     if (await prosesDraftTimeSchedule({ token, firestore, chatId, text, userData, role: "daily" })) {
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === "cari") {
+      await sendTelegramMessageVia(token, chatId, buildHasilCari(userData, "daily", payload));
       return NextResponse.json({ ok: true });
     }
 
@@ -230,6 +286,12 @@ export async function POST(req) {
           ? "▶️ <b>Semua reminder harian dinyalakan.</b>"
           : "⏸️ <b>Semua reminder harian dimatikan.</b>"
       );
+      return NextResponse.json({ ok: true });
+    }
+
+    // Teks bebas = cari kegiatan. Lebih cepat daripada harus ingat command.
+    if (!command && String(text || "").trim()) {
+      await sendTelegramMessageVia(token, chatId, buildHasilCari(userData, "daily", text));
       return NextResponse.json({ ok: true });
     }
 
