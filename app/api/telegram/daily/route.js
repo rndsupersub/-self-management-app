@@ -29,6 +29,19 @@ import {
   mulaiTambahTimeSchedule,
 } from "@/lib/telegramTimeSchedule";
 import { suaraSiap, pesanSuaraBelumAktif, transkripsiSuara } from "@/lib/telegramSuara";
+import {
+  putuskanPesanGrup,
+  idPengirim,
+  namaPengirim,
+  aktifkanGrup,
+  usernameBotUntukMention,
+} from "@/lib/telegramGrup";
+import {
+  jawabPertanyaan,
+  sapaanGrup,
+  bantuanGrup,
+  belumPahamGrup,
+} from "@/lib/telegramTanyaJawab";
 
 const COMMANDS = [
   { command: "start", description: "Mulai & status reminder" },
@@ -100,7 +113,12 @@ export async function POST(req) {
 
     const chatId = message.chat.id;
     const firestore = getDb();
-    const user = await resolveUser(firestore, chatId);
+    // Di grup, user dicari dari ID pengirim. Reminder tetap ke chat pribadi.
+    const pengirim = idPengirim(update);
+    const keputusan = await putuskanPesanGrup({ firestore, update, role: "daily", chatId });
+    if (keputusan.grup && !keputusan.balas) return NextResponse.json({ ok: true });
+
+    const user = await resolveUser(firestore, keputusan.grup ? pengirim : chatId);
     const userData = user ? { ...user.data, _uid: user.uid } : null;
 
     if (update.callback_query) {
@@ -131,18 +149,42 @@ export async function POST(req) {
       return NextResponse.json({ ok: true });
     }
 
-    const text = update.message?.text || "";
+    const text = keputusan.teks || "";
     const parsed = parseCommand(text);
     const command = parsed?.command || "";
     const payload = parsed?.payload || "";
 
+    // Dipanggil tanpa pertanyaan: sapa dulu, lalu buka sesi 30 menit.
+    if (keputusan.grup && !command && !String(text).trim()) {
+      await aktifkanGrup(firestore, chatId, {
+        namaGrup: message.chat?.title || "",
+        uid: userData?._uid || "",
+      });
+      await sendTelegramMessageVia(token, chatId, sapaanGrup("daily", namaPengirim(update)));
+      return NextResponse.json({ ok: true });
+    }
+
     if (command === "start" || command === "help") {
+      if (keputusan.grup && !payload) {
+        const username = await usernameBotUntukMention("daily");
+        await aktifkanGrup(firestore, chatId, {
+          namaGrup: message.chat?.title || "",
+          uid: userData?._uid || "",
+        });
+        await sendTelegramMessageVia(token, chatId, bantuanGrup("daily", username));
+        return NextResponse.json({ ok: true });
+      }
       await setBotCommands(COMMANDS, token);
       if (payload) {
-        const hasil = await linkTelegramChat(firestore, chatId, payload, message.from || message.chat);
+        const hasil = await linkTelegramChat(
+          firestore,
+          keputusan.grup ? pengirim : chatId,
+          payload,
+          message.from || message.chat
+        );
         if (hasil.status === "ok") {
           await sendTelegramMessageVia(token, chatId, "✅ <b>Berhasil di-link!</b> Semua bot langsung aktif.");
-          const userBaru = await resolveUser(firestore, chatId);
+          const userBaru = await resolveUser(firestore, keputusan.grup ? pengirim : chatId);
           const dataBaru = userBaru ? { ...userBaru.data, _uid: userBaru.uid } : null;
           await kirimBantuan(token, chatId, dataBaru);
         } else if (hasil.status === "expired") {
@@ -161,7 +203,13 @@ export async function POST(req) {
         await sendTelegramMessageVia(token, chatId, "⚠️ Format: <code>/link KODE</code>");
         return NextResponse.json({ ok: true });
       }
-      const hasil = await linkTelegramChat(firestore, chatId, payload, message.from || message.chat);
+      // Di grup tetap simpan ID pribadi pengirim, bukan ID grup.
+      const hasil = await linkTelegramChat(
+        firestore,
+        keputusan.grup ? pengirim : chatId,
+        payload,
+        message.from || message.chat
+      );
       if (hasil.status === "ok") {
         await sendTelegramMessageVia(token, chatId, "✅ <b>Berhasil di-link!</b>");
       } else if (hasil.status === "expired") {
@@ -289,8 +337,29 @@ export async function POST(req) {
       return NextResponse.json({ ok: true });
     }
 
-    // Teks bebas = cari kegiatan. Lebih cepat daripada harus ingat command.
+    // Teks bebas: tanya-jawab dulu (jadwal hari ini, terlewat, berapa hari
+    // lagi, PIC, vendor), lalu pencarian biasa kalau tidak dikenali.
     if (!command && String(text || "").trim()) {
+      const jawab = jawabPertanyaan({
+        userData,
+        role: "daily",
+        teks: text,
+        nama: namaPengirim(update),
+      });
+      if (jawab) {
+        await sendTelegramMessageVia(token, chatId, jawab.text);
+        if (keputusan.grup) {
+          await aktifkanGrup(firestore, chatId, {
+            namaGrup: message.chat?.title || "",
+            uid: userData._uid,
+          });
+        }
+        return NextResponse.json({ ok: true });
+      }
+      if (keputusan.grup) {
+        await sendTelegramMessageVia(token, chatId, belumPahamGrup("daily"));
+        return NextResponse.json({ ok: true });
+      }
       await sendTelegramMessageVia(token, chatId, buildHasilCari(userData, "daily", text));
       return NextResponse.json({ ok: true });
     }

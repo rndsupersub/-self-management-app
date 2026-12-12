@@ -27,6 +27,19 @@ import {
   mulaiTambahTimeSchedule,
 } from "@/lib/telegramTimeSchedule";
 import { suaraSiap, pesanSuaraBelumAktif, transkripsiSuara } from "@/lib/telegramSuara";
+import {
+  putuskanPesanGrup,
+  idPengirim,
+  namaPengirim,
+  aktifkanGrup,
+  usernameBotUntukMention,
+} from "@/lib/telegramGrup";
+import {
+  jawabPertanyaan,
+  sapaanGrup,
+  bantuanGrup,
+  belumPahamGrup,
+} from "@/lib/telegramTanyaJawab";
 
 function commandsBrand(brandLabel) {
   return [
@@ -106,7 +119,12 @@ export async function POST(req, { params }) {
 
     const chatId = message.chat.id;
     const firestore = getDb();
-    const user = await resolveUser(firestore, chatId);
+    // Di grup, user dicari dari ID pengirim. Reminder tetap ke chat pribadi.
+    const pengirim = idPengirim(update);
+    const keputusan = await putuskanPesanGrup({ firestore, update, role, chatId });
+    if (keputusan.grup && !keputusan.balas) return NextResponse.json({ ok: true });
+
+    const user = await resolveUser(firestore, keputusan.grup ? pengirim : chatId);
     const userData = user ? { ...user.data, _uid: user.uid } : null;
 
     if (update.callback_query) {
@@ -139,16 +157,41 @@ export async function POST(req, { params }) {
     }
 
     // Teks bebas boleh masuk: wizard time schedule dan pencarian pakai teks.
-    const parsed = parseCommand(update.message?.text || "");
+    const teksMasuk = keputusan.teks || "";
+    const parsed = parseCommand(teksMasuk);
     const { command = "", payload = "" } = parsed || {};
 
+    // Dipanggil tanpa pertanyaan: sapa dulu, lalu buka sesi 30 menit.
+    if (keputusan.grup && !command && !String(teksMasuk).trim()) {
+      await aktifkanGrup(firestore, chatId, {
+        namaGrup: message.chat?.title || "",
+        uid: userData?._uid || "",
+      });
+      await sendTelegramMessageVia(token, chatId, sapaanGrup(role, namaPengirim(update)));
+      return NextResponse.json({ ok: true });
+    }
+
     if (command === "start" || command === "help") {
+      if (keputusan.grup && !payload) {
+        const username = await usernameBotUntukMention(role);
+        await aktifkanGrup(firestore, chatId, {
+          namaGrup: message.chat?.title || "",
+          uid: userData?._uid || "",
+        });
+        await sendTelegramMessageVia(token, chatId, bantuanGrup(role, username));
+        return NextResponse.json({ ok: true });
+      }
       await setBotCommands(commandsBrand(labelBrand(role)), token);
       if (payload) {
-        const hasil = await linkTelegramChat(firestore, chatId, payload, message.from || message.chat);
+        const hasil = await linkTelegramChat(
+          firestore,
+          keputusan.grup ? pengirim : chatId,
+          payload,
+          message.from || message.chat
+        );
         if (hasil.status === "ok") {
           await sendTelegramMessageVia(token, chatId, "✅ <b>Berhasil di-link!</b> Semua bot langsung aktif.");
-          const userBaru = await resolveUser(firestore, chatId);
+          const userBaru = await resolveUser(firestore, keputusan.grup ? pengirim : chatId);
           const dataBaru = userBaru ? { ...userBaru.data, _uid: userBaru.uid } : null;
           await kirimBantuan(token, chatId, role, dataBaru);
         } else if (hasil.status === "expired") {
@@ -167,7 +210,12 @@ export async function POST(req, { params }) {
         await sendTelegramMessageVia(token, chatId, "⚠️ Format: <code>/link KODE</code>");
         return NextResponse.json({ ok: true });
       }
-      const hasil = await linkTelegramChat(firestore, chatId, payload, message.from || message.chat);
+      const hasil = await linkTelegramChat(
+        firestore,
+        keputusan.grup ? pengirim : chatId,
+        payload,
+        message.from || message.chat
+      );
       if (hasil.status === "ok") {
         await sendTelegramMessageVia(token, chatId, "✅ <b>Berhasil di-link!</b>");
       } else if (hasil.status === "expired") {
@@ -227,8 +275,8 @@ export async function POST(req, { params }) {
       return NextResponse.json({ ok: true });
     }
 
-    const teksMasuk = update.message?.text || "";
-    if (await prosesDraftTimeSchedule({ token, firestore, chatId, text: teksMasuk, userData, role })) {
+    const teksBersih = keputusan.teks || "";
+    if (await prosesDraftTimeSchedule({ token, firestore, chatId, text: teksBersih, userData, role })) {
       return NextResponse.json({ ok: true });
     }
 
@@ -271,6 +319,26 @@ export async function POST(req, { params }) {
     }
 
     if (!command && String(teksMasuk || "").trim()) {
+      const jawab = jawabPertanyaan({
+        userData,
+        role,
+        teks: teksMasuk,
+        nama: namaPengirim(update),
+      });
+      if (jawab) {
+        await sendTelegramMessageVia(token, chatId, jawab.text);
+        if (keputusan.grup) {
+          await aktifkanGrup(firestore, chatId, {
+            namaGrup: message.chat?.title || "",
+            uid: userData._uid,
+          });
+        }
+        return NextResponse.json({ ok: true });
+      }
+      if (keputusan.grup) {
+        await sendTelegramMessageVia(token, chatId, belumPahamGrup(role));
+        return NextResponse.json({ ok: true });
+      }
       await sendTelegramMessageVia(token, chatId, buildHasilCari(userData, role, teksMasuk));
       return NextResponse.json({ ok: true });
     }

@@ -197,6 +197,14 @@ export default function TelegramSetting({ user }) {
                     <p className="text-[10px] text-yellow-700 mt-1">Klik tombol di bawah buat daftarin webhook bot yang belum aktif.</p>
                   )}
 
+                  <div className="mt-2 bg-base-200 p-2 rounded text-[10px] text-gray-600 space-y-1">
+                    <p className="font-semibold text-gray-700">👥 Pakai di grup</p>
+                    <p>1. BotFather → /setprivacy → pilih bot → <b>Disable</b>, lalu keluarkan &amp; masukkan ulang bot ke grup.</p>
+                    <p>2. Tambahkan bot ke grup, lalu panggil: <code>@nama_bot</code> — bot jawab “Iya bos”.</p>
+                    <p>3. Tanya bebas: “ada jadwal apa hari ini?”, “ada yang terlewat?”, “pembayaran handgrips berapa hari lagi?”</p>
+                    <p>4. Sesi grup aktif 30 menit setelah dipanggil. Reminder otomatis tetap masuk ke chat pribadi.</p>
+                  </div>
+
                   <button className="btn btn-outline btn-xs w-full mt-2 gap-1" onClick={perbaikiWebhook} disabled={webhookBusy}>
                     {webhookBusy ? <span className="loading loading-spinner loading-xs" /> : <RefreshCw size={12} />} Aktifkan / Perbaiki Semua Webhook
                   </button>
