@@ -1,6 +1,6 @@
 // app/api/telegram/setup/route.js
 import { NextResponse } from "next/server";
-import { setBotCommands, aturMenuGrup, hapusMenuGrup } from "@/lib/telegramData";
+import { setBotCommands, aturMenuGrup } from "@/lib/telegramData";
 import { BOT_COMMANDS } from "@/lib/telegramHelp";
 import { verifySetupRequest, getSetupSecret } from "@/lib/telegramSecurity";
 import {
@@ -80,7 +80,8 @@ export async function POST(req) {
       const data = await registerTelegramWebhook({ token, url });
       if (role === "self") {
         await setBotCommands(BOT_COMMANDS, token);
-        await hapusMenuGrup(token);
+        // Di grup, bot utama bisa dipanggil lewat menu "/".
+        await aturMenuGrup(token, await ambilUsernameBot(role), "Self Management (chat pribadi)");
       } else {
         // Di grup, menu "/" berisi nama bot ini saja.
         await aturMenuGrup(token, await ambilUsernameBot(role), config.label);

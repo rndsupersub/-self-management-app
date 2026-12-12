@@ -42,6 +42,7 @@ import {
   sapaanGrup,
   bantuanGrup,
   belumPahamGrup,
+  pesanPribadiDiGrup,
 } from "@/lib/telegramTanyaJawab";
 
 const COMMANDS = [
@@ -59,10 +60,8 @@ const COMMANDS = [
 
 function tombolBukaBotUtama() {
   const url = linkBot("self");
-  const channel = String(process.env.TELEGRAM_CHANNEL_URL || "").trim();
   const rows = [];
   if (url) rows.push([{ text: "🤖 Buka bot utama", url }]);
-  if (channel) rows.push([{ text: "📣 Buka channel", url: channel }]);
   return rows;
 }
 
@@ -175,6 +174,7 @@ export async function POST(req) {
       if (keputusan.grup && !payload) {
         const username = await usernameBotUntukMention("daily");
         await aktifkanGrup(firestore, chatId, {
+          role: "daily",
           namaGrup: message.chat?.title || "",
           uid: userData?._uid || "",
         });
@@ -310,7 +310,12 @@ export async function POST(req) {
     }
 
     if (command === "jadwalpribadi") {
-      await sendTelegramMessageVia(token, chatId, buildJadwalHariIniText(userData));
+      // Data pribadi hanya untuk chat pribadi, bukan di depan anggota grup.
+      await sendTelegramMessageVia(
+        token,
+        chatId,
+        keputusan.grup ? pesanPribadiDiGrup() : buildJadwalHariIniText(userData)
+      );
       return NextResponse.json({ ok: true });
     }
 

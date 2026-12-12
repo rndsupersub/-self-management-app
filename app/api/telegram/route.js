@@ -11,7 +11,7 @@ import {
   parseCommand,
   findMenuByCommand,
   setBotCommands,
-  hapusMenuGrup,
+  aturMenuGrup,
 } from "@/lib/telegramData";
 import { buildHelpView, buildMenuListView, BOT_COMMANDS, COMMAND_ALIAS } from "@/lib/telegramHelp";
 import {
@@ -45,7 +45,7 @@ import {
 } from "@/lib/hafalanData";
 import { verifyTelegramWebhook } from "@/lib/telegramSecurity";
 import { ambilUsernameBot } from "@/lib/telegramBots";
-import { chatGrup } from "@/lib/telegramGrup";
+import { chatGrup, dipanggilBotUtama } from "@/lib/telegramGrup";
 import { resolveUser } from "@/lib/telegramUser";
 import { syncUserToSheets } from "@/lib/sheetsSync";
 import { deriveWalletId, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
@@ -2023,9 +2023,6 @@ async function tampilanArahReminder() {
     rows.push([{ text: label, url: `https://t.me/${username}` }]);
   }
 
-  const channel = String(process.env.TELEGRAM_CHANNEL_URL || "").trim();
-  if (channel) rows.push([{ text: "📣 Buka channel", url: channel }]);
-
   const text = [
     `<b>🔔 Reminder ada di bot terpisah</b>`,
     ``,
@@ -2193,6 +2190,23 @@ async function handleCallback(callbackQuery, userData, firestore) {
   }
 }
 
+// Bot utama hanya untuk chat pribadi. Di grup dia menjawab kalau dipanggil,
+// lalu menjelaskan bahwa data pribadi tetap di chat pribadi.
+function bantuanGrupBotUtama(username = "") {
+  const panggilan = username ? `@${String(username).replace(/^@/, "")}` : "bot ini";
+  return [
+    `🤖 <b>Self Management</b> — bot ini untuk chat pribadi.`,
+    ``,
+    `Di grup saya hanya menjawab panggilan <code>${escapeHtml(panggilan)}</code>, dan tidak menampilkan data pribadi.`,
+    ``,
+    `<b>Untuk kerja di grup, pakai bot ini:</b>`,
+    `• <b>Daily Reminder</b> — jadwal harian &amp; Time Schedule semua brand`,
+    `• <b>Supersub</b> / <b>Velqo</b> — Time Schedule &amp; reminder per brand`,
+    ``,
+    `<i>Buka chat pribadi saya untuk mencatat keuangan, hafalan, laporan, atau jadwal harian.</i>`,
+  ].join("\n");
+}
+
 // ========== MAIN HANDLER ==========
 export async function POST(req) {
   if (!verifyTelegramWebhook(req)) {
@@ -2203,11 +2217,13 @@ export async function POST(req) {
     const message = update.message || update.callback_query?.message;
     if (!message) return NextResponse.json({ ok: true });
 
-    // Bot utama hanya untuk chat pribadi. Di grup dia diam total, supaya tidak
-    // membalas "Format nggak didukung" ke setiap pesan grup.
+    // Bot utama untuk chat pribadi. Di grup dia diam kecuali dipanggil.
     if (chatGrup(message)) {
-      // Menu "/" bot ini juga tidak perlu muncul di grup.
-      await hapusMenuGrup(process.env.TELEGRAM_BOT_TOKEN);
+      // Menu "/" di grup tetap berisi nama bot ini, supaya bisa dipanggil.
+      const username = await ambilUsernameBot("self");
+      await aturMenuGrup(process.env.TELEGRAM_BOT_TOKEN, username, "Self Management (chat pribadi)");
+      if (!(await dipanggilBotUtama(update))) return NextResponse.json({ ok: true });
+      await sendTelegramMessage(message.chat.id, bantuanGrupBotUtama(username));
       return NextResponse.json({ ok: true });
     }
 

@@ -9,6 +9,7 @@ import { deleteField, doc, getDoc, setDoc } from "firebase/firestore";
 import Schedule from "@/components/Schedule";
 import RingkasanKeuangan from "@/components/RingkasanKeuangan";
 import FokusProyek from "@/components/FokusProyek";
+import PanduanAwal from "@/components/PanduanAwal";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/lib/defaultData";
 import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } from "@/lib/jadwalData";
@@ -407,6 +408,8 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+
+      <PanduanAwal userData={userData} />
 
       <FokusProyek
         pekerjaan={userData?.pekerjaan || []}

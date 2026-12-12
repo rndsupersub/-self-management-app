@@ -60,8 +60,6 @@ function tombolNavigasi() {
   const rows = [];
   const utama = linkBot("self");
   if (utama) rows.push([{ text: "🤖 Buka bot utama", url: utama }]);
-  const channel = String(process.env.TELEGRAM_CHANNEL_URL || "").trim();
-  if (channel) rows.push([{ text: "📣 Buka channel", url: channel }]);
   return rows;
 }
 
@@ -182,6 +180,7 @@ export async function POST(req, { params }) {
       if (keputusan.grup && !payload) {
         const username = await usernameBotUntukMention(role);
         await aktifkanGrup(firestore, chatId, {
+          role,
           namaGrup: message.chat?.title || "",
           uid: userData?._uid || "",
         });

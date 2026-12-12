@@ -161,11 +161,11 @@ export default function TelegramSetting({ user }) {
                   </>
                 )}
 
-                {/* DAFTAR BOT: fitur dipisah per bot, semuanya bisa ada di satu channel. */}
+                {/* DAFTAR BOT: fitur dipisah per bot. */}
                 <div className="border-t border-gray-200 pt-3">
-                  <p className="text-xs font-semibold text-gray-700 mb-1">🤖 Bot &amp; Channel</p>
+                  <p className="text-xs font-semibold text-gray-700 mb-1">🤖 Daftar Bot</p>
                   <p className="text-[10px] text-gray-500 mb-2">
-                    Buat satu channel Telegram, lalu tambahkan semua bot di bawah sebagai admin. Setting <code>TELEGRAM_CHANNEL_URL</code> supaya tombol channel muncul di bot.
+                    Tiap bot punya tugas sendiri. Status di bawah menunjukkan webhook bot sudah aktif atau belum.
                   </p>
 
                   {webhook?.error && <p className="text-xs text-error">{webhook.error}</p>}

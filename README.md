@@ -43,7 +43,6 @@ Environment variables:
 | `TELEGRAM_DAILY_BOT_USERNAME` | Tidak | Username bot Daily Reminder |
 | `TELEGRAM_SUPERSUB_BOT_USERNAME` | Tidak | Username bot Supersub |
 | `TELEGRAM_VELQO_BOT_USERNAME` | Tidak | Username bot Velqo |
-| `TELEGRAM_CHANNEL_URL` | Tidak | Link channel tempat semua bot dikumpulkan |
 | `TELEGRAM_SETUP_SECRET` | Ya* | Secret buat memanggil endpoint setup webhook |
 | `CRON_SECRET` | Ya* | Secret buat cron reminder (`/api/telegram/reminder`) |
 | `TELEGRAM_WEBHOOK_SECRET` | Tidak | Secret token webhook. Kalau kosong, diturunkan otomatis dari token tiap bot |
@@ -70,7 +69,7 @@ Setelah deploy:
    ```
 
    URL webhook diambil dari `TELEGRAM_WEBHOOK_URL` → `NEXT_PUBLIC_APP_URL` → `VERCEL_URL`. Di production wajib `https`.
-2. Buat 4 bot di BotFather: bot utama, Daily Reminder, Supersub, Velqo. Isi tokennya di environment. Buat satu channel Telegram, lalu tambahkan keempat bot sebagai admin (opsional, biar rapi). Isi `TELEGRAM_CHANNEL_URL` dengan link channel.
+2. Buat 4 bot di BotFather: bot utama, Daily Reminder, Supersub, Velqo. Isi tokennya di environment.
 3. Jadwalkan cron tiap menit ke `POST https://<domain>/api/telegram/reminder` dengan header `x-cron-secret: <CRON_SECRET>` (atau body `{"secret":"<CRON_SECRET>"}`). Cron ini mengirim reminder harian lewat bot Daily Reminder dan reminder proyek lewat bot brand masing-masing.
 4. Buka Dashboard → Telegram → **Generate Pairing Code**, lalu kirim `/link KODE` ke salah satu bot. Chat ID Telegram sama untuk semua bot, jadi cukup link sekali. Kode berlaku 10 menit dan sekali pakai.
 

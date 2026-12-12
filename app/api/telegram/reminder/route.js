@@ -15,7 +15,9 @@ import {
 } from "@/lib/telegramReminderProyek";
 import { sendTelegramWithButtonsVia } from "@/lib/telegramData";
 import { safeEqual } from "@/lib/telegramSecurity";
-import { getBotToken } from "@/lib/telegramBots";
+import { getBotToken, ROLE_BOT_PROYEK } from "@/lib/telegramBots";
+import { grupUntukBot } from "@/lib/telegramGrup";
+import { buildRekapHarianBrand } from "@/lib/telegramRekapHarian";
 import { buildRingkasanMingguan, buildRekapBulanan } from "@/lib/telegramRingkasan";
 import { syncUserToSheets } from "@/lib/sheetsSync";
 
@@ -203,6 +205,67 @@ export async function POST(req) {
           },
           { merge: true }
         );
+      }
+
+      // ==========================================
+      // 2b. REKAP KERJA HARIAN JAM 17:30 WIB
+      // ==========================================
+      // Satu pesan per bot brand. Kalau brand itu sudah dipakai di grup, rekap
+      // masuk ke grup. Kalau belum, rekap masuk ke chat pribadi.
+      if (menitSekarang >= 1050 && menitSekarang < 1060) {
+        const logRekap = { ...((userData.rekapKerjaLog || {})[tanggal] || {}) };
+        let adaBaru = false;
+
+        for (const role of ROLE_BOT_PROYEK) {
+          if (logRekap[role]) continue;
+          const tokenBot = getBotToken(role);
+          if (!tokenBot) continue;
+
+          const teks = buildRekapHarianBrand(userData, role, tanggal);
+          if (!teks) continue;
+
+          const grup = await grupUntukBot(firestore, role, userDoc.id);
+          const tujuan = grup.length > 0 ? grup : [chatId];
+          let semuaTerkirim = true;
+
+          for (const chatTujuan of tujuan) {
+            try {
+              const hasil = await sendTelegramWithButtonsVia(
+                tokenBot,
+                chatTujuan,
+                teks,
+                [[{ text: "📊 Time Schedule", callback_data: "proyek_ts|bulanan" }]]
+              );
+              if (hasil && hasil.ok === false) {
+                semuaTerkirim = false;
+                console.error(
+                  `[rekap harian] Telegram menolak ${role}:`,
+                  hasil.description || hasil.error_code
+                );
+              }
+            } catch (err) {
+              semuaTerkirim = false;
+              console.error(`[rekap harian] Gagal kirim ${role}:`, err.message);
+            }
+          }
+
+          if (semuaTerkirim) {
+            logRekap[role] = true;
+            adaBaru = true;
+          }
+        }
+
+        if (adaBaru) {
+          await firestore.collection("users").doc(userDoc.id).set(
+            {
+              rekapKerjaLog: {
+                ...(userData.rekapKerjaLog || {}),
+                [tanggal]: logRekap,
+              },
+            },
+            { merge: true }
+          );
+        }
       }
 
       // ==========================================
