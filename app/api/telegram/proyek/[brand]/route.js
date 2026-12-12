@@ -343,6 +343,18 @@ export async function POST(req, { params }) {
       return NextResponse.json({ ok: true });
     }
 
+    // Di grup, perintah yang tidak dikenal (mis. /supersubreminderbot) tetap
+    // dijawab dengan panduan grup, lalu sesi 30 menit dibuka.
+    if (keputusan.grup) {
+      await aktifkanGrup(firestore, chatId, {
+        namaGrup: message.chat?.title || "",
+        uid: userData._uid,
+      });
+      const username = await usernameBotUntukMention(role);
+      await sendTelegramMessageVia(token, chatId, bantuanGrup(role, username));
+      return NextResponse.json({ ok: true });
+    }
+
     await sendTelegramMessageVia(token, chatId, "📋 Ketik /help buat lihat command yang tersedia.");
     return NextResponse.json({ ok: true });
   } catch (err) {

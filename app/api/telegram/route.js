@@ -44,6 +44,7 @@ import {
 } from "@/lib/hafalanData";
 import { verifyTelegramWebhook } from "@/lib/telegramSecurity";
 import { ambilUsernameBot } from "@/lib/telegramBots";
+import { chatGrup } from "@/lib/telegramGrup";
 import { resolveUser } from "@/lib/telegramUser";
 import { syncUserToSheets } from "@/lib/sheetsSync";
 import { deriveWalletId, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
@@ -2200,6 +2201,10 @@ export async function POST(req) {
     const update = await req.json();
     const message = update.message || update.callback_query?.message;
     if (!message) return NextResponse.json({ ok: true });
+
+    // Bot utama hanya untuk chat pribadi. Di grup dia diam total, supaya tidak
+    // membalas "Format nggak didukung" ke setiap pesan grup.
+    if (chatGrup(message)) return NextResponse.json({ ok: true });
 
     const chatId = message.chat.id;
     const fromData = message.from || message.chat;
