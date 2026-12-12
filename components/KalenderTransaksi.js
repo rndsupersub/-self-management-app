@@ -18,7 +18,7 @@ export default function KalenderTransaksi({
   const [editingId, setEditingId] = useState(null);
   const [editingTanggal, setEditingTanggal] = useState(null);
 
-  const [formData, setFormData] = useState({ jenis: "keluar", kategori: "", nominal: "", metode: "Cash", catatan: "" });
+  const [formData, setFormData] = useState({ jenis: "keluar", kategori: "", dompet: "", nominal: "", metode: "Cash", catatan: "" });
   const [errorMsg, setErrorMsg] = useState("");
   const [menyimpan, setMenyimpan] = useState(false);
 
@@ -59,14 +59,44 @@ export default function KalenderTransaksi({
   const getWalletId = (jenis, kategoriId) =>
     deriveWalletId(kategoriList, jenis, kategoriId, dompetList);
 
-  const handleBukaForm = () => { setFormData({ jenis: "keluar", kategori: "", nominal: "", metode: "Cash", catatan: "" }); setEditingId(null); setEditingTanggal(null); setErrorMsg(""); setShowForm(true); };
+  // Dompet yang cocok untuk tiap jenis transaksi. Tabungan masuk ke dompet
+  // target, pengeluaran dan sedekah ke dompet spending. Kalau tipe itu kosong,
+  // pakai semua dompet supaya user tetap bisa memilih.
+  const dompetUntukJenis = (jenis) => {
+    const daftar = Array.isArray(dompetList) ? dompetList.filter(Boolean) : [];
+    const tipe = jenis === "tabungan" ? "target" : jenis === "masuk" ? "" : "spending";
+    if (!tipe) return daftar;
+    const cocok = daftar.filter((d) => d.tipe === tipe);
+    return cocok.length > 0 ? cocok : daftar;
+  };
+
+  const dompetAwal = (jenis, kategoriId, walletId) => {
+    const daftar = dompetUntukJenis(jenis);
+    if (walletId && daftar.some((d) => d.id === walletId)) return walletId;
+    const turunan = getWalletId(jenis, kategoriId);
+    if (turunan && daftar.some((d) => d.id === turunan)) return turunan;
+    return daftar[0]?.id || "";
+  };
+
+  const handleBukaForm = () => { setFormData({ jenis: "keluar", kategori: "", dompet: dompetAwal("keluar"), nominal: "", metode: "Cash", catatan: "" }); setEditingId(null); setEditingTanggal(null); setErrorMsg(""); setShowForm(true); };
   const handleBukaEdit = (trx) => {
     if (!trx?.id) {
       alert("Transaksi lama ini belum punya ID. Hapus lalu input ulang sebagai transaksi baru.");
       return;
     }
-    setFormData({ jenis: trx.jenis, kategori: trx.kategoriId || "", nominal: trx.nominal || "", metode: trx.metode || "Cash", catatan: trx.catatan || "" });
+    setFormData({ jenis: trx.jenis, kategori: trx.kategoriId || "", dompet: dompetAwal(trx.jenis, trx.kategoriId, trx.walletId), nominal: trx.nominal || "", metode: trx.metode || "Cash", catatan: trx.catatan || "" });
     setEditingId(trx.id); setEditingTanggal(selectedDate); setErrorMsg(""); setShowForm(true);
+  };
+
+  // Ganti jenis: kategori dan dompet ikut disesuaikan, supaya tidak ada
+  // kombinasi lama yang tidak cocok dengan jenis baru.
+  const gantiJenis = (jenis) => {
+    setFormData((lama) => ({
+      ...lama,
+      jenis,
+      kategori: "",
+      dompet: dompetAwal(jenis),
+    }));
   };
 
   const pilihTanggal = (date) => {
@@ -91,11 +121,15 @@ export default function KalenderTransaksi({
     // lama tertimpa kosong hanya karena id kategori lama masih tersimpan.
     const kategoriValid = (kategoriList[formData.jenis] || []).some((k) => k.id === formData.kategori);
     if (!kategoriValid) { setErrorMsg("Kategori ini sudah tidak ada. Pilih kategori lain dulu."); return; }
+    const dompetValid = (Array.isArray(dompetList) ? dompetList : []).some((d) => d.id === formData.dompet);
+    if (!dompetValid) { setErrorMsg("Pilih dompet dulu. Kalau belum ada, buat di tab Kelola Dompet."); return; }
     const nominal = parseInt(formData.nominal);
     if (!nominal || nominal <= 0) { setErrorMsg("Nominal harus lebih dari 0."); return; }
     if (menyimpan) return;
 
-    const walletId = getWalletId(formData.jenis, formData.kategori);
+    // Dompet dipilih langsung oleh user. Ini yang dipakai dashboard dan
+    // Kelola Dompet, jadi angkanya tidak lagi bergantung pada nama kategori.
+    const walletId = formData.dompet;
     const sekarang = new Date().toISOString();
     const trx = { jenis: formData.jenis, kategoriId: formData.kategori, nominal, metode: formData.metode, catatan: formData.catatan, walletId, updatedAt: sekarang };
     if (editingId) trx.id = editingId;
@@ -143,6 +177,7 @@ export default function KalenderTransaksi({
     return "bg-gray-400";
   };
   const getKategoriObj = (jenis, kategoriId) => (kategoriList[jenis] || []).find((k) => k.id === kategoriId);
+  const getDompetObj = (walletId) => (Array.isArray(dompetList) ? dompetList : []).find((d) => d.id === walletId);
 
   const jenisList = [
     { id: "masuk", label: "Masuk", icon: <Wallet size={14} className="mr-1"/> },
@@ -252,16 +287,32 @@ export default function KalenderTransaksi({
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">Jenis</label>
                 <div className="grid grid-cols-4 gap-1">
                   {jenisList.map((j) => (
-                    <button key={j.id} className={`btn btn-xs ${formData.jenis === j.id ? "btn-primary" : "btn-outline"}`} onClick={() => setFormData({ ...formData, jenis: j.id, kategori: "" })}>{j.icon} {j.label}</button>
+                    <button key={j.id} className={`btn btn-xs ${formData.jenis === j.id ? "btn-primary" : "btn-outline"}`} onClick={() => gantiJenis(j.id)}>{j.icon} {j.label}</button>
                   ))}
                 </div>
               </div>
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Kategori</label>
-                <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.kategori} onChange={(e) => setFormData({ ...formData, kategori: e.target.value })}>
-                  <option value="">-- Pilih Kategori --</option>
-                  {(kategoriList[formData.jenis] || []).map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Kategori</label>
+                  <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.kategori} onChange={(e) => {
+                    // Pilih dompet yang paling cocok dengan kategori, tapi user
+                    // tetap bisa mengganti dompetnya sendiri di sebelah kanan.
+                    const kategoriId = e.target.value;
+                    setFormData({ ...formData, kategori: kategoriId, dompet: dompetAwal(formData.jenis, kategoriId) });
+                  }}>
+                    <option value="">-- Pilih Kategori --</option>
+                    {(kategoriList[formData.jenis] || []).map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Dompet</label>
+                  <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.dompet} onChange={(e) => setFormData({ ...formData, dompet: e.target.value })}>
+                    {dompetUntukJenis(formData.jenis).length === 0 && <option value="">Belum ada dompet</option>}
+                    {dompetUntukJenis(formData.jenis).map((d) => (
+                      <option key={d.id} value={d.id}>{d.nama}{d.tipe === "target" ? " (Target)" : ""}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -296,6 +347,7 @@ export default function KalenderTransaksi({
             <div className="space-y-2">
               {transaksiHariIni.slice().sort((a, b) => String(b.createdAt || b.updatedAt || "").localeCompare(String(a.createdAt || a.updatedAt || ""))).map((trx, idx) => {
                 const kategori = getKategoriObj(trx.jenis, trx.kategoriId);
+                const dompetTrx = getDompetObj(trx.walletId);
                 return (
                   <div key={trx.id || `trx-${idx}`} className={`flex items-start gap-3 p-3 rounded border ${getJenisColor(trx.jenis)}`}>
                     <div className="flex-1">
@@ -304,6 +356,7 @@ export default function KalenderTransaksi({
                         <p className="text-sm font-bold">{trx.jenis === "masuk" ? "+" : "-"}{formatRupiah(Number(trx.nominal ?? trx.jumlah ?? 0))}</p>
                       </div>
                       <p className="text-xs mt-0.5">{kategori?.nama || trx.kategori || trx.kategoriId || "Tanpa Kategori"}</p>
+                      <p className="text-[11px] mt-0.5 opacity-80 flex items-center gap-1"><Wallet size={11}/> {dompetTrx?.nama || "Dompet belum dipilih"}</p>
                       {trx.catatan && <p className="text-xs mt-1 italic opacity-80 flex items-center gap-1"><MessageSquare size={12}/> {trx.catatan}</p>}
                     </div>
                     <div className="flex gap-1" data-html2canvas-ignore="true">
