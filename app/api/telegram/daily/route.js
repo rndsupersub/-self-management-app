@@ -33,7 +33,6 @@ import {
   sapaanGrup,
   bantuanGrup,
   belumPahamGrup,
-  pesanPribadiDiGrup,
 } from "@/lib/telegramTanyaJawab";
 
 const COMMANDS = [
@@ -236,22 +235,12 @@ export async function POST(req) {
     }
 
     if (command === "cari") {
-      // Jadwal harian pribadi tidak ditampilkan di grup.
-      await sendTelegramMessageVia(
-        token,
-        chatId,
-        keputusan.grup ? pesanPribadiDiGrup() : buildCariJadwalPribadi(userData, payload)
-      );
+      await sendTelegramMessageVia(token, chatId, buildCariJadwalPribadi(userData, payload));
       return NextResponse.json({ ok: true });
     }
 
     if (command === "jadwalhariini" || command === "jadwal" || command === "jadwalpribadi") {
-      // Data pribadi hanya untuk chat pribadi, bukan di depan anggota grup.
-      await sendTelegramMessageVia(
-        token,
-        chatId,
-        keputusan.grup ? pesanPribadiDiGrup() : buildJadwalHariIniText(userData)
-      );
+      await sendTelegramMessageVia(token, chatId, buildJadwalHariIniText(userData));
       return NextResponse.json({ ok: true });
     }
 
@@ -305,9 +294,7 @@ export async function POST(req) {
         pribadi: true,
       });
       if (jawab) {
-        // Jawaban jadwal pribadi tidak boleh tampil di grup.
-        const isi = keputusan.grup && jawab.pribadi ? pesanPribadiDiGrup() : jawab.text;
-        await sendTelegramMessageVia(token, chatId, isi);
+        await sendTelegramMessageVia(token, chatId, jawab.text);
         if (keputusan.grup) {
           await aktifkanGrup(firestore, chatId, {
             role: "daily",
