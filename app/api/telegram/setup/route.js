@@ -1,6 +1,6 @@
 // app/api/telegram/setup/route.js
 import { NextResponse } from "next/server";
-import { setBotCommands } from "@/lib/telegramData";
+import { setBotCommands, aturMenuGrup, hapusMenuGrup } from "@/lib/telegramData";
 import { BOT_COMMANDS } from "@/lib/telegramHelp";
 import { verifySetupRequest, getSetupSecret } from "@/lib/telegramSecurity";
 import {
@@ -8,7 +8,13 @@ import {
   getTelegramWebhookInfo,
   registerTelegramWebhook,
 } from "@/lib/telegramWebhookSetup";
-import { DAFTAR_ROLE_BOT, getBotConfig, getBotToken, usernameBot } from "@/lib/telegramBots";
+import {
+  DAFTAR_ROLE_BOT,
+  getBotConfig,
+  getBotToken,
+  usernameBot,
+  ambilUsernameBot,
+} from "@/lib/telegramBots";
 
 function setupUnauthorized() {
   return NextResponse.json(
@@ -72,7 +78,13 @@ export async function POST(req) {
     }
     try {
       const data = await registerTelegramWebhook({ token, url });
-      if (role === "self") await setBotCommands(BOT_COMMANDS, token);
+      if (role === "self") {
+        await setBotCommands(BOT_COMMANDS, token);
+        await hapusMenuGrup(token);
+      } else {
+        // Di grup, menu "/" berisi nama bot ini saja.
+        await aturMenuGrup(token, await ambilUsernameBot(role), config.label);
+      }
       hasil.push({
         role,
         ok: data.ok,

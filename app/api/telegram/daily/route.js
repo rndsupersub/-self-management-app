@@ -4,7 +4,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/firebaseAdmin";
 import { verifyTelegramWebhook } from "@/lib/telegramSecurity";
-import { getBotToken, linkBot, usernameBot } from "@/lib/telegramBots";
+import { getBotToken, linkBot, usernameBot, labelBrand } from "@/lib/telegramBots";
 import { resolveUser, linkTelegramChat } from "@/lib/telegramUser";
 import {
   sendTelegramMessageVia,
@@ -12,6 +12,7 @@ import {
   answerCallbackQueryVia,
   parseCommand,
   setBotCommands,
+  aturMenuGrup,
 } from "@/lib/telegramData";
 import {
   REMINDER_CONFIG,
@@ -117,6 +118,11 @@ export async function POST(req) {
     const pengirim = idPengirim(update);
     const keputusan = await putuskanPesanGrup({ firestore, update, role: "daily", chatId });
     if (keputusan.grup && !keputusan.balas) return NextResponse.json({ ok: true });
+
+    // Menu "/" di grup: tampilkan nama bot ini, bukan perintah chat pribadi.
+    if (keputusan.grup) {
+      await aturMenuGrup(token, await usernameBotUntukMention("daily"), labelBrand("daily"));
+    }
 
     const user = await resolveUser(firestore, keputusan.grup ? pengirim : chatId);
     const userData = user ? { ...user.data, _uid: user.uid } : null;

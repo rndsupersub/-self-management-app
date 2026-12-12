@@ -12,6 +12,7 @@ import {
   answerCallbackQueryVia,
   parseCommand,
   setBotCommands,
+  aturMenuGrup,
 } from "@/lib/telegramData";
 import {
   cariReminderProyek,
@@ -123,6 +124,11 @@ export async function POST(req, { params }) {
     const pengirim = idPengirim(update);
     const keputusan = await putuskanPesanGrup({ firestore, update, role, chatId });
     if (keputusan.grup && !keputusan.balas) return NextResponse.json({ ok: true });
+
+    // Menu "/" di grup: tampilkan nama bot ini, bukan perintah chat pribadi.
+    if (keputusan.grup) {
+      await aturMenuGrup(token, await usernameBotUntukMention(role), labelBrand(role));
+    }
 
     const user = await resolveUser(firestore, keputusan.grup ? pengirim : chatId);
     const userData = user ? { ...user.data, _uid: user.uid } : null;

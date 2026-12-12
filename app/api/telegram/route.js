@@ -11,6 +11,7 @@ import {
   parseCommand,
   findMenuByCommand,
   setBotCommands,
+  hapusMenuGrup,
 } from "@/lib/telegramData";
 import { buildHelpView, buildMenuListView, BOT_COMMANDS, COMMAND_ALIAS } from "@/lib/telegramHelp";
 import {
@@ -2204,7 +2205,11 @@ export async function POST(req) {
 
     // Bot utama hanya untuk chat pribadi. Di grup dia diam total, supaya tidak
     // membalas "Format nggak didukung" ke setiap pesan grup.
-    if (chatGrup(message)) return NextResponse.json({ ok: true });
+    if (chatGrup(message)) {
+      // Menu "/" bot ini juga tidak perlu muncul di grup.
+      await hapusMenuGrup(process.env.TELEGRAM_BOT_TOKEN);
+      return NextResponse.json({ ok: true });
+    }
 
     const chatId = message.chat.id;
     const fromData = message.from || message.chat;
