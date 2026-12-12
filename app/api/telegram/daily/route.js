@@ -20,16 +20,7 @@ import {
   buildStatusReminderButtons,
 } from "@/lib/telegramReminder";
 import { handleReminderCallback } from "@/lib/telegramReminderAksi";
-import { buildJadwalHariIniText } from "@/lib/telegramJadwalHariIni";
-import {
-  buildTimeScheduleView,
-  buildHasilCari,
-  handleTimeScheduleCallback,
-  prosesDraftTimeSchedule,
-  prosesAksiCepat,
-  mulaiTambahTimeSchedule,
-} from "@/lib/telegramTimeSchedule";
-import { suaraSiap, pesanSuaraBelumAktif, transkripsiSuara } from "@/lib/telegramSuara";
+import { buildJadwalHariIniText, buildCariJadwalPribadi } from "@/lib/telegramJadwalHariIni";
 import {
   putuskanPesanGrup,
   idPengirim,
@@ -47,10 +38,8 @@ import {
 
 const COMMANDS = [
   { command: "start", description: "Mulai & status reminder" },
-  { command: "jadwalhariini", description: "Time Schedule (bulanan s/d tahunan)" },
-  { command: "tambahjadwal", description: "Isi Time Schedule baru" },
-  { command: "cari", description: "Cari kegiatan di Time Schedule" },
-  { command: "jadwalpribadi", description: "Jadwal harian pribadi" },
+  { command: "jadwalhariini", description: "Jadwal harian hari ini" },
+  { command: "cari", description: "Cari kegiatan harian" },
   { command: "reminder", description: "Status + atur reminder harian" },
   { command: "pause", description: "Matikan semua reminder harian" },
   { command: "resume", description: "Nyalakan semua reminder harian" },
@@ -80,14 +69,14 @@ async function kirimBantuan(token, chatId, userData) {
     linked,
     ``,
     `<b>Command:</b>`,
-    `/jadwalhariini — Time Schedule (pilih bulanan/triwulan/semester/tahunan)`,
-    `/tambahjadwal — isi Time Schedule baru`,
-    `/jadwalpribadi — jadwal harian pribadi`,
+    `/jadwalhariini — jadwal harian hari ini`,
+    `/cari kata — cari kegiatan harian`,
     `/reminder — status & ON/OFF reminder`,
     `/pause — matikan semua`,
     `/resume — nyalakan semua`,
     `/link KODE — hubungkan akun`,
     ``,
+    `<i>Bot ini hanya untuk jadwal harian pribadi. Jadwal PT/brand pakai bot Supersub atau Velqo.</i>`,
     `<i>Tidak perlu link ulang kalau bot utama sudah terhubung.</i>`,
     `<i>Bot: @${username}</i>`,
   ].join("\n");
@@ -132,16 +121,16 @@ export async function POST(req) {
         await sendTelegramMessageVia(token, chatId, "⚠️ Belum di-link. Kirim /link KODE dari web.");
         return NextResponse.json({ ok: true });
       }
-      const ditanganiJadwal = await handleTimeScheduleCallback({
-        token,
-        firestore,
-        chatId,
-        messageId: message.message_id,
-        data: update.callback_query.data || "",
-        userData,
-        role: "daily",
-      });
-      if (ditanganiJadwal) return NextResponse.json({ ok: true });
+      // Bot ini tidak lagi menampilkan Time Schedule proyek. Tombol lama
+      // yang masih ada di chat dijawab dengan arahan, bukan data PT.
+      if (String(update.callback_query.data || "").startsWith("proyek_ts")) {
+        await sendTelegramMessageVia(
+          token,
+          chatId,
+          "📊 Time Schedule proyek ada di bot Supersub atau Velqo. Bot ini untuk jadwal harian pribadi."
+        );
+        return NextResponse.json({ ok: true });
+      }
 
       await handleReminderCallback({
         token,
@@ -236,85 +225,41 @@ export async function POST(req) {
       return NextResponse.json({ ok: true });
     }
 
-    // Foto dengan caption atau voice note: "selesai controlling" / "hapus rapat".
-    const foto = update.message?.photo;
-    const suara = update.message?.voice || update.message?.audio;
-    if (foto || suara) {
-      let isiAksi = String(update.message?.caption || "").trim();
-      if (!isiAksi && suara) {
-        if (!suaraSiap()) {
-          await sendTelegramMessageVia(token, chatId, pesanSuaraBelumAktif());
-          return NextResponse.json({ ok: true });
-        }
-        const transkrip = await transkripsiSuara(token, suara.file_id);
-        if (!transkrip.ok) {
-          await sendTelegramMessageVia(
-            token,
-            chatId,
-            "⚠️ Suaranya belum bisa dibaca. Coba kirim foto dengan caption, atau ketik langsung: <code>selesai controlling</code>."
-          );
-          return NextResponse.json({ ok: true });
-        }
-        isiAksi = transkrip.teks;
-      }
-      if (!isiAksi) {
-        await sendTelegramMessageVia(
-          token,
-          chatId,
-          "📷 Kirim foto dengan caption, contoh: <code>Selesai controlling produksi</code> atau <code>Hapus rapat vendor</code>."
-        );
-        return NextResponse.json({ ok: true });
-      }
-      const ditangani = await prosesAksiCepat({
+    // Foto/voice untuk Time Schedule proyek bukan tugas bot ini.
+    if (update.message?.photo || update.message?.voice || update.message?.audio) {
+      await sendTelegramMessageVia(
         token,
-        firestore,
         chatId,
-        userData,
-        role: "daily",
-        teks: isiAksi,
-      });
-      if (!ditangani) {
-        await sendTelegramMessageVia(
-          token,
-          chatId,
-          "⚠️ Caption belum kebaca. Contoh: <code>Selesai controlling produksi</code> atau <code>Hapus rapat vendor</code>."
-        );
-      }
-      return NextResponse.json({ ok: true });
-    }
-
-    if (await prosesDraftTimeSchedule({ token, firestore, chatId, text, userData, role: "daily" })) {
+        "📷 Bot ini untuk jadwal harian pribadi. Foto/voice untuk Time Schedule proyek kirim ke bot Supersub atau Velqo."
+      );
       return NextResponse.json({ ok: true });
     }
 
     if (command === "cari") {
-      await sendTelegramMessageVia(token, chatId, buildHasilCari(userData, "daily", payload));
-      return NextResponse.json({ ok: true });
-    }
-
-    if (command === "jadwalhariini" || command === "jadwal") {
-      const view = buildTimeScheduleView(userData, "daily", "bulanan");
-      await sendTelegramWithButtonsVia(token, chatId, view.text, view.buttons);
-      return NextResponse.json({ ok: true });
-    }
-
-    if (command === "tambahjadwal") {
-      await mulaiTambahTimeSchedule({
+      // Jadwal harian pribadi tidak ditampilkan di grup.
+      await sendTelegramMessageVia(
         token,
-        firestore,
         chatId,
-        userData,
-        role: "daily",
-      });
+        keputusan.grup ? pesanPribadiDiGrup() : buildCariJadwalPribadi(userData, payload)
+      );
       return NextResponse.json({ ok: true });
     }
 
-    if (command === "jadwalpribadi") {
+    if (command === "jadwalhariini" || command === "jadwal" || command === "jadwalpribadi") {
       // Data pribadi hanya untuk chat pribadi, bukan di depan anggota grup.
       await sendTelegramMessageVia(
         token,
         chatId,
         keputusan.grup ? pesanPribadiDiGrup() : buildJadwalHariIniText(userData)
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (command === "tambahjadwal") {
+      await sendTelegramMessageVia(
+        token,
+        chatId,
+        "📊 Bot ini hanya untuk jadwal harian pribadi. Time Schedule proyek diatur lewat bot Supersub atau Velqo, atau lewat web."
       );
       return NextResponse.json({ ok: true });
     }
@@ -349,17 +294,20 @@ export async function POST(req) {
       return NextResponse.json({ ok: true });
     }
 
-    // Teks bebas: tanya-jawab dulu (jadwal hari ini, terlewat, berapa hari
-    // lagi, PIC, vendor), lalu pencarian biasa kalau tidak dikenali.
+    // Teks bebas: hanya jadwal harian pribadi. Time Schedule PT tidak dipakai
+    // di bot ini, jadi pertanyaan proyek tidak akan memunculkan data PT.
     if (!command && String(text || "").trim()) {
       const jawab = jawabPertanyaan({
         userData,
         role: "daily",
         teks: text,
         nama: namaPengirim(update),
+        pribadi: true,
       });
       if (jawab) {
-        await sendTelegramMessageVia(token, chatId, jawab.text);
+        // Jawaban jadwal pribadi tidak boleh tampil di grup.
+        const isi = keputusan.grup && jawab.pribadi ? pesanPribadiDiGrup() : jawab.text;
+        await sendTelegramMessageVia(token, chatId, isi);
         if (keputusan.grup) {
           await aktifkanGrup(firestore, chatId, {
             role: "daily",
@@ -369,11 +317,7 @@ export async function POST(req) {
         }
         return NextResponse.json({ ok: true });
       }
-      if (keputusan.grup) {
-        await sendTelegramMessageVia(token, chatId, belumPahamGrup("daily"));
-        return NextResponse.json({ ok: true });
-      }
-      await sendTelegramMessageVia(token, chatId, buildHasilCari(userData, "daily", text));
+      await sendTelegramMessageVia(token, chatId, belumPahamGrup("daily"));
       return NextResponse.json({ ok: true });
     }
 
