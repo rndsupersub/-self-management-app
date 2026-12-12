@@ -164,6 +164,7 @@ export async function POST(req, { params }) {
     // Dipanggil tanpa pertanyaan: sapa dulu, lalu buka sesi 30 menit.
     if (keputusan.grup && !command && !String(teksMasuk).trim()) {
       await aktifkanGrup(firestore, chatId, {
+        role,
         namaGrup: message.chat?.title || "",
         uid: userData?._uid || "",
       });
@@ -329,6 +330,7 @@ export async function POST(req, { params }) {
         await sendTelegramMessageVia(token, chatId, jawab.text);
         if (keputusan.grup) {
           await aktifkanGrup(firestore, chatId, {
+            role,
             namaGrup: message.chat?.title || "",
             uid: userData._uid,
           });
@@ -343,10 +345,26 @@ export async function POST(req, { params }) {
       return NextResponse.json({ ok: true });
     }
 
-    // Di grup, perintah yang tidak dikenal (mis. /supersubreminderbot) tetap
-    // dijawab dengan panduan grup, lalu sesi 30 menit dibuka.
+    // Dipanggil dengan nama bot sendiri (mis. /supersubreminderbot): sapa,
+    // tunjukkan contoh pertanyaan, lalu buka sesi 30 menit.
+    if (keputusan.grup && command) {
+      const sendiri = await usernameBotUntukMention(role);
+      if (sendiri && command.toLowerCase() === sendiri) {
+        await aktifkanGrup(firestore, chatId, {
+          role,
+          namaGrup: message.chat?.title || "",
+          uid: userData._uid,
+        });
+        await sendTelegramMessageVia(token, chatId, sapaanGrup(role, namaPengirim(update)));
+        return NextResponse.json({ ok: true });
+      }
+    }
+
+    // Di grup, perintah yang tidak dikenal tetap dijawab dengan panduan grup,
+    // lalu sesi 30 menit dibuka.
     if (keputusan.grup) {
       await aktifkanGrup(firestore, chatId, {
+        role,
         namaGrup: message.chat?.title || "",
         uid: userData._uid,
       });
