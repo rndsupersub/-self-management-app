@@ -19,13 +19,17 @@ import {
   ArrowDown,
   RotateCcw,
   MoveRight,
+  Moon,
 } from "lucide-react";
 import {
   bersihkanLabel,
+  buatOverrideHari,
   formatJamJadwal,
   getJadwalHarian,
+  isKegiatanMalam,
   namaHari,
   parseJamJadwal,
+  SLOT_SUBUH,
   urutkanJadwal,
 } from "@/lib/jadwalHarian";
 import { cariBentrokJadwal, DEFAULT_JADWAL } from "@/lib/jadwalData";
@@ -145,6 +149,21 @@ export default function Schedule({
   const handleKembalikan = async (act) => {
     if (!onUpdateJadwalOverride) return;
     await onUpdateJadwalOverride(tanggalAktif, act._kunci, null);
+  };
+
+  // Opsi pindah kegiatan malam ke subuh 03:00--04:30. Berlaku untuk tanggal
+  // yang sedang dibuka saja; jadwal asli tetap aman.
+  const handlePindahSubuh = async (act) => {
+    if (!onUpdateJadwalOverride) return;
+    const slot = buatOverrideHari(
+      jadwalUser,
+      jadwalOverride,
+      tanggalAktif,
+      act._kunci,
+      SLOT_SUBUH
+    );
+    if (!slot) return;
+    await onUpdateJadwalOverride(tanggalAktif, act._kunci, slot);
   };
 
   const handleSimpanJadwal = async () => {
@@ -422,6 +441,17 @@ export default function Schedule({
                           title="Kembalikan ke jam semula (jadwal asli nggak berubah)"
                         >
                           <RotateCcw size={13} /> Kembalikan
+                        </button>
+                      )}
+
+                      {onUpdateJadwalOverride && isKegiatanMalam(act) && (
+                        <button
+                          type="button"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-stone-500 transition hover:bg-indigo-50 hover:text-indigo-700"
+                          onClick={() => handlePindahSubuh(act)}
+                          title={`Pindah ke subuh ${SLOT_SUBUH.mulai} – ${SLOT_SUBUH.selesai} (tanggal ini saja)`}
+                        >
+                          <Moon size={13} /> Subuh
                         </button>
                       )}
 
