@@ -14,7 +14,7 @@ import ExportPDFButton from "@/components/ExportPDFButton";
 import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/lib/defaultData";
 import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } from "@/lib/jadwalData";
 import { getJadwalHarian, namaHari } from "@/lib/jadwalHarian";
-import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, KEUANGAN_VERSI, lengkapiDompetGoals } from "@/lib/keuanganData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { migrasiStatusVendorPekerjaan, migrasiStatusVendorBisnis } from "@/lib/vendorData";
@@ -202,6 +202,19 @@ export default function Dashboard() {
         ? pakaiTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)
         : (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI);
 
+      // Data lama: lengkapi dompet pemasukan dan dompet target goals tanpa
+      // menghapus dompet/goal yang sudah ada.
+      let dompetFinal = dompetSekarang;
+      let goalsFinal = goalsSekarang;
+      const perluMigrasiKeuangan = Number(data.keuanganVersi || 0) < KEUANGAN_VERSI;
+      if (perluMigrasiKeuangan) {
+        const lengkap = lengkapiDompetGoals(dompetSekarang, goalsSekarang);
+        dompetFinal = lengkap.dompetList;
+        goalsFinal = lengkap.goalsList;
+      }
+      const perluTulisKeuangan =
+        perluMigrasiKeuangan || dompetFinal !== dompetSekarang || goalsFinal !== goalsSekarang;
+
       const perluTemplate =
         perluTulisTemplate(data, data.activities, DEFAULT_ACTIVITIES) ||
         perluTulisTemplate(data, data.jadwalUser, DEFAULT_JADWAL) ||
@@ -214,8 +227,8 @@ export default function Dashboard() {
         ...data,
         activities: activitiesSekarang,
         jadwalUser: jadwalSekarang,
-        keuanganDompet: dompetSekarang,
-        keuanganGoals: goalsSekarang,
+        keuanganDompet: dompetFinal,
+        keuanganGoals: goalsFinal,
         keuanganSumberPemasukan: sumberSekarang,
         keuanganKategori: kategoriSekarang,
       };
@@ -254,8 +267,8 @@ export default function Dashboard() {
         setProgress({});
       }
 
-      setDompetList(dompetSekarang);
-      setGoalsList(goalsSekarang);
+      setDompetList(dompetFinal);
+      setGoalsList(goalsFinal);
       // Jangan timpa data: kalau field-nya cuma belum ada, baru diinisialisasi.
       // (Versi lama menimpa jadi {} setiap tipe datanya aneh → transaksi bisa hilang.)
       if (data.keuanganTransaksi && typeof data.keuanganTransaksi === "object" && !Array.isArray(data.keuanganTransaksi)) setKeuanganTransaksi(data.keuanganTransaksi);
@@ -275,13 +288,21 @@ export default function Dashboard() {
           activities: activitiesFinal,
           jadwalUser: jadwalSekarang,
           jadwalVersi: JADWAL_VERSI,
-          keuanganDompet: dompetSekarang,
-          keuanganGoals: goalsSekarang,
+          keuanganDompet: dompetFinal,
+          keuanganGoals: goalsFinal,
           keuanganSumberPemasukan: sumberSekarang,
           keuanganKategori: kategoriSekarang,
+          keuanganVersi: KEUANGAN_VERSI,
         }, { merge: true });
       } else if (akunBaru && Number(data.templateVersion) !== TEMPLATE_VERSION) {
         await setDoc(docRef, { templateVersion: TEMPLATE_VERSION }, { merge: true });
+      }
+      if (perluTulisKeuangan && !perluTemplate) {
+        await setDoc(docRef, {
+          keuanganDompet: dompetFinal,
+          keuanganGoals: goalsFinal,
+          keuanganVersi: KEUANGAN_VERSI,
+        }, { merge: true });
       }
       setLoading(false);
     });

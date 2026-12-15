@@ -36,13 +36,23 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
     return { totalTarget, totalTerkumpul, persen, selesai };
   }, [goalsData]);
 
+  // Goal hanya memakai dompet target (tabungan), bukan dompet pengeluaran
+  // atau dompet pemasukan.
+  const dompetTarget = useMemo(
+    () => (Array.isArray(dompetList) ? dompetList.filter((d) => d?.tipe === "target") : []),
+    [dompetList]
+  );
+
   const handleBukaForm = () => {
-    setFormData({ nama: "", target: "", walletId: dompetList[0]?.id || "" });
+    setFormData({ nama: "", target: "", walletId: dompetTarget[0]?.id || "" });
     setEditingId(null); setErrorMsg(""); setShowForm(true);
   };
 
   const handleBukaEdit = (goal) => {
-    setFormData({ nama: goal.nama, target: goal.target || "", walletId: goal.walletId || "" });
+    const walletCocok = dompetTarget.some((d) => d.id === goal.walletId)
+      ? goal.walletId
+      : dompetTarget[0]?.id || "";
+    setFormData({ nama: goal.nama, target: goal.target || "", walletId: walletCocok });
     setEditingId(goal.id); setErrorMsg(""); setShowForm(true);
   };
 
@@ -51,7 +61,8 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
     if (!formData.nama.trim()) { setErrorMsg("Nama goal wajib diisi."); return; }
     const target = parseInt(formData.target);
     if (!target || target <= 0) { setErrorMsg("Target harus lebih dari 0."); return; }
-    if (!formData.walletId) { setErrorMsg("Pilih wallet sumber dana."); return; }
+    if (!formData.walletId) { setErrorMsg("Pilih dompet tabungan dulu. Kalau belum ada, buat di tab Kelola Dompet."); return; }
+    if (!dompetTarget.some((d) => d.id === formData.walletId)) { setErrorMsg("Dompet yang dipilih bukan dompet tabungan/goals."); return; }
 
     const newGoal = { id: editingId || generateId("goal"), nama: formData.nama.trim(), target, walletId: formData.walletId };
     let updated = editingId ? goalsList.map((g) => (g.id === editingId ? newGoal : g)) : [...goalsList, newGoal];
@@ -110,12 +121,16 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">Wallet Sumber Dana *</label>
+              <label className="text-xs font-semibold text-gray-600 mb-1 block">Dompet Tabungan (Goals) *</label>
               <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.walletId} onChange={(e) => setFormData({ ...formData, walletId: e.target.value })}>
-                <option value="">-- Pilih Wallet --</option>
-                {dompetList.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
+                <option value="">-- Pilih Dompet Tabungan --</option>
+                {dompetTarget.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
               </select>
-              <p className="text-[10px] text-gray-500 mt-1">Tabungan yang masuk ke wallet ini bakal nambah progress goal.</p>
+              <p className="text-[10px] text-gray-500 mt-1">
+                {dompetTarget.length === 0
+                  ? "Belum ada dompet tabungan. Buat dulu di tab Kelola Dompet (tipe Target/Tabungan)."
+                  : "Uang yang ditabung ke dompet ini menambah progress goal."}
+              </p>
             </div>
 
             {errorMsg && <div className="alert alert-error py-2 text-xs flex items-center gap-1"><AlertTriangle size={14}/> {errorMsg}</div>}

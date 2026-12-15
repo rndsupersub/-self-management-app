@@ -59,15 +59,15 @@ export default function KalenderTransaksi({
   const getWalletId = (jenis, kategoriId) =>
     deriveWalletId(kategoriList, jenis, kategoriId, dompetList);
 
-  // Dompet yang cocok untuk tiap jenis transaksi. Tabungan masuk ke dompet
-  // target, pengeluaran dan sedekah ke dompet spending. Kalau tipe itu kosong,
-  // pakai semua dompet supaya user tetap bisa memilih.
+  // Dompet yang cocok untuk tiap jenis transaksi:
+  // - masuk → dompet pemasukan (gaji harian/mingguan/bulanan, dll)
+  // - tabungan → dompet target/goals (Dana Darurat, Kurban, Laptop, ...)
+  // - keluar/sedekah → dompet spending
+  // Tiap jenis hanya menampilkan dompet yang sesuai, supaya tidak salah pilih.
   const dompetUntukJenis = (jenis) => {
     const daftar = Array.isArray(dompetList) ? dompetList.filter(Boolean) : [];
-    const tipe = jenis === "tabungan" ? "target" : jenis === "masuk" ? "" : "spending";
-    if (!tipe) return daftar;
-    const cocok = daftar.filter((d) => d.tipe === tipe);
-    return cocok.length > 0 ? cocok : daftar;
+    const tipe = jenis === "tabungan" ? "target" : jenis === "masuk" ? "pemasukan" : "spending";
+    return daftar.filter((d) => d.tipe === tipe);
   };
 
   const dompetAwal = (jenis, kategoriId, walletId) => {
@@ -121,8 +121,13 @@ export default function KalenderTransaksi({
     // lama tertimpa kosong hanya karena id kategori lama masih tersimpan.
     const kategoriValid = (kategoriList[formData.jenis] || []).some((k) => k.id === formData.kategori);
     if (!kategoriValid) { setErrorMsg("Kategori ini sudah tidak ada. Pilih kategori lain dulu."); return; }
-    const dompetValid = (Array.isArray(dompetList) ? dompetList : []).some((d) => d.id === formData.dompet);
-    if (!dompetValid) { setErrorMsg("Pilih dompet dulu. Kalau belum ada, buat di tab Kelola Dompet."); return; }
+    const dompetPilihan = dompetUntukJenis(formData.jenis);
+    if (dompetPilihan.length === 0) {
+      setErrorMsg("Belum ada dompet untuk jenis ini. Buat dulu di tab Kelola Dompet.");
+      return;
+    }
+    const dompetValid = dompetPilihan.some((d) => d.id === formData.dompet);
+    if (!dompetValid) { setErrorMsg("Pilih dompet yang sesuai jenis transaksi dulu."); return; }
     const nominal = parseInt(formData.nominal);
     if (!nominal || nominal <= 0) { setErrorMsg("Nominal harus lebih dari 0."); return; }
     if (menyimpan) return;
@@ -178,6 +183,12 @@ export default function KalenderTransaksi({
   };
   const getKategoriObj = (jenis, kategoriId) => (kategoriList[jenis] || []).find((k) => k.id === kategoriId);
   const getDompetObj = (walletId) => (Array.isArray(dompetList) ? dompetList : []).find((d) => d.id === walletId);
+  const getDompetNama = (trx) => {
+    const langsung = getDompetObj(trx.walletId);
+    if (langsung) return langsung.nama;
+    const turunan = deriveWalletId(kategoriList, trx.jenis, trx.kategoriId, dompetList);
+    return getDompetObj(turunan)?.nama || trx.walletId || "Dompet belum dipilih";
+  };
 
   const jenisList = [
     { id: "masuk", label: "Masuk", icon: <Wallet size={14} className="mr-1"/> },
@@ -199,6 +210,21 @@ export default function KalenderTransaksi({
     transaksiHariIni.forEach((t) => { if (total[t.jenis] !== undefined) total[t.jenis] += parseInt(t.nominal) || 0; });
     return total;
   }, [transaksiHariIni]);
+
+  const labelDompet =
+    formData.jenis === "masuk"
+      ? "Dompet Pemasukan"
+      : formData.jenis === "tabungan"
+        ? "Dompet Tujuan (Goals)"
+        : formData.jenis === "sedekah"
+          ? "Dompet Sumber"
+          : "Dompet Pengeluaran";
+  const hintDompet =
+    formData.jenis === "masuk"
+      ? "Pilih sumber uang masuk: gaji harian, mingguan, bulanan, atau sumber lain."
+      : formData.jenis === "tabungan"
+        ? "Pilih goal yang mau ditambah: Dana Darurat, Kurban, Laptop, Emas, Rumah, dll."
+        : "Pilih dompet yang dipakai untuk transaksi ini.";
 
   return (
     <div className="space-y-4">
@@ -273,7 +299,7 @@ export default function KalenderTransaksi({
           <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
             <div>
               <h3 className="text-base font-bold text-gray-800 flex items-center gap-1"><Calendar size={16}/> {formatTanggal(selectedDate, "hari")}</h3>
-              <p className="text-xs text-gray-500 flex items-center gap-1 mt-1">Total: <Wallet size={12}/> {formatRupiah(totalHariIni.masuk)} masuk • <ArrowUpRight size={12}/> {formatRupiah(totalHariIni.keluar)} keluar</p>
+              <p className="text-xs text-gray-500 flex flex-wrap items-center gap-1 mt-1">Total: <Wallet size={12}/> {formatRupiah(totalHariIni.masuk)} masuk • <ArrowUpRight size={12}/> {formatRupiah(totalHariIni.keluar)} keluar • <Landmark size={12}/> {formatRupiah(totalHariIni.tabungan)} tabungan • <HeartHandshake size={12}/> {formatRupiah(totalHariIni.sedekah)} sedekah</p>
             </div>
             {!showForm && (
               <button className="btn btn-primary btn-sm" onClick={handleBukaForm} data-html2canvas-ignore="true"><Plus size={16} className="mr-1"/> Tambah Transaksi</button>
@@ -305,13 +331,14 @@ export default function KalenderTransaksi({
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Dompet</label>
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block">{labelDompet}</label>
                   <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.dompet} onChange={(e) => setFormData({ ...formData, dompet: e.target.value })}>
-                    {dompetUntukJenis(formData.jenis).length === 0 && <option value="">Belum ada dompet</option>}
+                    {dompetUntukJenis(formData.jenis).length === 0 && <option value="">Belum ada dompet — buat di tab Kelola Dompet</option>}
                     {dompetUntukJenis(formData.jenis).map((d) => (
-                      <option key={d.id} value={d.id}>{d.nama}{d.tipe === "target" ? " (Target)" : ""}</option>
+                      <option key={d.id} value={d.id}>{d.nama}{d.tipe === "target" ? " (Goals)" : ""}</option>
                     ))}
                   </select>
+                  <p className="text-[10px] text-gray-500 mt-1">{hintDompet}</p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -347,7 +374,7 @@ export default function KalenderTransaksi({
             <div className="space-y-2">
               {transaksiHariIni.slice().sort((a, b) => String(b.createdAt || b.updatedAt || "").localeCompare(String(a.createdAt || a.updatedAt || ""))).map((trx, idx) => {
                 const kategori = getKategoriObj(trx.jenis, trx.kategoriId);
-                const dompetTrx = getDompetObj(trx.walletId);
+                const namaDompetTrx = getDompetNama(trx);
                 return (
                   <div key={trx.id || `trx-${idx}`} className={`flex items-start gap-3 p-3 rounded border ${getJenisColor(trx.jenis)}`}>
                     <div className="flex-1">
@@ -356,7 +383,7 @@ export default function KalenderTransaksi({
                         <p className="text-sm font-bold">{trx.jenis === "masuk" ? "+" : "-"}{formatRupiah(Number(trx.nominal ?? trx.jumlah ?? 0))}</p>
                       </div>
                       <p className="text-xs mt-0.5">{kategori?.nama || trx.kategori || trx.kategoriId || "Tanpa Kategori"}</p>
-                      <p className="text-[11px] mt-0.5 opacity-80 flex items-center gap-1"><Wallet size={11}/> {dompetTrx?.nama || "Dompet belum dipilih"}</p>
+                      <p className="text-[11px] mt-0.5 opacity-80 flex items-center gap-1"><Wallet size={11}/> {trx.jenis === "masuk" ? "Sumber: " : trx.jenis === "tabungan" ? "Tujuan: " : "Dompet: "}{namaDompetTrx}</p>
                       {trx.catatan && <p className="text-xs mt-1 italic opacity-80 flex items-center gap-1"><MessageSquare size={12}/> {trx.catatan}</p>}
                     </div>
                     <div className="flex gap-1" data-html2canvas-ignore="true">

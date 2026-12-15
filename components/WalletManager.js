@@ -2,12 +2,13 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_DOMPET, generateId, formatRupiah } from "@/lib/keuanganData";
-import { Wallet, ArrowUpRight, Target, AlertTriangle, Plus, Pencil, Save, Trash2, X } from "lucide-react";
+import { DEFAULT_DOMPET, generateId, formatRupiah, hitungProgressWallet, hitungTotalByJenis } from "@/lib/keuanganData";
+import { Wallet, ArrowUpRight, Target, AlertTriangle, Plus, Pencil, Save, Trash2, X, Landmark } from "lucide-react";
 
 const TIPE_OPTIONS = [
+  { id: "pemasukan", label: "Pemasukan (Uang Masuk)", icon: <Landmark size={14} className="mr-1"/> },
   { id: "spending", label: "Spending (Pengeluaran)", icon: <ArrowUpRight size={14} className="mr-1"/> },
-  { id: "target", label: "Target (Tabungan)", icon: <Target size={14} className="mr-1"/> },
+  { id: "target", label: "Target (Tabungan/Goals)", icon: <Target size={14} className="mr-1"/> },
 ];
 
 const PERIODE_OPTIONS = [
@@ -30,7 +31,7 @@ const WARNA_OPTIONS = [
   { id: "gray", label: "Abu-abu", bg: "bg-gray-500" },
 ];
 
-export default function WalletManager({ dompetList = DEFAULT_DOMPET, onUpdateDompetList }) {
+export default function WalletManager({ dompetList = DEFAULT_DOMPET, keuanganTransaksi = {}, onUpdateDompetList }) {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [confirmHapus, setConfirmHapus] = useState(null);
@@ -43,17 +44,30 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, onUpdateDom
   };
 
   const handleBukaEdit = (dompet) => {
-    setFormData({ nama: dompet.nama, tipe: dompet.tipe, periode: dompet.periode, budget: dompet.budget || "", warna: dompet.warna || "blue" });
+    setFormData({
+      nama: dompet.nama,
+      tipe: dompet.tipe || "spending",
+      periode: dompet.periode || "mingguan",
+      budget: dompet.budget || "",
+      warna: dompet.warna || "blue",
+    });
     setEditingId(dompet.id); setErrorMsg(""); setShowForm(true);
   };
 
   const handleSimpan = () => {
     setErrorMsg("");
     if (!formData.nama.trim()) { setErrorMsg("Nama dompet wajib diisi."); return; }
-    const budget = parseInt(formData.budget) || 0;
+    const budget = formData.tipe === "pemasukan" ? 0 : parseInt(formData.budget) || 0;
     if (budget < 0) { setErrorMsg("Budget/saldo nggak boleh negatif."); return; }
 
-    const newDompet = { id: editingId || generateId("dompet"), nama: formData.nama.trim(), tipe: formData.tipe, periode: formData.tipe === "spending" ? formData.periode : "alltime", budget, warna: formData.warna };
+    const newDompet = {
+      id: editingId || generateId("dompet"),
+      nama: formData.nama.trim(),
+      tipe: formData.tipe,
+      periode: formData.tipe === "spending" ? formData.periode : "alltime",
+      budget,
+      warna: formData.warna,
+    };
 
     let updated;
     if (editingId) updated = dompetList.map((d) => (d.id === editingId ? newDompet : d));
@@ -68,13 +82,52 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, onUpdateDom
   const getTipeLabel = (tipe) => TIPE_OPTIONS.find((t) => t.id === tipe)?.label || tipe;
   const getPeriodeLabel = (periode) => PERIODE_OPTIONS.find((p) => p.id === periode)?.label || periode;
 
+  const dompetPemasukan = dompetList.filter((d) => d.tipe === "pemasukan");
   const dompetSpending = dompetList.filter((d) => d.tipe === "spending");
   const dompetTarget = dompetList.filter((d) => d.tipe === "target");
+
+  const infoDompet = (d) => {
+    if (d.tipe === "pemasukan") {
+      const totalMasuk = hitungTotalByJenis(keuanganTransaksi, "masuk", (trx) => trx.walletId === d.id);
+      return { utama: "Total uang masuk", nilai: totalMasuk };
+    }
+    const progress = hitungProgressWallet(d, keuanganTransaksi);
+    if (d.tipe === "target") return { utama: "Terkumpul", nilai: progress.realisasi, target: d.budget || 0 };
+    return { utama: "Terpakai", nilai: progress.realisasi, budget: d.budget || 0 };
+  };
+
+  const renderKartu = (d) => {
+    const info = infoDompet(d);
+    return (
+      <div key={d.id} className="card bg-white shadow border border-gray-200">
+        <div className="card-body p-4">
+          <div className="flex justify-between items-start mb-2">
+            <div className="flex items-center gap-2"><span className={`w-3 h-3 rounded-full ${getWarnaClass(d.warna)}`} /><h4 className="text-sm font-bold text-gray-800">{d.nama}</h4></div>
+            <div className="flex gap-1"><button className="btn btn-ghost btn-xs text-gray-500" onClick={() => handleBukaEdit(d)}><Pencil size={14}/></button><button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => setConfirmHapus(d.id)}><Trash2 size={14}/></button></div>
+          </div>
+          <p className="text-xs text-gray-500 mb-1">{getTipeLabel(d.tipe)} • {d.tipe === "spending" ? getPeriodeLabel(d.periode) : "All-time"}</p>
+          {d.tipe === "pemasukan" ? (
+            <p className="text-sm text-green-700">{info.utama}: <strong>{formatRupiah(info.nilai)}</strong></p>
+          ) : d.tipe === "target" ? (
+            <>
+              <p className="text-sm text-gray-700">Terkumpul: <strong>{formatRupiah(info.nilai)}</strong></p>
+              <p className="text-xs text-gray-500">Target: {formatRupiah(info.target || 0)}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-gray-700">Terpakai: <strong>{formatRupiah(info.nilai)}</strong></p>
+              <p className="text-xs text-gray-500">Budget: {formatRupiah(info.budget || 0)}</p>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">
       <div className="alert alert-info py-2 text-xs flex items-center gap-2">
-        <Wallet size={16} /> Dompet <strong>Spending</strong> buat pengeluaran harian (punya budget periode). Dompet <strong>Target</strong> buat nabung (punya target saldo).
+        <Wallet size={16} /> <span><strong>Pemasukan</strong> untuk sumber uang masuk (gaji harian/mingguan/bulanan). <strong>Spending</strong> untuk pengeluaran harian (punya budget periode). <strong>Target</strong> untuk tabungan/goals (saldo dari transaksi tabungan).</span>
       </div>
 
       <div className="flex justify-between items-center flex-wrap gap-2">
@@ -92,16 +145,23 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, onUpdateDom
 
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">Nama Dompet *</label>
-              <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="Misal: Operasional" value={formData.nama} onChange={(e) => setFormData({ ...formData, nama: e.target.value })} autoFocus />
+              <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="Misal: Gaji Bulanan / Laptop / Operasional" value={formData.nama} onChange={(e) => setFormData({ ...formData, nama: e.target.value })} autoFocus />
             </div>
 
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">Tipe</label>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1">
                 {TIPE_OPTIONS.map((t) => (
-                  <button key={t.id} className={`btn btn-xs flex-1 flex items-center justify-center ${formData.tipe === t.id ? "btn-primary" : "btn-outline"}`} onClick={() => setFormData({ ...formData, tipe: t.id, periode: t.id === "target" ? "alltime" : "mingguan" })}>{t.icon} {t.label}</button>
+                  <button key={t.id} className={`btn btn-xs flex-1 flex items-center justify-center ${formData.tipe === t.id ? "btn-primary" : "btn-outline"}`} onClick={() => setFormData({ ...formData, tipe: t.id, periode: t.id === "spending" ? "mingguan" : "alltime" })}>{t.icon} {t.label}</button>
                 ))}
               </div>
+              <p className="text-[10px] text-gray-500 mt-1">
+                {formData.tipe === "pemasukan"
+                  ? "Dompet ini dipakai saat mencatat uang masuk."
+                  : formData.tipe === "target"
+                    ? "Dompet ini dipakai saat menabung; saldonya menambah progress goal."
+                    : "Dompet ini dipakai saat mencatat pengeluaran; punya budget per periode."}
+              </p>
             </div>
 
             {formData.tipe === "spending" && (
@@ -113,11 +173,13 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, onUpdateDom
               </div>
             )}
 
-            <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">{formData.tipe === "spending" ? "Budget per Periode (Rp)" : "Target Saldo (Rp)"}</label>
-              <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="0" value={formData.budget} onChange={(e) => setFormData({ ...formData, budget: e.target.value })} />
-              {formData.budget && <p className="text-xs text-gray-500 mt-1">= {formatRupiah(formData.budget)}</p>}
-            </div>
+            {formData.tipe !== "pemasukan" && (
+              <div>
+                <label className="text-xs font-semibold text-gray-600 mb-1 block">{formData.tipe === "spending" ? "Budget per Periode (Rp)" : "Target Saldo (Rp)"}</label>
+                <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="0" value={formData.budget} onChange={(e) => setFormData({ ...formData, budget: e.target.value })} />
+                {formData.budget && <p className="text-xs text-gray-500 mt-1">= {formatRupiah(formData.budget)}</p>}
+              </div>
+            )}
 
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">Warna</label>
@@ -138,42 +200,29 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, onUpdateDom
         </div>
       )}
 
+      {dompetPemasukan.length > 0 && (
+        <div>
+          <h3 className="text-sm font-bold text-gray-700 mb-2 flex items-center gap-1"><Landmark size={16}/> Dompet Pemasukan ({dompetPemasukan.length})</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {dompetPemasukan.map(renderKartu)}
+          </div>
+        </div>
+      )}
+
       {dompetSpending.length > 0 && (
         <div>
           <h3 className="text-sm font-bold text-gray-700 mb-2 flex items-center gap-1"><ArrowUpRight size={16}/> Dompet Spending ({dompetSpending.length})</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {dompetSpending.map((d) => (
-              <div key={d.id} className="card bg-white shadow border border-gray-200">
-                <div className="card-body p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex items-center gap-2"><span className={`w-3 h-3 rounded-full ${getWarnaClass(d.warna)}`} /><h4 className="text-sm font-bold text-gray-800">{d.nama}</h4></div>
-                    <div className="flex gap-1"><button className="btn btn-ghost btn-xs text-gray-500" onClick={() => handleBukaEdit(d)}><Pencil size={14}/></button><button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => setConfirmHapus(d.id)}><Trash2 size={14}/></button></div>
-                  </div>
-                  <p className="text-xs text-gray-500 mb-1">{getTipeLabel(d.tipe)} • {getPeriodeLabel(d.periode)}</p>
-                  <p className="text-sm text-gray-700">Budget: <strong>{formatRupiah(d.budget || 0)}</strong></p>
-                </div>
-              </div>
-            ))}
+            {dompetSpending.map(renderKartu)}
           </div>
         </div>
       )}
 
       {dompetTarget.length > 0 && (
         <div>
-          <h3 className="text-sm font-bold text-gray-700 mb-2 flex items-center gap-1"><Target size={16}/> Dompet Target ({dompetTarget.length})</h3>
+          <h3 className="text-sm font-bold text-gray-700 mb-2 flex items-center gap-1"><Target size={16}/> Dompet Target / Goals ({dompetTarget.length})</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {dompetTarget.map((d) => (
-              <div key={d.id} className="card bg-white shadow border border-gray-200">
-                <div className="card-body p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex items-center gap-2"><span className={`w-3 h-3 rounded-full ${getWarnaClass(d.warna)}`} /><h4 className="text-sm font-bold text-gray-800">{d.nama}</h4></div>
-                    <div className="flex gap-1"><button className="btn btn-ghost btn-xs text-gray-500" onClick={() => handleBukaEdit(d)}><Pencil size={14}/></button><button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => setConfirmHapus(d.id)}><Trash2 size={14}/></button></div>
-                  </div>
-                  <p className="text-xs text-gray-500 mb-1">{getTipeLabel(d.tipe)} • All-time</p>
-                  <p className="text-sm text-gray-700">Target: <strong>{formatRupiah(d.budget || 0)}</strong></p>
-                </div>
-              </div>
-            ))}
+            {dompetTarget.map(renderKartu)}
           </div>
         </div>
       )}

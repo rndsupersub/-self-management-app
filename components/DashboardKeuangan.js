@@ -47,12 +47,38 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
   );
 
   const dompetData = useMemo(() => {
-    return (dompetList || []).map((d) => {
-      const progress = hitungProgressWallet(d, keuanganTransaksi, tanggalPotong, sampaiTanggal);
-      const status = getWalletStatus(d, progress.persen, setting);
-      return { ...d, ...progress, status };
-    });
+    return (dompetList || [])
+      .filter((d) => d?.tipe !== "pemasukan")
+      .map((d) => {
+        const progress = hitungProgressWallet(d, keuanganTransaksi, tanggalPotong, sampaiTanggal);
+        const status = getWalletStatus(d, progress.persen, setting);
+        return { ...d, ...progress, status };
+      });
   }, [dompetList, keuanganTransaksi, setting, tanggalPotong, sampaiTanggal]);
+
+  // Uang masuk per dompet pemasukan (gaji harian, mingguan, bulanan, dll) untuk
+  // periode yang dipilih. Transaksi masuk lama yang belum punya dompet
+  // pemasukan tetap ditampilkan di baris terpisah supaya semua uang terlihat.
+  const dompetPemasukan = useMemo(() => {
+    const daftar = (dompetList || []).filter((d) => d?.tipe === "pemasukan");
+    const totalPerDompet = {};
+    let totalTanpaDompet = 0;
+    const idPemasukan = new Set(daftar.map((d) => d.id));
+    periode.list.forEach((t) => {
+      if (t.jenis !== "masuk") return;
+      const nominal = Number(t.nominal) || 0;
+      if (idPemasukan.has(t.walletId)) {
+        totalPerDompet[t.walletId] = (totalPerDompet[t.walletId] || 0) + nominal;
+      } else {
+        totalTanpaDompet += nominal;
+      }
+    });
+    const hasil = daftar.map((d) => ({ ...d, totalMasuk: totalPerDompet[d.id] || 0 }));
+    if (totalTanpaDompet > 0) {
+      hasil.push({ id: "_belum_bersumber", nama: "Belum masuk dompet pemasukan", totalMasuk: totalTanpaDompet });
+    }
+    return hasil;
+  }, [dompetList, periode]);
 
   const goalsData = useMemo(() => {
     return (goalsList || []).map((g) => {
@@ -231,6 +257,31 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
         </div>
       </div>
 
+      {/* ARUS UANG PERIODE: MASUK, KELUAR, TABUNGAN, SEDEKAH */}
+      <div className="card bg-white shadow border border-gray-200">
+        <div className="card-body p-3">
+          <p className="text-xs text-gray-500 mb-2">Arus uang {labelKartu} · {rentang.label}</p>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+            <div className="rounded border border-green-200 bg-green-50 p-2">
+              <p className="text-green-700">Uang Masuk</p>
+              <p className="font-bold text-green-800">{formatRupiah(periode.total.masuk)}</p>
+            </div>
+            <div className="rounded border border-red-200 bg-red-50 p-2">
+              <p className="text-error">Uang Keluar</p>
+              <p className="font-bold text-red-800">{formatRupiah(periode.total.keluar)}</p>
+            </div>
+            <div className="rounded border border-stone-200 bg-stone-100 p-2">
+              <p className="text-stone-700">Ditabung</p>
+              <p className="font-bold text-stone-900">{formatRupiah(periode.total.tabungan)}</p>
+            </div>
+            <div className="rounded border border-orange-200 bg-orange-50 p-2">
+              <p className="text-orange-700">Sedekah</p>
+              <p className="font-bold text-orange-800">{formatRupiah(periode.total.sedekah)}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* HEALTH SCORE BREAKDOWN */}
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
@@ -264,6 +315,23 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
           </div>
         </div>
       </div>
+
+      {/* UANG MASUK PER DOMPET PEMASUKAN */}
+      {dompetPemasukan.length > 0 && (
+        <div className="card bg-white shadow border border-gray-200">
+          <div className="card-body p-4">
+            <h3 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-1"><Wallet size={16}/> Uang Masuk per Dompet ({labelKartu})</h3>
+            <div className="space-y-2">
+              {dompetPemasukan.map((d) => (
+                <div key={d.id} className="flex justify-between items-center p-2 rounded border border-gray-200 bg-gray-50">
+                  <span className="text-sm text-gray-700">{d.nama}</span>
+                  <span className="text-sm font-semibold text-green-700">{formatRupiah(d.totalMasuk)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* PROGRESS GOALS */}
       {goalsData.length > 0 && (

@@ -14,7 +14,7 @@ import GoalsManager from "@/components/GoalsManager";
 import SettingKeuangan from "@/components/SettingKeuangan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
-import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, KEUANGAN_VERSI, getKategoriList, lengkapiDompetGoals, terapkanAksiTransaksi } from "@/lib/keuanganData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { Home, Wallet, BarChart3, Pencil, Target, Settings, History } from "lucide-react";
@@ -64,25 +64,47 @@ export default function KeuanganPage() {
           ? pakaiTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)
           : (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI);
 
-        setDompetList(dompetSekarang);
-        setGoalsList(goalsSekarang);
+        // Data lama: lengkapi dompet pemasukan dan dompet target goals tanpa
+        // menghapus dompet/goal yang sudah ada.
+        let dompetFinal = dompetSekarang;
+        let goalsFinal = goalsSekarang;
+        const perluMigrasiKeuangan = Number(data.keuanganVersi || 0) < KEUANGAN_VERSI;
+        if (perluMigrasiKeuangan) {
+          const lengkap = lengkapiDompetGoals(dompetSekarang, goalsSekarang);
+          dompetFinal = lengkap.dompetList;
+          goalsFinal = lengkap.goalsList;
+        }
+
+        setDompetList(dompetFinal);
+        setGoalsList(goalsFinal);
         if (data.keuanganTransaksi) setKeuanganTransaksi(data.keuanganTransaksi);
         if (data.keuanganSetting) setSetting({ ...DEFAULT_SETTING, ...data.keuanganSetting });
         setSumberPemasukanList(sumberSekarang);
         setKategoriList(getKategoriList(kategoriSekarang));
 
-        if (
+        const perluTemplate =
           perluTulisTemplate(data, data.keuanganDompet, DEFAULT_DOMPET) ||
           perluTulisTemplate(data, data.keuanganGoals, DEFAULT_GOALS) ||
           perluTulisTemplate(data, data.keuanganSumberPemasukan, DEFAULT_SUMBER_PEMASUKAN) ||
-          perluTulisTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI)
-        ) {
+          perluTulisTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI);
+        const perluTulisKeuangan =
+          perluMigrasiKeuangan || dompetFinal !== dompetSekarang || goalsFinal !== goalsSekarang;
+        if (perluTemplate || perluTulisKeuangan) {
           await setDoc(docRef, {
-            keuanganDompet: dompetSekarang,
-            keuanganGoals: goalsSekarang,
-            keuanganSumberPemasukan: sumberSekarang,
-            keuanganKategori: kategoriSekarang,
-            templateVersion: TEMPLATE_VERSION,
+            ...(perluTemplate
+              ? {
+                  keuanganSumberPemasukan: sumberSekarang,
+                  keuanganKategori: kategoriSekarang,
+                  templateVersion: TEMPLATE_VERSION,
+                }
+              : {}),
+            ...(perluTemplate || perluTulisKeuangan
+              ? {
+                  keuanganDompet: dompetFinal,
+                  keuanganGoals: goalsFinal,
+                }
+              : {}),
+            ...(perluTulisKeuangan ? { keuanganVersi: KEUANGAN_VERSI } : {}),
           }, { merge: true });
         }
       }
@@ -195,7 +217,7 @@ export default function KeuanganPage() {
         {activeTab === "dashboard" && <DashboardKeuangan dompetList={dompetList} goalsList={goalsList} keuanganTransaksi={keuanganTransaksi} setting={setting} kategoriList={kategoriList} />}
         {activeTab === "transaksi" && <KalenderTransaksi keuanganTransaksi={keuanganTransaksi} dompetList={dompetList} kategoriList={kategoriList} onSimpanTransaksi={simpanAksiTransaksi} />}
         {activeTab === "riwayat" && <RiwayatKeuangan keuanganTransaksi={keuanganTransaksi} kategoriList={kategoriList} dompetList={dompetList} />}
-        {activeTab === "dompet" && <WalletManager dompetList={dompetList} onUpdateDompetList={(u) => { setDompetList(u); simpanKeuangan({ keuanganDompet: u }); }} />}
+        {activeTab === "dompet" && <WalletManager dompetList={dompetList} keuanganTransaksi={keuanganTransaksi} onUpdateDompetList={(u) => { setDompetList(u); simpanKeuangan({ keuanganDompet: u }); }} />}
         {activeTab === "goals" && <GoalsManager goalsList={goalsList} dompetList={dompetList} keuanganTransaksi={keuanganTransaksi} onUpdateGoalsList={(u) => { setGoalsList(u); simpanKeuangan({ keuanganGoals: u }); }} />}
         {activeTab === "setting" && <SettingKeuangan setting={setting} sumberPemasukanList={sumberPemasukanList} kategoriList={kategoriList} onUpdateSetting={(u) => { setSetting(u); simpanKeuangan({ keuanganSetting: u }); }} onUpdateSumberPemasukan={(u) => { setSumberPemasukanList(u); simpanKeuangan({ keuanganSumberPemasukan: u }); }} onUpdateKategori={(u) => { setKategoriList(u); simpanKeuangan({ keuanganKategori: u }); }} />}
       </div>

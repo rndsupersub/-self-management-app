@@ -1,0 +1,129 @@
+// tests/keuanganDompet.test.mjs
+// Tes logika dompet pemasukan, tabungan ke goals, dan migrasi data lama.
+// Jalankan:
+//   node --test tests/keuanganDompet.test.mjs
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  DEFAULT_DOMPET,
+  DEFAULT_GOALS,
+  DEFAULT_KATEGORI,
+  deriveWalletId,
+  lengkapiDompetGoals,
+  hitungProgressGoal,
+  hitungProgressWallet,
+} from "../lib/keuanganData.js";
+
+test("semua goal bawaan punya dompet target di dompet default", () => {
+  DEFAULT_GOALS.forEach((g) => {
+    const dompet = DEFAULT_DOMPET.find((d) => d.id === g.walletId);
+    assert.ok(dompet, `wallet ${g.walletId} untuk ${g.nama} harus ada`);
+    assert.equal(dompet.tipe, "target");
+  });
+});
+
+test("uang masuk diarahkan ke dompet pemasukan, bukan dompet pengeluaran", () => {
+  assert.equal(
+    deriveWalletId(DEFAULT_KATEGORI, "masuk", "kat_gaji_senin", DEFAULT_DOMPET),
+    "gaji_harian"
+  );
+  assert.equal(
+    deriveWalletId(DEFAULT_KATEGORI, "masuk", "kat_gaji_sabtu", DEFAULT_DOMPET),
+    "gaji_mingguan"
+  );
+  assert.equal(
+    deriveWalletId(DEFAULT_KATEGORI, "masuk", "kat_gaji_25", DEFAULT_DOMPET),
+    "gaji_bulanan"
+  );
+  // Kategori custom bernama "Gaji" tetap ke dompet pemasukan.
+  const kategoriCustom = {
+    masuk: [{ id: "kat_custom", nama: "Gaji" }],
+  };
+  assert.equal(
+    deriveWalletId(kategoriCustom, "masuk", "kat_custom", DEFAULT_DOMPET),
+    "gaji_bulanan"
+  );
+});
+
+test("kategori tabungan diarahkan ke dompet goal masing-masing", () => {
+  const kasus = [
+    ["kat_laptop", "laptop"],
+    ["kat_mobil", "mobil"],
+    ["kat_rumah", "rumah"],
+    ["kat_kurban", "kurban"],
+    ["kat_investasi_emas", "investasi_emas"],
+    ["kat_modal_bisnis", "modal_bisnis"],
+  ];
+  kasus.forEach(([kategoriId, walletId]) => {
+    assert.equal(
+      deriveWalletId(DEFAULT_KATEGORI, "tabungan", kategoriId, DEFAULT_DOMPET),
+      walletId
+    );
+  });
+});
+
+test("migrasi data lama menambah dompet pemasukan dan dompet goals tanpa menghapus data", () => {
+  const dompetLama = [
+    { id: "operasional", nama: "Operasional", tipe: "spending", periode: "mingguan", budget: 500000, warna: "blue" },
+    { id: "dana_darurat", nama: "Dana Darurat", tipe: "target", periode: "alltime", budget: 2000000, warna: "red" },
+    { id: "tabungan", nama: "Tabungan", tipe: "target", periode: "alltime", budget: 5000000, warna: "teal" },
+  ];
+  const goalsLama = [
+    { id: "goal_tabungan_umum", nama: "Tabungan Umum", target: 5000000, walletId: "tabungan" },
+    { id: "goal_kurban", nama: "Kurban", target: 3000000, walletId: "kurban" },
+    { id: "goal_laptop", nama: "Laptop", target: 20000000, walletId: "tabungan" },
+    { id: "goal_rumah", nama: "Rumah", target: 35000000000, walletId: "tabungan" },
+    { id: "goal_custom_mobil", nama: "Beli Mobil", target: 100000000, walletId: "tabungan" },
+  ];
+
+  const hasil = lengkapiDompetGoals(dompetLama, goalsLama);
+  assert.equal(hasil.berubah, true);
+
+  // Dompet lama tetap utuh (budget dan isinya tidak berubah).
+  const operasional = hasil.dompetList.find((d) => d.id === "operasional");
+  assert.equal(operasional.budget, 500000);
+
+  // Dompet pemasukan dan dompet goal yang belum ada ditambahkan.
+  ["gaji_harian", "gaji_mingguan", "gaji_bulanan", "kurban", "laptop", "rumah"].forEach((id) => {
+    assert.ok(hasil.dompetList.some((d) => d.id === id), `dompet ${id} harus dibuat`);
+  });
+
+  // Goal Laptop/Rumah pindah dari Tabungan bersama ke dompet sendiri;
+  // Tabungan Umum tetap di dompet Tabungan.
+  const laptop = hasil.goalsList.find((g) => g.id === "goal_laptop");
+  const rumah = hasil.goalsList.find((g) => g.id === "goal_rumah");
+  const umum = hasil.goalsList.find((g) => g.id === "goal_tabungan_umum");
+  assert.equal(laptop.walletId, "laptop");
+  assert.equal(rumah.walletId, "rumah");
+  assert.equal(hasil.goalsList.find((g) => g.id === "goal_custom_mobil").walletId, "mobil");
+  assert.equal(umum.walletId, "tabungan");
+
+  // Migrasi kedua tidak mengubah apa-apa.
+  const ulang = lengkapiDompetGoals(hasil.dompetList, hasil.goalsList);
+  assert.equal(ulang.berubah, false);
+});
+
+test("tabungan masuk ke dompet goal menambah progress goal", () => {
+  const transaksi = {
+    "2026-12-10": [{ jenis: "tabungan", nominal: 1500000, walletId: "laptop" }],
+    "2026-12-11": [{ jenis: "tabungan", nominal: 500000, walletId: "kurban" }],
+  };
+  const goalLaptop = { id: "goal_laptop", nama: "Laptop", target: 20000000, walletId: "laptop" };
+  const goalKurban = { id: "goal_kurban", nama: "Kurban", target: 3000000, walletId: "kurban" };
+  assert.equal(hitungProgressGoal(goalLaptop, DEFAULT_DOMPET, transaksi).saldo, 1500000);
+  assert.equal(hitungProgressGoal(goalKurban, DEFAULT_DOMPET, transaksi).saldo, 500000);
+});
+
+test("dompet pemasukan menghitung uang masuk, bukan pengeluaran", () => {
+  const transaksi = {
+    "2026-12-10": [
+      { jenis: "masuk", nominal: 90000, walletId: "gaji_harian" },
+      { jenis: "keluar", nominal: 40000, walletId: "gaji_harian" },
+    ],
+  };
+  const dompet = { id: "gaji_harian", nama: "Gaji Harian", tipe: "pemasukan", periode: "alltime", budget: 0 };
+  const progress = hitungProgressWallet(dompet, transaksi);
+  assert.equal(progress.realisasi, 90000);
+});
