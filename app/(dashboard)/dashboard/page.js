@@ -312,20 +312,35 @@ export default function Dashboard() {
 
   // Pindahkan satu item jadwal untuk SATU tanggal saja.
   // `slot = null` artinya kembalikan ke jam semula (hapus perubahan harian).
-  const updateJadwalOverride = async (tanggal, kunci, slot) => {
+  // `tambahan` = perubahan lain yang ditulis bersamaan (mis. pindah subuh:
+  // tanggal asal + tanggal tujuan), biar tidak saling menimpa.
+  const updateJadwalOverride = async (tanggal, kunci, slot, tambahan = []) => {
     if (!user || !tanggal || !kunci) return;
 
-    const hari = { ...(jadwalOverride[tanggal] || {}) };
-    if (slot) {
-      hari[kunci] = { ...slot, at: new Date().toISOString() };
-    } else {
-      delete hari[kunci];
-    }
-
     const baru = { ...jadwalOverride };
-    const kosong = Object.keys(hari).length === 0;
-    if (kosong) delete baru[tanggal];
-    else baru[tanggal] = hari;
+    const dikosongkan = [];
+    const terapkan = (tgl, kunciItem, nilai) => {
+      const hari = { ...(baru[tgl] || {}) };
+      if (nilai) {
+        hari[kunciItem] = { ...nilai, at: new Date().toISOString() };
+      } else {
+        delete hari[kunciItem];
+      }
+      if (Object.keys(hari).length === 0) {
+        delete baru[tgl];
+        dikosongkan.push(tgl);
+      } else {
+        baru[tgl] = hari;
+        const sisa = dikosongkan.indexOf(tgl);
+        if (sisa >= 0) dikosongkan.splice(sisa, 1);
+      }
+    };
+
+    terapkan(tanggal, kunci, slot);
+    (Array.isArray(tambahan) ? tambahan : []).forEach((ubah) => {
+      if (!ubah?.tanggal || !ubah?.kunci) return;
+      terapkan(ubah.tanggal, ubah.kunci, ubah.slot || null);
+    });
 
     setJadwalOverride(baru);
     setUserData((prev) => (prev ? { ...prev, jadwalOverride: baru } : prev));
@@ -333,7 +348,10 @@ export default function Dashboard() {
     // `merge: true` TIDAK menghapus key lama. Dulu tanggal yang sudah kosong
     // cuma dihapus dari state, jadi setelah reload perubahan "Kembalikan"
     // muncul lagi. Hapus field tanggalnya secara eksplisit.
-    const isiSimpan = kosong ? { ...baru, [tanggal]: deleteField() } : baru;
+    const isiSimpan = { ...baru };
+    [...new Set(dikosongkan)].forEach((tgl) => {
+      if (!baru[tgl]) isiSimpan[tgl] = deleteField();
+    });
     await setDoc(
       doc(db, "users", user.uid),
       { jadwalOverride: isiSimpan },

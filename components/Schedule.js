@@ -23,10 +23,10 @@ import {
 } from "lucide-react";
 import {
   bersihkanLabel,
-  buatOverrideHari,
+  buatPindahSubuh,
+  bisaPindahSubuh,
   formatJamJadwal,
   getJadwalHarian,
-  isKegiatanMalam,
   namaHari,
   parseJamJadwal,
   SLOT_SUBUH,
@@ -148,22 +148,31 @@ export default function Schedule({
 
   const handleKembalikan = async (act) => {
     if (!onUpdateJadwalOverride) return;
-    await onUpdateJadwalOverride(tanggalAktif, act._kunci, null);
+    // Item titipan (pindah subuh dari tanggal lain): hapus juga penanda di
+    // tanggal asal, biar kegiatan aslinya muncul lagi di sana.
+    const lain = act._dariTanggal && act._kunciSumber
+      ? [{ tanggal: act._dariTanggal, kunci: act._kunciSumber, slot: null }]
+      : [];
+    await onUpdateJadwalOverride(tanggalAktif, act._kunci, null, lain);
   };
 
-  // Opsi pindah kegiatan malam ke subuh 03:00--04:30. Berlaku untuk tanggal
-  // yang sedang dibuka saja; jadwal asli tetap aman.
+  // Opsi pindah kegiatan malam ke subuh 03:00--04:30. Kalau subuh pada tanggal
+  // yang dibuka sudah lewat, kegiatan pindah ke subuh hari berikutnya; jadwal
+  // asli hari berikutnya tidak ikut berubah.
   const handlePindahSubuh = async (act) => {
     if (!onUpdateJadwalOverride) return;
-    const slot = buatOverrideHari(
+    const now = new Date();
+    const jamSekarang = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const hasil = buatPindahSubuh(
       jadwalUser,
       jadwalOverride,
       tanggalAktif,
       act._kunci,
-      SLOT_SUBUH
+      jamSekarang
     );
-    if (!slot) return;
-    await onUpdateJadwalOverride(tanggalAktif, act._kunci, slot);
+    if (!hasil) return;
+    const [utama, ...lain] = hasil.perubahan;
+    await onUpdateJadwalOverride(utama.tanggal, utama.kunci, utama.slot, lain);
   };
 
   const handleSimpanJadwal = async () => {
@@ -444,7 +453,7 @@ export default function Schedule({
                         </button>
                       )}
 
-                      {onUpdateJadwalOverride && isKegiatanMalam(act) && (
+                      {onUpdateJadwalOverride && bisaPindahSubuh(act) && (
                         <button
                           type="button"
                           className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-stone-500 transition hover:bg-indigo-50 hover:text-indigo-700"
