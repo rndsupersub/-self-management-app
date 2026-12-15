@@ -21,6 +21,25 @@ import {
   infoPIC,
 } from "@/lib/kegiatanVendor";
 import { cariBentrok, pesanBentrok } from "@/lib/bentrokJadwal";
+import {
+  PILIHAN_DP,
+  normalisasiPembayaran,
+  adalahKegiatanPembayaran,
+  formatRupiah,
+} from "@/lib/pembayaranVendor";
+
+function bayarDariKegiatan(keg) {
+  const p = keg?.pembayaran || {};
+  const persen = Number(p.dpPersen);
+  return {
+    total: p.total ? String(p.total) : "",
+    dpPersen: PILIHAN_DP.includes(persen) ? persen : 0,
+    tanggalDp: p.tanggalDp || "",
+    tanggalPelunasan: p.tanggalPelunasan || "",
+    dpLunas: !!p.dpLunas,
+    pelunasanLunas: !!p.pelunasanLunas,
+  };
+}
 
 function formDariKegiatan(keg) {
   const { mulai, selesai } = rentangKegiatan(keg);
@@ -100,6 +119,12 @@ export default function DetailKegiatan({
   // Saran vendor yang sudah ditolak user (per sesi), biar nggak nagih.
   const [saranDiabaikan, setSaranDiabaikan] = useState([]);
 
+  // Kotak pembayaran vendor.
+  const [editBayar, setEditBayar] = useState(false);
+  const [formBayar, setFormBayar] = useState(() => bayarDariKegiatan(kegiatan));
+  const [errorBayar, setErrorBayar] = useState("");
+  const [savingBayar, setSavingBayar] = useState(false);
+
   // Sinkronin form kalau data kegiatan berubah dari Firestore (selama nggak lagi ngedit).
   // Form di-refresh tiap kali mode edit dibuka, jadi nggak perlu effect di sini.
 
@@ -130,6 +155,10 @@ export default function DetailKegiatan({
   });
   const vendorTerkait = relasiVendor.vendor;
   const statusVendorTerkait = vendorTerkait ? statusVendorEfektif(vendorTerkait) : null;
+  const pembayaran = normalisasiPembayaran(kegiatan);
+  const totalDraft = Number(String(formBayar.total).replace(/[^\d]/g, "")) || 0;
+  const dpNominalDraft = Math.round((totalDraft * (Number(formBayar.dpPersen) || 0)) / 100);
+  const pelunasanDraft = totalDraft - dpNominalDraft;
   // Beberapa kandidat sekaligus, urut dari yang paling kuat. Kalau kegiatan
   // sudah terhubung ke vendor, kandidat lain tetap ditampilkan supaya user bisa
   // ganti kalau saran/penautan sebelumnya ternyata salah.
@@ -224,6 +253,70 @@ export default function DetailKegiatan({
       setError("Gagal nyimpen: " + (e?.message || "coba lagi."));
     } finally {
       setSaving(false);
+    }
+  };
+
+  // ========== PEMBAYARAN VENDOR ==========
+  const bukaBayar = () => {
+    setFormBayar(bayarDariKegiatan(kegiatan));
+    setErrorBayar("");
+    setEditBayar(true);
+  };
+
+  const batalBayar = () => {
+    setFormBayar(bayarDariKegiatan(kegiatan));
+    setErrorBayar("");
+    setEditBayar(false);
+  };
+
+  const simpanBayar = async () => {
+    const total = Number(String(formBayar.total).replace(/[^\d]/g, "")) || 0;
+    if (total <= 0) {
+      setErrorBayar("Total pembayaran wajib diisi.");
+      return;
+    }
+    if (!PILIHAN_DP.includes(Number(formBayar.dpPersen))) {
+      setErrorBayar("Pilih satu DP sesuai perjanjian: 30%, 50%, atau 70%.");
+      return;
+    }
+    const hariIni = new Date().toLocaleDateString("sv-SE");
+    const lama = kegiatan.pembayaran || {};
+    setSavingBayar(true);
+    try {
+      await onUpdate(kegiatan.id, {
+        pembayaran: {
+          total,
+          dpPersen: Number(formBayar.dpPersen),
+          tanggalDp: formBayar.tanggalDp || "",
+          tanggalPelunasan: formBayar.tanggalPelunasan || "",
+          dpLunas: !!formBayar.dpLunas,
+          pelunasanLunas: !!formBayar.pelunasanLunas,
+          tanggalBayarDp: formBayar.dpLunas ? lama.tanggalBayarDp || hariIni : "",
+          tanggalBayarPelunasan: formBayar.pelunasanLunas
+            ? lama.tanggalBayarPelunasan || hariIni
+            : "",
+        },
+      });
+      setErrorBayar("");
+      setEditBayar(false);
+    } catch (e) {
+      setErrorBayar("Gagal menyimpan pembayaran: " + (e?.message || "coba lagi."));
+    } finally {
+      setSavingBayar(false);
+    }
+  };
+
+  const hapusBayar = async () => {
+    if (!confirm("Hapus rencana pembayaran kegiatan ini?")) return;
+    setSavingBayar(true);
+    try {
+      await onUpdate(kegiatan.id, { pembayaran: null });
+      setErrorBayar("");
+      setEditBayar(false);
+    } catch (e) {
+      setErrorBayar("Gagal menghapus pembayaran: " + (e?.message || "coba lagi."));
+    } finally {
+      setSavingBayar(false);
     }
   };
 
@@ -727,6 +820,188 @@ export default function DetailKegiatan({
           )}
         </div>
       </div>
+
+      {/* ========== PEMBAYARAN VENDOR ========== */}
+      {(pembayaran || adalahKegiatanPembayaran(kegiatan) || vendorTerkait) && (
+        <div className="card bg-white shadow border border-stone-200">
+          <div className="card-body p-4">
+            <div className="flex flex-wrap justify-between items-start gap-2">
+              <div>
+                <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
+                  💳 Pembayaran Vendor
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {pembayaran ? (
+                    <>
+                      Total <strong>{formatRupiah(pembayaran.total)}</strong> · DP {pembayaran.dpPersen}% ={" "}
+                      {formatRupiah(pembayaran.dpNominal)} · Pelunasan {formatRupiah(pembayaran.pelunasanNominal)}
+                    </>
+                  ) : (
+                    "Atur total pembayaran dan pilih satu DP sesuai perjanjian dengan vendor."
+                  )}
+                </p>
+              </div>
+              {canEdit && !editBayar && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-xs text-stone-700"
+                  onClick={bukaBayar}
+                  data-html2canvas-ignore="true"
+                >
+                  {pembayaran ? "Edit Pembayaran" : "Atur Pembayaran"}
+                </button>
+              )}
+            </div>
+
+            {!editBayar && pembayaran && (
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className={`rounded border px-3 py-2 ${pembayaran.dpLunas ? "border-green-300 bg-green-50" : "border-stone-200 bg-stone-50"}`}>
+                  <p className="font-semibold text-gray-700">
+                    DP {pembayaran.dpPersen}% · {formatRupiah(pembayaran.dpNominal)}
+                  </p>
+                  <p className="text-gray-500 mt-0.5">
+                    {pembayaran.dpLunas
+                      ? `✅ Sudah dibayar${pembayaran.tanggalBayarDp ? ` ${formatRentang(pembayaran.tanggalBayarDp, pembayaran.tanggalBayarDp, "pendek")}` : ""}`
+                      : `⏳ Belum dibayar${pembayaran.tanggalDp ? ` · rencana ${formatRentang(pembayaran.tanggalDp, pembayaran.tanggalDp, "pendek")}` : ""}`}
+                  </p>
+                </div>
+                <div className={`rounded border px-3 py-2 ${pembayaran.pelunasanLunas ? "border-green-300 bg-green-50" : "border-stone-200 bg-stone-50"}`}>
+                  <p className="font-semibold text-gray-700">
+                    Pelunasan · {formatRupiah(pembayaran.pelunasanNominal)}
+                  </p>
+                  <p className="text-gray-500 mt-0.5">
+                    {pembayaran.pelunasanLunas
+                      ? `✅ Sudah dibayar${pembayaran.tanggalBayarPelunasan ? ` ${formatRentang(pembayaran.tanggalBayarPelunasan, pembayaran.tanggalBayarPelunasan, "pendek")}` : ""}`
+                      : `⏳ Belum dibayar${pembayaran.tanggalPelunasan ? ` · rencana ${formatRentang(pembayaran.tanggalPelunasan, pembayaran.tanggalPelunasan, "pendek")}` : ""}`}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {editBayar && (
+              <div className="mt-3 space-y-3">
+                <div>
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block">
+                    Total Pembayaran (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    className="input input-bordered input-sm w-full text-gray-800 bg-white"
+                    placeholder="mis. 10000000"
+                    value={formBayar.total}
+                    onChange={(e) => setFormBayar({ ...formBayar, total: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block">
+                    DP sesuai perjanjian (pilih satu)
+                  </label>
+                  <div className="flex gap-2">
+                    {PILIHAN_DP.map((persen) => (
+                      <button
+                        key={persen}
+                        type="button"
+                        className={`btn btn-sm ${formBayar.dpPersen === persen ? "btn-primary" : "btn-outline text-stone-700"}`}
+                        onClick={() => setFormBayar({ ...formBayar, dpPersen: persen })}
+                      >
+                        {persen}%
+                      </button>
+                    ))}
+                  </div>
+                  {formBayar.dpPersen ? (
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      DP {formBayar.dpPersen}% = {formatRupiah(dpNominalDraft)} · Pelunasan = {formatRupiah(pelunasanDraft)}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Pilih satu sesuai perjanjian. Pilihan lain tidak berlaku.
+                    </p>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600 mb-1 block">
+                      Tanggal Rencana DP
+                    </label>
+                    <input
+                      type="date"
+                      className="input input-bordered input-sm w-full text-gray-800 bg-white"
+                      value={formBayar.tanggalDp}
+                      onChange={(e) => setFormBayar({ ...formBayar, tanggalDp: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600 mb-1 block">
+                      Tanggal Rencana Pelunasan
+                    </label>
+                    <input
+                      type="date"
+                      className="input input-bordered input-sm w-full text-gray-800 bg-white"
+                      value={formBayar.tanggalPelunasan}
+                      onChange={(e) => setFormBayar({ ...formBayar, tanggalPelunasan: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-4 text-xs text-gray-700">
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-xs"
+                      checked={formBayar.dpLunas}
+                      onChange={(e) => setFormBayar({ ...formBayar, dpLunas: e.target.checked })}
+                    />
+                    DP sudah dibayar
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-xs"
+                      checked={formBayar.pelunasanLunas}
+                      onChange={(e) => setFormBayar({ ...formBayar, pelunasanLunas: e.target.checked })}
+                    />
+                    Pelunasan sudah dibayar
+                  </label>
+                </div>
+                {errorBayar && (
+                  <p className="text-xs text-error bg-red-50 border border-red-200 rounded px-2 py-1">
+                    {errorBayar}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={simpanBayar}
+                    disabled={savingBayar}
+                  >
+                    <Save size={14} className="mr-1" />
+                    {savingBayar ? "Menyimpan..." : "Simpan Pembayaran"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm text-gray-700"
+                    onClick={batalBayar}
+                    disabled={savingBayar}
+                  >
+                    Batal
+                  </button>
+                  {pembayaran && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm text-stone-400 hover:text-error ml-auto"
+                      onClick={hapusBayar}
+                      disabled={savingBayar}
+                    >
+                      <Trash2 size={14} className="mr-1" /> Hapus Rencana
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ========== SECTION KEGIATAN ========== */}
       <div className="flex flex-wrap justify-between items-center gap-2">

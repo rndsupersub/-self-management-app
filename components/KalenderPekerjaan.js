@@ -12,6 +12,7 @@ import { getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import { cariSaranVendorKegiatanSemua, vendorEfektifKegiatan, PIC_TANPA_VENDOR, MODE_PIC_TANPA_VENDOR, normalisasiModeTanpaVendor, adalahModeTanpaVendor, infoPIC } from "@/lib/kegiatanVendor";
 import { cariBentrok, hitungBentrokSemua, pesanBentrok } from "@/lib/bentrokJadwal";
+import { adalahKegiatanPembayaran, ringkasPembayaran } from "@/lib/pembayaranVendor";
 
 // Nilai filter khusus untuk kegiatan yang tidak dihubungkan ke vendor.
 // Tiap peran (R&D / belum ada PIC / produksi sendiri) punya nilai sendiri
@@ -144,7 +145,15 @@ export default function KalenderPekerjaan({
     return kegiatan.filter((k) => {
       if (!cocokPilihan(k.prioritas, filterPrioritas)) return false;
       if (!cocokPilihan(k.sumber, filterSumber)) return false;
-      if (!cocokPilihan(k.kategori, filterKategori)) return false;
+      const kategoriDipilih = daftarPilihan(filterKategori);
+      if (kategoriDipilih.length > 0) {
+        // Opsi "Pembayaran" mengenali kegiatan pembayaran (data rencana bayar
+        // atau judul DP/pelunasan), jadi kegiatan lama juga ikut tersaring.
+        const cocok = kategoriDipilih.some((id) =>
+          id === "__pembayaran__" ? adalahKegiatanPembayaran(k) : k.kategori === id
+        );
+        if (!cocok) return false;
+      }
       // Filter PIC mengikuti relasi efektif, jadi vendor hasil otomatis ikut
       // ketemu walau kegiatan belum pernah disimpan dengan vendorId.
       const relasi = relasiVendorMap.get(k.id);
@@ -329,6 +338,21 @@ export default function KalenderPekerjaan({
     );
   };
 
+  // Penanda penting untuk kegiatan pembayaran vendor. Kegiatan tetap tampil
+  // seperti kegiatan lain, hanya diberi chip 💳 dan rincian nominal.
+  const badgePembayaran = (keg) => {
+    if (!adalahKegiatanPembayaran(keg)) return null;
+    const ringkas = ringkasPembayaran(keg);
+    return (
+      <span
+        className="inline-flex items-center gap-1 max-w-full rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800"
+        title={`Kegiatan pembayaran${ringkas ? `: ${ringkas}` : ""}`}
+      >
+        💳 <span className="truncate">{ringkas || "Pembayaran"}</span>
+      </span>
+    );
+  };
+
   const getKategoriData = (kategoriId) => kategoriList.find((k) => k.id === kategoriId) || kategoriList[0];
   const getPrioritasData = (prioritasId) => prioritasList.find((p) => p.id === prioritasId);
   const getSumberData = (sumberId) => sumberList.find((s) => s.id === sumberId);
@@ -493,7 +517,10 @@ export default function KalenderPekerjaan({
             <FilterMulti
               label="Kategori"
               labelSemua="Semua Kategori"
-              pilihan={kategoriList.map((k) => ({ id: k.id, label: k.label }))}
+              pilihan={[
+                { id: "__pembayaran__", label: "💳 Pembayaran" },
+                ...kategoriList.map((k) => ({ id: k.id, label: k.label })),
+              ]}
               nilai={filterKategori}
               onChange={setFilterKategori}
             />
@@ -685,7 +712,7 @@ export default function KalenderPekerjaan({
                           const barClass = style.isCustom ? `text-[10px] px-1 py-0.5 truncate text-white ${isStart && isEnd ? "rounded" : isStart ? "rounded-l" : isEnd ? "rounded-r" : ""}` : `${style.bg} ${style.text} text-[10px] px-1 py-0.5 truncate ${isStart && isEnd ? "rounded" : isStart ? "rounded-l" : isEnd ? "rounded-r" : ""}`;
                           return (
                             <div key={k.id} className={barClass} style={style.isCustom ? style.inlineStyle : {}} onClick={(e) => { e.stopPropagation(); onClickKegiatan(k.id); }} title={k.judul}>
-                              {isStart ? k.judul : "\u00A0"}
+                              {isStart ? `${adalahKegiatanPembayaran(k) ? "💳 " : ""}${k.judul}` : "\u00A0"}
                             </div>
                           );
                         })}
@@ -750,6 +777,7 @@ export default function KalenderPekerjaan({
                       <p className="mt-0.5 text-[11px] text-gray-500">
                         👤 {vendor?.nama || (info ? `${info.emoji} ${info.label}` : "Belum ada PIC")}
                       </p>
+                      {adalahKegiatanPembayaran(k) && <div className="mt-1">{badgePembayaran(k)}</div>}
                     </div>
                   );
                 })
@@ -801,6 +829,7 @@ export default function KalenderPekerjaan({
                                    {bentrokMap.has(k.id) && <span className="text-amber-600"> ⚠️</span>}
                                  </span>
                                  {chipVendor(k) && <div className="mt-0.5">{chipVendor(k)}</div>}
+                                 {adalahKegiatanPembayaran(k) && <div className="mt-0.5">{badgePembayaran(k)}</div>}
                                  {saran && (
                                    <div className="mt-0.5">
                                      <button
@@ -869,7 +898,7 @@ export default function KalenderPekerjaan({
                                 if (hari !== 0) onGeserKegiatan(k.id, hari);
                               }}
                             >
-                              {k.judul}
+                              {adalahKegiatanPembayaran(k) ? "💳 " : ""}{k.judul}
                             </div>
                           </div>
                         </div>
@@ -939,6 +968,7 @@ export default function KalenderPekerjaan({
                             </p>
                             <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(mulai, selesai)}</p>
                             {chipVendor(k) && <div className="mt-1">{chipVendor(k)}</div>}
+                            {adalahKegiatanPembayaran(k) && <div className="mt-1">{badgePembayaran(k)}</div>}
                             {saran && (
                               <button
                                 type="button"
@@ -1087,6 +1117,7 @@ export default function KalenderPekerjaan({
                           <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(mulai, selesai)}</p>
                           <div className="flex flex-wrap gap-1 mt-1">
                             <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(kategoriData?.warna || "gray")}`}>{kategoriData?.label || keg.kategori}</span>
+                            {adalahKegiatanPembayaran(keg) && <span className="text-xs px-2 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-300">💳 {ringkasPembayaran(keg) || "Pembayaran"}</span>}
                             {getPrioritasData(keg.prioritas) && <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(getPrioritasData(keg.prioritas)?.warna)}`}>{getPrioritasData(keg.prioritas)?.label}</span>}
                             {getSumberData(keg.sumber) && <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(getSumberData(keg.sumber)?.warna)}`}>{getSumberData(keg.sumber)?.label}</span>}
                             {keg.status === "selesai" && <span className="text-xs px-2 py-0.5 rounded border bg-green-100 text-green-700 border-green-300 flex items-center gap-1"><CheckCircle2 size={12}/> Selesai</span>}
