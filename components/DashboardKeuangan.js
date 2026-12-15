@@ -2,38 +2,67 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING, DEFAULT_KATEGORI, formatRupiah, hitungCash, hitungPengeluaranBulanIni, hitungPengeluaranMingguIni, hitungHealthScore, hitungProgressWallet, getWalletStatus, hitungProgressGoal, generateSmartAlert, flattenTransaksi, getBulanRange, getTanggalHariIni, namaKategoriTransaksi } from "@/lib/keuanganData";
-import { Wallet, ArrowUpRight, Calendar, Activity, HeartPulse, Target, Landmark, MessageSquare, TrendingUp, BarChart3, Bell, CheckCircle2, AlertTriangle, Info } from "lucide-react";
+import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING, DEFAULT_KATEGORI, formatRupiah, hitungCash, hitungPengeluaranMingguIni, hitungHealthScore, hitungProgressWallet, getWalletStatus, hitungProgressGoal, generateSmartAlert, namaKategoriTransaksi, getBulanRange, getTanggalHariIni, tambahHari } from "@/lib/keuanganData";
+import { Wallet, ArrowUpRight, Calendar, Activity, HeartPulse, Target, Landmark, MessageSquare, TrendingUp, BarChart3, Bell, CheckCircle2, AlertTriangle, Info, ChevronLeft, ChevronRight } from "lucide-react";
 import GrafikGaris from "@/components/GrafikGaris";
-import { segmenPeriode } from "@/lib/riwayatKeuangan";
+import { segmenPeriode, ringkasPeriode } from "@/lib/riwayatKeuangan";
 import { formatTanggalLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
+import { MODE_PERIODE_DASHBOARD, getRentangDashboard, geserAcuan, labelKartuPeriode, bisaMajuPeriode } from "@/lib/periodeDashboard";
 
 export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsList = DEFAULT_GOALS, keuanganTransaksi = {}, setting = DEFAULT_SETTING, kategoriList = DEFAULT_KATEGORI }) {
   const [timeRange, setTimeRange] = useState("6-bulan"); // "1-bulan", "3-bulan", "6-bulan", "1-tahun"
+  const hariIni = getTanggalHariIni();
+  const [modePeriode, setModePeriode] = useState("bulan");
+  const [acuan, setAcuan] = useState(() => getTanggalHariIni());
 
-  const cash = useMemo(() => hitungCash(keuanganTransaksi), [keuanganTransaksi]);
-  const pengeluaranBulan = useMemo(() => hitungPengeluaranBulanIni(keuanganTransaksi), [keuanganTransaksi]);
-  const pengeluaranMinggu = useMemo(() => hitungPengeluaranMingguIni(keuanganTransaksi), [keuanganTransaksi]);
-  const healthScore = useMemo(() => hitungHealthScore(dompetList, goalsList, keuanganTransaksi, setting), [dompetList, goalsList, keuanganTransaksi, setting]);
+  // Periode acuan dashboard: bisa mundur ke kemarin, bulan lalu, tahun lalu.
+  // Rentang dihitung lokal (WIB), sama seperti tab Riwayat.
+  const rentang = useMemo(() => getRentangDashboard(modePeriode, acuan), [modePeriode, acuan]);
+  const labelKartu = useMemo(
+    () => labelKartuPeriode(modePeriode, acuan, rentang, hariIni),
+    [modePeriode, acuan, rentang, hariIni]
+  );
+  const bisaMaju = useMemo(
+    () => bisaMajuPeriode(modePeriode, acuan, hariIni),
+    [modePeriode, acuan, hariIni]
+  );
+  const labelMinggu = useMemo(() => {
+    const r = getRentangDashboard("minggu", acuan);
+    return labelKartuPeriode("minggu", acuan, r, hariIni);
+  }, [acuan, hariIni]);
+
+  // Untuk periode yang sudah lewat, angka mengikuti posisi akhir periode itu.
+  // Untuk periode berjalan, tetap pakai hari ini (perilaku lama).
+  const tanggalPotong = rentang.selesai < hariIni ? rentang.selesai : hariIni;
+  const sampaiTanggal = tanggalPotong < hariIni ? tanggalPotong : null;
+
+  const periode = useMemo(() => ringkasPeriode(keuanganTransaksi, rentang), [keuanganTransaksi, rentang]);
+  const pengeluaranPeriode = periode.total.keluar + periode.total.sedekah;
+
+  const cash = useMemo(() => hitungCash(keuanganTransaksi, sampaiTanggal), [keuanganTransaksi, sampaiTanggal]);
+  const pengeluaranMinggu = useMemo(() => hitungPengeluaranMingguIni(keuanganTransaksi, acuan), [keuanganTransaksi, acuan]);
+  const healthScore = useMemo(
+    () => hitungHealthScore(dompetList, goalsList, keuanganTransaksi, setting, tanggalPotong),
+    [dompetList, goalsList, keuanganTransaksi, setting, tanggalPotong]
+  );
 
   const dompetData = useMemo(() => {
     return (dompetList || []).map((d) => {
-      const progress = hitungProgressWallet(d, keuanganTransaksi);
+      const progress = hitungProgressWallet(d, keuanganTransaksi, tanggalPotong, sampaiTanggal);
       const status = getWalletStatus(d, progress.persen, setting);
       return { ...d, ...progress, status };
     });
-  }, [dompetList, keuanganTransaksi, setting]);
+  }, [dompetList, keuanganTransaksi, setting, tanggalPotong, sampaiTanggal]);
 
   const goalsData = useMemo(() => {
     return (goalsList || []).map((g) => {
-      const progress = hitungProgressGoal(g, dompetList, keuanganTransaksi);
+      const progress = hitungProgressGoal(g, dompetList, keuanganTransaksi, sampaiTanggal);
       return { ...g, ...progress };
     });
-  }, [goalsList, dompetList, keuanganTransaksi]);
+  }, [goalsList, dompetList, keuanganTransaksi, sampaiTanggal]);
 
   const topPengeluaran = useMemo(() => {
-    const bulanIni = getBulanRange(getTanggalHariIni()).bulan;
-    const flat = flattenTransaksi(keuanganTransaksi).filter((t) => (t.jenis === "keluar" || t.jenis === "sedekah") && t.tanggal.startsWith(bulanIni));
+    const flat = periode.list.filter((t) => t.jenis === "keluar" || t.jenis === "sedekah");
 
     // Resolusi kategori satu sumber: lib/keuanganData
     // (kategoriId → kategori lama → nama dompet), sama seperti tab Riwayat.
@@ -44,13 +73,13 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
       grouped[key] += parseInt(t.nominal) || 0;
     });
     return Object.entries(grouped).map(([kategori, total]) => ({ kategori, total })).sort((a, b) => b.total - a.total).slice(0, 5);
-  }, [keuanganTransaksi, kategoriList, dompetList]);
+  }, [periode, kategoriList, dompetList]);
 
   // Tren: 1 bulan → per minggu (biar bukan cuma satu batang), 3/6/12 bulan → per bulan.
+  // Ujung tren mengikuti periode yang dipilih, bukan selalu hari ini.
   // Segmen dihitung segmenPeriode — sumber yang sama dengan tab Riwayat.
   const tren = useMemo(() => {
-    const hariIni = getTanggalHariIni();
-    const sekarang = parseTanggalLokal(hariIni) || new Date();
+    const acuanTren = parseTanggalLokal(tanggalPotong) || new Date();
     // Grafik garis: satu titik per minggu/bulan, tanpa pembanding (garis
     // periode lalu hanya dipakai di tab Riwayat).
     const bentuk = (s) => ({
@@ -62,46 +91,127 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
     });
 
     if (timeRange === "1-bulan") {
-      const bulanIni = getBulanRange(hariIni);
+      const bulan = getBulanRange(formatTanggalLokal(acuanTren));
       return segmenPeriode(
         keuanganTransaksi,
-        { mulai: bulanIni.tanggalMulai, selesai: bulanIni.tanggalSelesai },
+        { mulai: bulan.tanggalMulai, selesai: bulan.tanggalSelesai },
         "minggu"
       ).map(bentuk);
     }
 
     const jumlahBulan = timeRange === "3-bulan" ? 3 : timeRange === "6-bulan" ? 6 : 12;
-    const mulai = new Date(sekarang.getFullYear(), sekarang.getMonth() - (jumlahBulan - 1), 1);
-    const selesai = new Date(sekarang.getFullYear(), sekarang.getMonth() + 1, 0);
+    const mulai = new Date(acuanTren.getFullYear(), acuanTren.getMonth() - (jumlahBulan - 1), 1);
+    const selesai = new Date(acuanTren.getFullYear(), acuanTren.getMonth() + 1, 0);
     return segmenPeriode(
       keuanganTransaksi,
       { mulai: formatTanggalLokal(mulai), selesai: formatTanggalLokal(selesai) },
       "bulan"
     ).map(bentuk);
-  }, [keuanganTransaksi, timeRange]);
-  const alerts = useMemo(() => generateSmartAlert(dompetList, goalsList, keuanganTransaksi, setting), [dompetList, goalsList, keuanganTransaksi, setting]);
+  }, [keuanganTransaksi, timeRange, tanggalPotong]);
+
+  const alerts = useMemo(
+    () => generateSmartAlert(dompetList, goalsList, keuanganTransaksi, setting, tanggalPotong),
+    [dompetList, goalsList, keuanganTransaksi, setting, tanggalPotong]
+  );
+
+  const jumlahBulanTren = timeRange === "3-bulan" ? 3 : timeRange === "6-bulan" ? 6 : 12;
+  const namaBulanTren = (parseTanggalLokal(tanggalPotong) || new Date()).toLocaleDateString("id-ID", {
+    month: "short",
+    year: "numeric",
+  });
+  const labelTren =
+    timeRange === "1-bulan" ? labelKartu : `${jumlahBulanTren} bulan s.d. ${namaBulanTren}`;
+
+  const pilihHariIni = () => { setModePeriode("hari"); setAcuan(hariIni); };
+  const pilihKemarin = () => { setModePeriode("hari"); setAcuan(tambahHari(hariIni, -1)); };
+  const pilihBulanLalu = () => { setModePeriode("bulan"); setAcuan(geserAcuan("bulan", hariIni, -1)); };
+  const pilihTahunLalu = () => { setModePeriode("tahun"); setAcuan(geserAcuan("tahun", hariIni, -1)); };
 
   return (
     <div className="space-y-4">
+      {/* PILIH PERIODE */}
+      <div className="card bg-white shadow border border-gray-200" data-html2canvas-ignore="true">
+        <div className="card-body p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Calendar size={14} className="text-gray-500" />
+              <span className="text-xs text-gray-500">Periode</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs btn-square"
+                  aria-label="Periode sebelumnya"
+                  onClick={() => setAcuan(geserAcuan(modePeriode, acuan, -1))}
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <span className="text-xs font-semibold text-gray-700 min-w-[140px] text-center">
+                  {rentang.label}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs btn-square"
+                  aria-label="Periode berikutnya"
+                  disabled={!bisaMaju}
+                  onClick={() => setAcuan(geserAcuan(modePeriode, acuan, 1))}
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+            <div className="tabs tabs-boxed bg-base-200 p-1 w-fit flex-wrap">
+              {MODE_PERIODE_DASHBOARD.map((m) => (
+                <button
+                  key={m.kunci}
+                  type="button"
+                  className={`tab tab-xs ${modePeriode === m.kunci ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`}
+                  onClick={() => setModePeriode(m.kunci)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              className="input input-bordered input-xs text-gray-800 bg-white"
+              value={acuan}
+              onChange={(e) => { if (e.target.value) setAcuan(e.target.value); }}
+              aria-label="Tanggal acuan"
+            />
+            <button type="button" className="btn btn-ghost btn-xs text-gray-600" onClick={pilihHariIni}>Hari ini</button>
+            <button type="button" className="btn btn-ghost btn-xs text-gray-600" onClick={pilihKemarin}>Kemarin</button>
+            <button type="button" className="btn btn-ghost btn-xs text-gray-600" onClick={pilihBulanLalu}>Bulan lalu</button>
+            <button type="button" className="btn btn-ghost btn-xs text-gray-600" onClick={pilihTahunLalu}>Tahun lalu</button>
+            <span className="text-[10px] text-gray-400">
+              Data tidak berubah; ini hanya menggeser tampilan periode.
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* 4 KARTU RINGKASAN */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className={`card shadow border ${cash < 0 ? "bg-red-50 border-red-300" : cash < 300000 ? "bg-yellow-50 border-yellow-300" : "bg-white border-gray-200"}`}>
           <div className="card-body p-4">
             <p className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Wallet size={14}/> Cash Tersedia</p>
             <p className={`text-xl font-bold ${cash < 0 ? "text-error" : cash < 300000 ? "text-yellow-700" : "text-gray-800"}`}>{formatRupiah(cash)}</p>
+            {sampaiTanggal && <p className="text-[10px] text-gray-400 mt-1">per {tanggalPotong}</p>}
           </div>
         </div>
 
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-4">
-            <p className="text-xs text-gray-500 mb-1 flex items-center gap-1"><ArrowUpRight size={14}/> Pengeluaran Bulan Ini</p>
-            <p className="text-xl font-bold text-gray-800">{formatRupiah(pengeluaranBulan)}</p>
+            <p className="text-xs text-gray-500 mb-1 flex items-center gap-1"><ArrowUpRight size={14}/> Pengeluaran {labelKartu}</p>
+            <p className="text-xl font-bold text-gray-800">{formatRupiah(pengeluaranPeriode)}</p>
+            <p className="text-[10px] text-gray-400 mt-1">{rentang.label}</p>
           </div>
         </div>
 
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-4">
-            <p className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Calendar size={14}/> Pengeluaran Minggu Ini</p>
+            <p className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Calendar size={14}/> Pengeluaran {labelMinggu}</p>
             <p className="text-xl font-bold text-gray-800">{formatRupiah(pengeluaranMinggu)}</p>
           </div>
         </div>
@@ -116,6 +226,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
             <p className="text-xs mt-1 flex items-center gap-1">
               {healthScore.warna === "green" ? <CheckCircle2 size={12} className="text-green-600"/> : healthScore.warna === "orange" ? <AlertTriangle size={12} className="text-orange-600"/> : <AlertTriangle size={12} className="text-error"/>} {healthScore.kategori}
             </p>
+            {sampaiTanggal && <p className="text-[10px] text-gray-400 mt-1">per {tanggalPotong}</p>}
           </div>
         </div>
       </div>
@@ -175,7 +286,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
       {topPengeluaran.length > 0 && (
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-4">
-            <h3 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-1"><TrendingUp size={16}/> Top 5 Pengeluaran (Bulan Ini)</h3>
+            <h3 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-1"><TrendingUp size={16}/> Top 5 Pengeluaran ({labelKartu})</h3>
             <div className="space-y-2">
               {topPengeluaran.map((item, idx) => (
                 <div key={item.kategori} className="flex justify-between items-center p-2 rounded border border-gray-200 bg-gray-50"><span className="text-sm text-gray-700">{idx + 1}. {item.kategori}</span><span className="text-sm font-semibold text-error">{formatRupiah(item.total)}</span></div>
@@ -199,15 +310,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
           </div>
           <GrafikGaris
             data={tren}
-            labelSekarang={
-              timeRange === "1-bulan"
-                ? "Bulan ini"
-                : timeRange === "3-bulan"
-                  ? "3 bulan terakhir"
-                  : timeRange === "6-bulan"
-                    ? "6 bulan terakhir"
-                    : "12 bulan terakhir"
-            }
+            labelSekarang={labelTren}
             labelLalu="Periode sebelumnya"
           />
         </div>
