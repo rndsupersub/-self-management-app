@@ -10,7 +10,7 @@ import DetailKegiatan from "@/components/DetailKegiatan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
 import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
-import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN } from "@/lib/pekerjaanData";
+import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList, normalisasiKategoriPekerjaan } from "@/lib/pekerjaanData";
 import { Home, Briefcase, Building2, Tag, ClipboardList, Loader2 } from "lucide-react";
 
 export default function DetailKegiatanPage() {
@@ -54,12 +54,12 @@ export default function DetailKegiatanPage() {
     const unsubscribe = onSnapshot(docRef, async (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
-        setPekerjaan(Array.isArray(data.pekerjaan) ? data.pekerjaan : []);
+        setPekerjaan(Array.isArray(data.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
         if (Array.isArray(data.prioritasList)) setPrioritasList(data.prioritasList);
         if (Array.isArray(data.sumberList)) setSumberList(data.sumberList);
         if (Array.isArray(data.sections)) setSections(data.sections);
-        if (Array.isArray(data.kategoriPekerjaanList)) setKategoriList(data.kategoriPekerjaanList);
-        else if (Array.isArray(data.kategoriKegiatanList)) setKategoriList(data.kategoriKegiatanList);
+        if (Array.isArray(data.kategoriPekerjaanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList));
+        else if (Array.isArray(data.kategoriKegiatanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriKegiatanList));
       } else {
         setPekerjaan([]);
       }

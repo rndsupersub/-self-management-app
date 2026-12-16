@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from "react";
 import { HOLIDAYS } from "@/lib/holidays";
-import { generateId, DEFAULT_KATEGORI_KEGIATAN, WARNA_OPTIONS, getKategoriStyle, formatRentang } from "@/lib/pekerjaanData";
+import { generateId, DEFAULT_KATEGORI_KEGIATAN, WARNA_OPTIONS, getKategoriStyle, formatRentang, normalisasiKategoriKegiatanList, normalisasiKategoriKegiatanId } from "@/lib/pekerjaanData";
 import { Settings, X, Calendar, Info, Pencil, Plus, CheckCircle2, Trash2, ArrowRight, FileText, Save, List, Circle, Eye, EyeOff } from "lucide-react";
 import KelolaLabelKegiatan from "@/components/KelolaLabelKegiatan";
 import FilterMulti from "@/components/FilterMulti";
@@ -12,7 +12,7 @@ import { getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import { cariSaranVendorKegiatanSemua, vendorEfektifKegiatan, PIC_TANPA_VENDOR, MODE_PIC_TANPA_VENDOR, normalisasiModeTanpaVendor, adalahModeTanpaVendor, infoPIC } from "@/lib/kegiatanVendor";
 import { cariBentrok, hitungBentrokSemua, pesanBentrok } from "@/lib/bentrokJadwal";
-import { adalahKegiatanPembayaran, ringkasPembayaran } from "@/lib/pembayaranVendor";
+import { adalahKegiatanPembayaran, ringkasPembayaran, jadwalPembayaran } from "@/lib/pembayaranVendor";
 
 // Nilai filter khusus untuk kegiatan yang tidak dihubungkan ke vendor.
 // Tiap peran (R&D / belum ada PIC / produksi sendiri) punya nilai sendiri
@@ -43,6 +43,9 @@ export default function KalenderPekerjaan({
   // Geser tanggal langsung dari Gantt atau panel bentrok.
   onGeserKegiatan = null,
 }) {
+  // Kategori selalu dirapikan: Down payment/Pelunasan lama jadi "💳 Pembayaran".
+  kategoriList = normalisasiKategoriKegiatanList(kategoriList);
+
   // STATE TAMPILAN (KALENDER vs TIME SCHEDULE)
   const [viewMode, setViewMode] = useState("kalender");
   const [timeRange, setTimeRange] = useState("1-tahun");
@@ -149,8 +152,9 @@ export default function KalenderPekerjaan({
       if (kategoriDipilih.length > 0) {
         // Opsi "Pembayaran" mengenali kegiatan pembayaran (data rencana bayar
         // atau judul DP/pelunasan), jadi kegiatan lama juga ikut tersaring.
+        const kategoriKeg = normalisasiKategoriKegiatanId(k.kategori);
         const cocok = kategoriDipilih.some((id) =>
-          id === "__pembayaran__" ? adalahKegiatanPembayaran(k) : k.kategori === id
+          id === "__pembayaran__" ? adalahKegiatanPembayaran(k) : kategoriKeg === id
         );
         if (!cocok) return false;
       }
@@ -231,6 +235,9 @@ export default function KalenderPekerjaan({
     return filteredKegiatan.filter((k) => {
       const mulai = k.tanggalMulai || k.tanggal;
       const selesai = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
+      // Tanggal rencana DP / pelunasan otomatis tampil di tanggal tersebut,
+      // walaupun di luar rentang tanggal kegiatan.
+      if (jadwalPembayaran(k).some((j) => j.tanggal === date)) return true;
       if (!mulai || !selesai) return false;
       return date >= mulai && date <= selesai;
     });
@@ -343,17 +350,23 @@ export default function KalenderPekerjaan({
   const badgePembayaran = (keg) => {
     if (!adalahKegiatanPembayaran(keg)) return null;
     const ringkas = ringkasPembayaran(keg);
+    const jadwal = jadwalPembayaran(keg);
+    const infoJadwal = jadwal
+      .map((j) => `${j.label} ${formatRentang(j.tanggal, j.tanggal, "pendek")}${j.lunas ? " ✅" : ""}`)
+      .join(" · ");
     return (
       <span
         className="inline-flex items-center gap-1 max-w-full rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800"
-        title={`Kegiatan pembayaran${ringkas ? `: ${ringkas}` : ""}`}
+        title={`Kegiatan pembayaran${ringkas ? `: ${ringkas}` : ""}${infoJadwal ? ` — ${infoJadwal}` : ""}`}
       >
         💳 <span className="truncate">{ringkas || "Pembayaran"}</span>
+        {infoJadwal && <span className="truncate text-amber-700">· {infoJadwal}</span>}
       </span>
     );
   };
 
-  const getKategoriData = (kategoriId) => kategoriList.find((k) => k.id === kategoriId) || kategoriList[0];
+  const getKategoriData = (kategoriId) =>
+    kategoriList.find((k) => k.id === normalisasiKategoriKegiatanId(kategoriId)) || kategoriList[0];
   const getPrioritasData = (prioritasId) => prioritasList.find((p) => p.id === prioritasId);
   const getSumberData = (sumberId) => sumberList.find((s) => s.id === sumberId);
 
@@ -707,12 +720,21 @@ export default function KalenderPekerjaan({
                           const selesai = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
                           const isStart = item.date === mulai;
                           const isEnd = item.date === selesai;
+                          const bayar = jadwalPembayaran(k).find((j) => j.tanggal === item.date);
                           const kategoriData = getKategoriData(k.kategori);
                           const style = getKategoriStyle(kategoriData);
                           const barClass = style.isCustom ? `text-[10px] px-1 py-0.5 truncate text-white ${isStart && isEnd ? "rounded" : isStart ? "rounded-l" : isEnd ? "rounded-r" : ""}` : `${style.bg} ${style.text} text-[10px] px-1 py-0.5 truncate ${isStart && isEnd ? "rounded" : isStart ? "rounded-l" : isEnd ? "rounded-r" : ""}`;
+                          const teksBar = bayar
+                            ? `${bayar.lunas ? "✅" : "💳"} ${bayar.label}${k.judul ? ` · ${k.judul}` : ""}`
+                            : isStart
+                              ? `${adalahKegiatanPembayaran(k) ? "💳 " : ""}${k.judul}`
+                              : "\u00A0";
+                          const judulBar = bayar
+                            ? `${bayar.label}${k.judul ? ` — ${k.judul}` : ""} (${bayar.tanggal})`
+                            : k.judul;
                           return (
-                            <div key={k.id} className={barClass} style={style.isCustom ? style.inlineStyle : {}} onClick={(e) => { e.stopPropagation(); onClickKegiatan(k.id); }} title={k.judul}>
-                              {isStart ? `${adalahKegiatanPembayaran(k) ? "💳 " : ""}${k.judul}` : "\u00A0"}
+                            <div key={k.id} className={barClass} style={style.isCustom ? style.inlineStyle : {}} onClick={(e) => { e.stopPropagation(); onClickKegiatan(k.id); }} title={judulBar}>
+                              {teksBar}
                             </div>
                           );
                         })}

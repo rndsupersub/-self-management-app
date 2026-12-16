@@ -11,7 +11,14 @@ import {
   normalisasiPembayaran,
   rincianPembayaranKegiatan,
   hitungTotalPembayaran,
+  jadwalPembayaran,
+  sisaHarusDibayar,
 } from "../lib/pembayaranVendor.js";
+import {
+  normalisasiKategoriKegiatanList,
+  normalisasiKategoriKegiatanId,
+  normalisasiKategoriPekerjaan,
+} from "../lib/pekerjaanData.js";
 
 const rencana = { total: 10000000, dpPersen: 50 };
 const dp = { id: "1", brandId: "b1", judul: "Down Payment Kertas Packaging", pembayaran: rencana };
@@ -54,4 +61,54 @@ test("kegiatan lama tetap dikenali sebagai pembayaran dari judul", () => {
 
 test("kegiatan biasa bukan pembayaran", () => {
   assert.equal(adalahKegiatanPembayaran({ judul: "Produksi Handgrips" }), false);
+});
+
+test("kategori Down payment dan Pelunasan diganti jadi satu Pembayaran", () => {
+  const daftar = normalisasiKategoriKegiatanList([
+    { id: "analisis", label: "📊 Analisis" },
+    { id: "lama_dp", label: "🟩 Down payment" },
+    { id: "lama_pelunasan", label: "🤝 Pelunasan" },
+  ]);
+  assert.equal(daftar.filter((k) => k.id === "pembayaran").length, 1);
+  assert.equal(daftar.find((k) => k.id === "pembayaran").label, "💳 Pembayaran");
+  assert.equal(daftar.some((k) => /down payment|pelunasan/i.test(k.label)), false);
+});
+
+test("daftar kategori tanpa Pembayaran tetap dapat kategori Pembayaran", () => {
+  const daftar = normalisasiKategoriKegiatanList([{ id: "analisis", label: "📊 Analisis" }]);
+  assert.ok(daftar.some((k) => k.id === "pembayaran" && k.label === "💳 Pembayaran"));
+});
+
+test("kategori lama di kegiatan ikut pindah ke pembayaran", () => {
+  assert.equal(normalisasiKategoriKegiatanId("lama_dp"), "lama_dp");
+  assert.equal(normalisasiKategoriKegiatanId("down_payment"), "pembayaran");
+  assert.equal(normalisasiKategoriKegiatanId("pelunasan"), "pembayaran");
+  const [pt] = normalisasiKategoriPekerjaan([
+    { id: "p", brands: [{ id: "b", kegiatan: [{ id: "k", kategori: "pelunasan" }] }] },
+  ]);
+  assert.equal(pt.brands[0].kegiatan[0].kategori, "pembayaran");
+});
+
+test("tanggal rencana DP dan pelunasan jadi jadwal pembayaran", () => {
+  const keg = {
+    id: "k1",
+    judul: "Handgrips",
+    pembayaran: {
+      total: 10000000,
+      dpPersen: 50,
+      tanggalDp: "2026-12-20",
+      tanggalPelunasan: "2027-01-05",
+      dpLunas: true,
+      rekening: { jenis: "BCA", nomor: "123", nama: "PT Elfiqa" },
+    },
+  };
+  const jadwal = jadwalPembayaran(keg);
+  assert.equal(jadwal.length, 2);
+  assert.equal(jadwal[0].label, "Down Payment");
+  assert.equal(jadwal[0].tanggal, "2026-12-20");
+  assert.equal(jadwal[1].label, "Pelunasan");
+  assert.equal(jadwal[1].tanggal, "2027-01-05");
+  const pb = normalisasiPembayaran(keg);
+  assert.equal(pb.rekening.nomor, "123");
+  assert.equal(sisaHarusDibayar(pb), 5000000);
 });

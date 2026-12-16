@@ -10,6 +10,8 @@ import {
   formatRentang,
   rentangKegiatan,
   hexToRgba,
+  normalisasiKategoriKegiatanList,
+  normalisasiKategoriKegiatanId,
 } from "@/lib/pekerjaanData";
 import { Settings, X, Pencil, Trash2, Plus, Check, Save, Info } from "lucide-react";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
@@ -38,6 +40,9 @@ function bayarDariKegiatan(keg) {
     tanggalPelunasan: p.tanggalPelunasan || "",
     dpLunas: !!p.dpLunas,
     pelunasanLunas: !!p.pelunasanLunas,
+    rekeningJenis: p.rekening?.jenis || "",
+    rekeningNomor: p.rekening?.nomor || "",
+    rekeningNama: p.rekening?.nama || "",
   };
 }
 
@@ -143,7 +148,10 @@ export default function DetailKegiatan({
   const isSelesai = kegiatan.status === "selesai";
   const badgeClass = (warna) => MAP_WARNA[warna] || MAP_WARNA.gray;
 
-  const kategoriData = kategoriList.find((k) => k.id === kegiatan.kategori);
+  const kategoriListRapi = normalisasiKategoriKegiatanList(kategoriList);
+  const kategoriData = kategoriListRapi.find(
+    (k) => k.id === normalisasiKategoriKegiatanId(kegiatan.kategori)
+  );
   const prioritasData = prioritasList.find((p) => p.id === kegiatan.prioritas);
   const sumberData = sumberList.find((s) => s.id === kegiatan.sumber);
   // Relasi ke vendor brand ini (otomatis / manual) + status efektifnya.
@@ -295,6 +303,11 @@ export default function DetailKegiatan({
           tanggalBayarPelunasan: formBayar.pelunasanLunas
             ? lama.tanggalBayarPelunasan || hariIni
             : "",
+          rekening: {
+            jenis: (formBayar.rekeningJenis || "").trim(),
+            nomor: (formBayar.rekeningNomor || "").trim(),
+            nama: (formBayar.rekeningNama || "").trim(),
+          },
         },
       });
       setErrorBayar("");
@@ -450,7 +463,7 @@ export default function DetailKegiatan({
                     onChange={(e) => setForm({ ...form, kategori: e.target.value })}
                   >
                     <option value="">Tanpa kategori</option>
-                    {kategoriList.map((k) => (
+                    {kategoriListRapi.map((k) => (
                       <option key={k.id} value={k.id}>
                         {k.label}
                       </option>
@@ -875,6 +888,11 @@ export default function DetailKegiatan({
                       : `⏳ Belum dibayar${pembayaran.tanggalPelunasan ? ` · rencana ${formatRentang(pembayaran.tanggalPelunasan, pembayaran.tanggalPelunasan, "pendek")}` : ""}`}
                   </p>
                 </div>
+                {(pembayaran.rekening.jenis || pembayaran.rekening.nomor || pembayaran.rekening.nama) && (
+                  <div className="sm:col-span-2 rounded border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-gray-600">
+                    🏦 Rekening: <strong>{pembayaran.rekening.jenis || "-"}</strong> · {pembayaran.rekening.nomor || "-"} · {pembayaran.rekening.nama || "-"}
+                  </div>
+                )}
               </div>
             )}
 
@@ -941,6 +959,47 @@ export default function DetailKegiatan({
                       value={formBayar.tanggalPelunasan}
                       onChange={(e) => setFormBayar({ ...formBayar, tanggalPelunasan: e.target.value })}
                     />
+                  </div>
+                </div>
+                <div className="rounded border border-stone-200 bg-stone-50 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-gray-700">🏦 Rekening Pembayaran Vendor</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label className="text-[11px] font-semibold text-gray-600 mb-1 block">
+                        Jenis Rekening
+                      </label>
+                      <input
+                        type="text"
+                        className="input input-bordered input-sm w-full text-gray-800 bg-white"
+                        placeholder="mis. BCA / Mandiri"
+                        value={formBayar.rekeningJenis}
+                        onChange={(e) => setFormBayar({ ...formBayar, rekeningJenis: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-gray-600 mb-1 block">
+                        Nomor Rekening
+                      </label>
+                      <input
+                        type="text"
+                        className="input input-bordered input-sm w-full text-gray-800 bg-white"
+                        placeholder="mis. 1234567890"
+                        value={formBayar.rekeningNomor}
+                        onChange={(e) => setFormBayar({ ...formBayar, rekeningNomor: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-gray-600 mb-1 block">
+                        Nama Rekening
+                      </label>
+                      <input
+                        type="text"
+                        className="input input-bordered input-sm w-full text-gray-800 bg-white"
+                        placeholder="mis. PT Elfiqa"
+                        value={formBayar.rekeningNama}
+                        onChange={(e) => setFormBayar({ ...formBayar, rekeningNama: e.target.value })}
+                      />
+                    </div>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-4 text-xs text-gray-700">

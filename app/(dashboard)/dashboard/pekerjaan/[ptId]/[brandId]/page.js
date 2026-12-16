@@ -17,7 +17,7 @@ import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
 import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
-import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN } from "@/lib/pekerjaanData";
+import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList, normalisasiKategoriPekerjaan } from "@/lib/pekerjaanData";
 import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, SATUAN_MOQ } from "@/lib/vendorData";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
 import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Plus, Lightbulb, BookOpen } from "lucide-react";
@@ -73,10 +73,10 @@ export default function BrandPage() {
     const unsubscribe = onSnapshot(docRef, async (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
-        setPekerjaan(Array.isArray(data.pekerjaan) ? data.pekerjaan : []);
+        setPekerjaan(Array.isArray(data.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
         if (data.prioritasList) setPrioritasList(data.prioritasList);
         if (data.sumberList) setSumberList(data.sumberList);
-        if (data.kategoriPekerjaanList) setKategoriPekerjaanList(data.kategoriPekerjaanList);
+        if (data.kategoriPekerjaanList || data.kategoriKegiatanList) setKategoriPekerjaanList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList));
         if (data.vendorKategoriList) setVendorKategoriList(data.vendorKategoriList);
         if (data.vendorPertanyaanList) setVendorPertanyaanList(data.vendorPertanyaanList);
         if (data.vendorTujuanList) setVendorTujuanList(data.vendorTujuanList);
@@ -389,7 +389,7 @@ export default function BrandPage() {
             prioritasList={prioritasList} 
             sumberList={sumberList} 
             kategoriList={kategoriPekerjaanList} 
-            onUpdateKategoriList={(u) => { setKategoriPekerjaanList(u); simpanSettings({ kategoriPekerjaanList: u }); }} 
+            onUpdateKategoriList={(u) => { const rapi = normalisasiKategoriKegiatanList(u); setKategoriPekerjaanList(rapi); simpanSettings({ kategoriPekerjaanList: rapi }); }} 
             onUpdatePrioritasList={(u) => { setPrioritasList(u); simpanSettings({ prioritasList: u }); }}
             onUpdateSumberList={(u) => { setSumberList(u); simpanSettings({ sumberList: u }); }}
           />
