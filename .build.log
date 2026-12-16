@@ -1,0 +1,69 @@
+
+> self-management-app@0.1.0 build
+> next build
+
+▲ Next.js 16.3.4 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.mjs took 19ms
+
+  Creating an optimized production build ...
+/*! 🌼 daisyUI 5.7.37 */
+✓ Compiled successfully in 16.0s
+  Running TypeScript ...
+  Finished TypeScript in 6ms ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/25) ...
+  Generating static pages using 15 workers (6/25) 
+  Generating static pages using 15 workers (12/25) 
+  Generating static pages using 15 workers (18/25) 
+✓ Generating static pages using 15 workers (25/25) in 3.8s
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/pekerjaan/data
+├ ƒ /api/pekerjaan/share
+├ ƒ /api/sync-sheets
+├ ƒ /api/telegram
+├ ƒ /api/telegram/daily
+├ ƒ /api/telegram/generate-code
+├ ƒ /api/telegram/get-file-url
+├ ƒ /api/telegram/proyek/[brand]
+├ ƒ /api/telegram/register-webhook
+├ ƒ /api/telegram/reminder
+├ ƒ /api/telegram/setup
+├ ƒ /api/telegram/sync-status
+├ ƒ /api/viewer
+├ ƒ /api/viewer/daftar
+├ ƒ /api/viewer/hub
+├ ƒ /api/viewer/kode
+├ ○ /dashboard
+├ ƒ /dashboard/[...slug]
+├ ○ /dashboard/bedah-buku
+├ ƒ /dashboard/bedah-buku/[bookId]
+├ ○ /dashboard/belajar
+├ ƒ /dashboard/belajar/[...slug]
+├ ○ /dashboard/bisnis
+├ ƒ /dashboard/bisnis/[brandId]
+├ ƒ /dashboard/bisnis/[brandId]/[...slug]
+├ ○ /dashboard/hafalan
+├ ƒ /dashboard/hafalan/[juzId]
+├ ƒ /dashboard/hafalan/[juzId]/[suratId]
+├ ○ /dashboard/keuangan
+├ ○ /dashboard/olahraga
+├ ○ /dashboard/pekerjaan
+├ ƒ /dashboard/pekerjaan/[ptId]
+├ ƒ /dashboard/pekerjaan/[ptId]/[brandId]
+├ ƒ /dashboard/pekerjaan/[ptId]/[brandId]/[...slug]
+├ ○ /dashboard/youtube
+├ ƒ /dashboard/youtube/[id]
+├ ○ /login
+├ ○ /signup
+├ ○ /viewer
+└ ƒ /viewer/[ownerUid]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

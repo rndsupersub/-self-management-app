@@ -1,0 +1,23 @@
+
+> self-management-app@0.1.0 dev
+> next dev -H 127.0.0.1 -p 3111
+
+▲ Next.js 16.3.4 (Turbopack)
+- Local:         http://127.0.0.1:3111
+- Network:       http://127.0.0.1:3111
+- Environments: .env.local
+✓ Ready in 1012ms
+✓ Running next.config.mjs took 19ms
+
+/*! 🌼 daisyUI 5.7.37 */
+ GET /login 200 in 1839ms (next.js: 1404ms, application-code: 436ms)
+ POST /api/telegram 401 in 2.6s (next.js: 1395ms, application-code: 1223ms)
+ POST /api/telegram/daily 401 in 81ms (next.js: 68ms, application-code: 13ms)
+ POST /api/telegram/proyek/supersub 401 in 1949ms (next.js: 1933ms, application-code: 16ms)
+ POST /api/telegram/proyek/velqo 401 in 24ms (next.js: 14ms, application-code: 9ms)
+  Reload env: .env.local
+ GET /login 200 in 339ms (next.js: 223ms, application-code: 116ms)
+ POST /api/telegram/daily 200 in 2.3s (next.js: 53ms, application-code: 2.3s)
+ GET /login 200 in 48ms (next.js: 13ms, application-code: 35ms)
+ GET /login 200 in 42ms (next.js: 9ms, application-code: 33ms)
+[?25h

@@ -1,0 +1,16 @@
+▲ Next.js 16.3.4 (Turbopack)
+- Local:         http://127.0.0.1:3112
+- Network:       http://127.0.0.1:3112
+- Environments: .env.local
+✓ Ready in 1836ms
+✓ Running next.config.mjs took 36ms
+⨯ Another next dev server is already running.
+
+- Local:        http://127.0.0.1:3111
+- PID:          32932
+- Dir:          C:\PRIBADI\Website Builder\self-management-app
+- Log:          .next\dev\logs\next-development.log
+
+You can access the existing server at http://127.0.0.1:3111,
+or run taskkill /PID 32932 /F to stop it and start a new one.
+[?25h

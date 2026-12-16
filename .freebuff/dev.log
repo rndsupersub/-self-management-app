@@ -1,0 +1,32 @@
+▲ Next.js 16.3.4 (Turbopack)
+- Local:         http://localhost:3133
+- Network:       http://192.168.1.7:3133
+- Environments: .env.local
+✓ Ready in 764ms
+✓ Running next.config.mjs took 19ms
+
+/*! 🌼 daisyUI 5.7.37 */
+ GET /login 200 in 884ms (next.js: 339ms, application-code: 545ms)
+ GET /login 200 in 80ms (next.js: 23ms, application-code: 57ms)
+ GET /login 200 in 58ms (next.js: 6ms, application-code: 52ms)
+✓ Compiled in 591ms
+ GET /login 200 in 43ms (next.js: 13ms, application-code: 30ms)
+ GET /login 200 in 30ms (next.js: 8ms, application-code: 22ms)
+✓ Compiled in 148ms
+ GET /login 200 in 30ms (next.js: 6ms, application-code: 24ms)
+✓ Compiled in 154ms
+ GET /login 200 in 34ms (next.js: 7ms, application-code: 27ms)
+✓ Compiled in 163ms
+ GET /login 200 in 29ms (next.js: 7ms, application-code: 22ms)
+✓ Compiled in 158ms
+ GET /login 200 in 29ms (next.js: 7ms, application-code: 22ms)
+✓ Compiled in 182ms
+ GET /login 200 in 58ms (next.js: 10ms, application-code: 48ms)
+ GET /login 200 in 59ms (next.js: 11ms, application-code: 48ms)
+ GET /login 200 in 50ms (next.js: 9ms, application-code: 41ms)
+ GET /login 200 in 44ms (next.js: 8ms, application-code: 36ms)
+ GET /login 200 in 49ms (next.js: 10ms, application-code: 39ms)
+ GET /login 200 in 47ms (next.js: 9ms, application-code: 38ms)
+✓ Compiled in 289ms
+ GET /login 200 in 47ms (next.js: 10ms, application-code: 37ms)
+[?25h
