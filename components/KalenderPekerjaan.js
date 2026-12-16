@@ -12,7 +12,19 @@ import { getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import { cariSaranVendorKegiatanSemua, vendorEfektifKegiatan, PIC_TANPA_VENDOR, MODE_PIC_TANPA_VENDOR, normalisasiModeTanpaVendor, adalahModeTanpaVendor, infoPIC } from "@/lib/kegiatanVendor";
 import { cariBentrok, hitungBentrokSemua, pesanBentrok } from "@/lib/bentrokJadwal";
-import { adalahKegiatanPembayaran, ringkasPembayaran, jadwalPembayaran } from "@/lib/pembayaranVendor";
+import { adalahKegiatanPembayaran, ringkasPembayaran, jadwalPembayaran, PILIHAN_DP, formatRupiah } from "@/lib/pembayaranVendor";
+
+const BAYAR_KOSONG = {
+  total: "",
+  dpPersen: 0,
+  tanggalDp: "",
+  tanggalPelunasan: "",
+  dpLunas: false,
+  pelunasanLunas: false,
+  rekeningJenis: "",
+  rekeningNomor: "",
+  rekeningNama: "",
+};
 
 // Nilai filter khusus untuk kegiatan yang tidak dihubungkan ke vendor.
 // Tiap peran (R&D / belum ada PIC / produksi sendiri) punya nilai sendiri
@@ -124,6 +136,14 @@ export default function KalenderPekerjaan({
     vendorMode: "otomatis",
     catatan: "",
   });
+
+  // Pengaturan Pembayaran Vendor di form Tambah Kegiatan (muncul saat kategori
+  // "💳 Pembayaran" dipilih).
+  const [formBayar, setFormBayar] = useState({ ...BAYAR_KOSONG });
+  const kategoriBayarDipilih = normalisasiKategoriKegiatanId(formData.kategori) === "pembayaran";
+  const totalBayarDraft = Number(String(formBayar.total).replace(/[^\d]/g, "")) || 0;
+  const dpNominalDraft = Math.round((totalBayarDraft * (Number(formBayar.dpPersen) || 0)) / 100);
+  const pelunasanDraft = totalBayarDraft - dpNominalDraft;
 
   const [showKelolaKategori, setShowKelolaKategori] = useState(false);
   const [editingKategoriId, setEditingKategoriId] = useState(null);
@@ -267,10 +287,29 @@ export default function KalenderPekerjaan({
       formData.vendorMode === "manual" && formData.vendorId
         ? "manual"
         : normalisasiModeTanpaVendor(formData.vendorMode) || "otomatis";
+    const pembayaranBaru =
+      kategoriBayarDipilih && totalBayarDraft > 0 && PILIHAN_DP.includes(Number(formBayar.dpPersen))
+        ? {
+            total: totalBayarDraft,
+            dpPersen: Number(formBayar.dpPersen),
+            tanggalDp: formBayar.tanggalDp || "",
+            tanggalPelunasan: formBayar.tanggalPelunasan || "",
+            dpLunas: !!formBayar.dpLunas,
+            pelunasanLunas: !!formBayar.pelunasanLunas,
+            tanggalBayarDp: formBayar.dpLunas ? new Date().toLocaleDateString("sv-SE") : "",
+            tanggalBayarPelunasan: formBayar.pelunasanLunas ? new Date().toLocaleDateString("sv-SE") : "",
+            rekening: {
+              jenis: (formBayar.rekeningJenis || "").trim(),
+              nomor: (formBayar.rekeningNomor || "").trim(),
+              nama: (formBayar.rekeningNama || "").trim(),
+            },
+          }
+        : null;
     const newKegiatan = {
       id: generateId("keg"),
       judul: formData.judul,
       kategori: formData.kategori,
+      ...(pembayaranBaru ? { pembayaran: pembayaranBaru } : {}),
       prioritas: formData.prioritas,
       sumber: formData.sumber,
       // Relasi ke vendor brand ini: bikin time schedule nyambung ke vendor
@@ -288,10 +327,11 @@ export default function KalenderPekerjaan({
     };
     onAdd(newKegiatan);
     setFormData({ judul: "", kategori: kategoriList[0]?.id || "design", prioritas: prioritasList[0]?.id || "utama", sumber: sumberList[0]?.id || "gua", vendorId: "", vendorMode: "otomatis", catatan: "" });
+    setFormBayar({ ...BAYAR_KOSONG });
     setSelectStart(null); setSelectEnd(null); setShowForm(false);
   };
 
-  const handleBatalSelect = () => { setSelectStart(null); setSelectEnd(null); setShowForm(false); };
+  const handleBatalSelect = () => { setSelectStart(null); setSelectEnd(null); setShowForm(false); setFormBayar({ ...BAYAR_KOSONG }); };
 
   // Format rentang tanggal: satu sumber logika, sama kayak halaman detail.
   const formatTanggalRange = (mulai, selesai) =>
@@ -1048,6 +1088,59 @@ export default function KalenderPekerjaan({
                 </select>
                 <p className="text-[10px] text-gray-500 mt-1">Mau tambah kategori baru? Klik <Settings size={10} className="inline"/> Kelola Kategori di atas kalender.</p>
               </div>
+              {kategoriBayarDipilih && (
+                <div className="rounded border border-stone-200 bg-stone-50 p-3 space-y-2">
+                  <p className="text-xs font-bold text-gray-800">💳 Pembayaran Vendor</p>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600 mb-1 block">Total Pembayaran (Rp)</label>
+                    <input type="number" min="0" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis. 10000000" value={formBayar.total} onChange={(e) => setFormBayar({ ...formBayar, total: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600 mb-1 block">DP sesuai perjanjian (pilih satu)</label>
+                    <div className="flex gap-2">
+                      {PILIHAN_DP.map((persen) => (
+                        <button key={persen} type="button" className={`btn btn-xs ${formBayar.dpPersen === persen ? "btn-primary" : "btn-outline text-stone-700"}`} onClick={() => setFormBayar({ ...formBayar, dpPersen: persen })}>{persen}%</button>
+                      ))}
+                    </div>
+                    {formBayar.dpPersen ? (
+                      <p className="text-[11px] text-gray-500 mt-1">DP {formBayar.dpPersen}% = {formatRupiah(dpNominalDraft)} · Pelunasan = {formatRupiah(pelunasanDraft)}</p>
+                    ) : (
+                      <p className="text-[11px] text-gray-500 mt-1">Pilih satu sesuai perjanjian. Pilihan lain tidak berlaku.</p>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-xs font-semibold text-gray-600 mb-1 block">Tanggal Rencana DP</label>
+                      <input type="date" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formBayar.tanggalDp} onChange={(e) => setFormBayar({ ...formBayar, tanggalDp: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-gray-600 mb-1 block">Tanggal Rencana Pelunasan</label>
+                      <input type="date" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formBayar.tanggalPelunasan} onChange={(e) => setFormBayar({ ...formBayar, tanggalPelunasan: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="rounded border border-stone-200 bg-white p-2 space-y-2">
+                    <p className="text-xs font-semibold text-gray-700">🏦 Rekening Pembayaran Vendor</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[11px] font-semibold text-gray-600 mb-1 block">Jenis Rekening</label>
+                        <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis. BCA / Mandiri" value={formBayar.rekeningJenis} onChange={(e) => setFormBayar({ ...formBayar, rekeningJenis: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-gray-600 mb-1 block">Nomor Rekening</label>
+                        <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis. 1234567890" value={formBayar.rekeningNomor} onChange={(e) => setFormBayar({ ...formBayar, rekeningNomor: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-gray-600 mb-1 block">Nama Rekening</label>
+                        <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis. PT Elfiqa" value={formBayar.rekeningNama} onChange={(e) => setFormBayar({ ...formBayar, rekeningNama: e.target.value })} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-4 text-xs text-gray-700">
+                    <label className="flex items-center gap-1.5"><input type="checkbox" className="checkbox checkbox-xs" checked={formBayar.dpLunas} onChange={(e) => setFormBayar({ ...formBayar, dpLunas: e.target.checked })} /> DP sudah dibayar</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" className="checkbox checkbox-xs" checked={formBayar.pelunasanLunas} onChange={(e) => setFormBayar({ ...formBayar, pelunasanLunas: e.target.checked })} /> Pelunasan sudah dibayar</label>
+                  </div>
+                </div>
+              )}
               <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">Penanggung Jawab / PIC</label>
                 <select

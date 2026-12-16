@@ -124,8 +124,14 @@ export default function DetailKegiatan({
   // Saran vendor yang sudah ditolak user (per sesi), biar nggak nagih.
   const [saranDiabaikan, setSaranDiabaikan] = useState([]);
 
-  // Kotak pembayaran vendor.
-  const [editBayar, setEditBayar] = useState(false);
+  // Kotak pembayaran vendor. Kegiatan kategori "💳 Pembayaran" yang belum punya
+  // rencana bayar langsung dibuka formnya supaya bisa diatur.
+  const [editBayar, setEditBayar] = useState(() => {
+    return (
+      !normalisasiPembayaran(kegiatan) &&
+      normalisasiKategoriKegiatanId(kegiatan?.kategori) === "pembayaran"
+    );
+  });
   const [formBayar, setFormBayar] = useState(() => bayarDariKegiatan(kegiatan));
   const [errorBayar, setErrorBayar] = useState("");
   const [savingBayar, setSavingBayar] = useState(false);
@@ -164,6 +170,9 @@ export default function DetailKegiatan({
   const vendorTerkait = relasiVendor.vendor;
   const statusVendorTerkait = vendorTerkait ? statusVendorEfektif(vendorTerkait) : null;
   const pembayaran = normalisasiPembayaran(kegiatan);
+  const kategoriPembayaran =
+    normalisasiKategoriKegiatanId(kegiatan.kategori) === "pembayaran" ||
+    adalahKegiatanPembayaran(kegiatan);
   const totalDraft = Number(String(formBayar.total).replace(/[^\d]/g, "")) || 0;
   const dpNominalDraft = Math.round((totalDraft * (Number(formBayar.dpPersen) || 0)) / 100);
   const pelunasanDraft = totalDraft - dpNominalDraft;
@@ -460,7 +469,14 @@ export default function DetailKegiatan({
                   <select
                     className="select select-bordered select-sm w-full text-gray-800 bg-white"
                     value={form.kategori}
-                    onChange={(e) => setForm({ ...form, kategori: e.target.value })}
+                    onChange={(e) => {
+                      setForm({ ...form, kategori: e.target.value });
+                      if (
+                        normalisasiKategoriKegiatanId(e.target.value) === "pembayaran"
+                      ) {
+                        setEditBayar(true);
+                      }
+                    }}
                   >
                     <option value="">Tanpa kategori</option>
                     {kategoriListRapi.map((k) => (
@@ -835,7 +851,7 @@ export default function DetailKegiatan({
       </div>
 
       {/* ========== PEMBAYARAN VENDOR ========== */}
-      {(pembayaran || adalahKegiatanPembayaran(kegiatan) || vendorTerkait) && (
+      {(pembayaran || kategoriPembayaran || vendorTerkait) && (
         <div className="card bg-white shadow border border-stone-200">
           <div className="card-body p-4">
             <div className="flex flex-wrap justify-between items-start gap-2">

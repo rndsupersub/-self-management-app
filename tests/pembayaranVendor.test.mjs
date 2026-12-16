@@ -63,6 +63,12 @@ test("kegiatan biasa bukan pembayaran", () => {
   assert.equal(adalahKegiatanPembayaran({ judul: "Produksi Handgrips" }), false);
 });
 
+test("kegiatan berkategori Pembayaran tanpa data bayar tetap dikenali", () => {
+  assert.equal(adalahKegiatanPembayaran({ judul: "test 2", kategori: "pembayaran" }), true);
+  assert.equal(adalahKegiatanPembayaran({ judul: "test 2", kategori: "pelunasan" }), true);
+  assert.equal(adalahKegiatanPembayaran({ judul: "test 2", kategori: "design" }), false);
+});
+
 test("kategori Down payment dan Pelunasan diganti jadi satu Pembayaran", () => {
   const daftar = normalisasiKategoriKegiatanList([
     { id: "analisis", label: "📊 Analisis" },
