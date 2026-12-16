@@ -6,8 +6,10 @@ import {
   DEFAULT_SETTING,
   DEFAULT_SUMBER_PEMASUKAN,
   DEFAULT_KATEGORI,
+  DEFAULT_DOMPET,
   generateId,
   formatRupiah,
+  resolveWalletSumberPemasukan,
 } from "@/lib/keuanganData";
 
 // ========== JENIS TRANSAKSI ==========
@@ -21,6 +23,7 @@ const JENIS_LIST = [
 export default function SettingKeuangan({
   setting = DEFAULT_SETTING,
   sumberPemasukanList = DEFAULT_SUMBER_PEMASUKAN,
+  dompetList = DEFAULT_DOMPET,
   kategoriList = DEFAULT_KATEGORI,
   onUpdateSetting,
   onUpdateSumberPemasukan,
@@ -37,7 +40,12 @@ export default function SettingKeuangan({
   const [formSumber, setFormSumber] = useState({
     nama: "",
     nominal: "",
+    walletId: "",
   });
+
+  const dompetPemasukan = (Array.isArray(dompetList) ? dompetList : []).filter(
+    (d) => d?.tipe === "pemasukan"
+  );
 
   // ========== STATE KATEGORI ==========
   const [activeJenisKategori, setActiveJenisKategori] = useState("masuk");
@@ -71,7 +79,7 @@ export default function SettingKeuangan({
 
   // ========== BUKA FORM SUMBER (TAMBAH) ==========
   const handleBukaFormSumber = () => {
-    setFormSumber({ nama: "", nominal: "" });
+    setFormSumber({ nama: "", nominal: "", walletId: dompetPemasukan[0]?.id || "" });
     setEditingSumberId(null);
     setShowFormSumber(true);
   };
@@ -81,6 +89,7 @@ export default function SettingKeuangan({
     setFormSumber({
       nama: sumber.nama,
       nominal: sumber.nominal || "",
+      walletId: resolveWalletSumberPemasukan(sumber, dompetList),
     });
     setEditingSumberId(sumber.id);
     setShowFormSumber(true);
@@ -92,10 +101,15 @@ export default function SettingKeuangan({
 
     const nominal = parseInt(formSumber.nominal) || 0;
 
+    const lama = editingSumberId
+      ? sumberPemasukanList.find((s) => s.id === editingSumberId) || {}
+      : {};
     const newSumber = {
+      ...lama,
       id: editingSumberId || generateId("sumber"),
       nama: formSumber.nama.trim(),
       nominal,
+      walletId: formSumber.walletId || dompetPemasukan[0]?.id || "",
     };
 
     let updated;
@@ -110,7 +124,7 @@ export default function SettingKeuangan({
     onUpdateSumberPemasukan(updated);
     setShowFormSumber(false);
     setEditingSumberId(null);
-    setFormSumber({ nama: "", nominal: "" });
+    setFormSumber({ nama: "", nominal: "", walletId: "" });
   };
 
   // ========== HAPUS SUMBER PEMASUKAN ==========
@@ -301,6 +315,31 @@ export default function SettingKeuangan({
                 </p>
               )}
 
+              <div>
+                <label className="text-[10px] font-semibold text-stone-700 mb-1 block">
+                  Masuk ke Dompet Pemasukan
+                </label>
+                <select
+                  className="select select-bordered select-sm w-full text-gray-800 bg-white"
+                  value={formSumber.walletId}
+                  onChange={(e) =>
+                    setFormSumber({ ...formSumber, walletId: e.target.value })
+                  }
+                >
+                  {dompetPemasukan.length === 0 && (
+                    <option value="">Belum ada dompet pemasukan</option>
+                  )}
+                  {dompetPemasukan.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.nama}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-gray-500 mt-1">
+                  Sumber ini ditampilkan di dompet pemasukan yang dipilih.
+                </p>
+              </div>
+
               <div className="flex gap-2">
                 <button
                   className="btn btn-primary btn-sm flex-1"
@@ -339,7 +378,10 @@ export default function SettingKeuangan({
                       {s.nama}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {formatRupiah(s.nominal || 0)}
+                      {formatRupiah(s.nominal || 0)} •{" "}
+                      {dompetList.find(
+                        (d) => d.id === resolveWalletSumberPemasukan(s, dompetList)
+                      )?.nama || "Belum ada dompet"}
                     </p>
                   </div>
                   <div className="flex gap-1">
