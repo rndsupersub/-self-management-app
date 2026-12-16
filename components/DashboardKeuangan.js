@@ -50,11 +50,11 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
     return (dompetList || [])
       .filter((d) => d?.tipe !== "pemasukan")
       .map((d) => {
-        const progress = hitungProgressWallet(d, keuanganTransaksi, tanggalPotong, sampaiTanggal);
+        const progress = hitungProgressWallet(d, keuanganTransaksi, tanggalPotong, sampaiTanggal, goalsList);
         const status = getWalletStatus(d, progress.persen, setting);
         return { ...d, ...progress, status };
       });
-  }, [dompetList, keuanganTransaksi, setting, tanggalPotong, sampaiTanggal]);
+  }, [dompetList, keuanganTransaksi, setting, tanggalPotong, sampaiTanggal, goalsList]);
 
   // Uang masuk per dompet pemasukan (gaji harian, mingguan, bulanan, dll) untuk
   // periode yang dipilih. Transaksi masuk lama yang belum punya dompet
@@ -309,7 +309,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
                   </span>
                 </div>
                 <progress className={`progress w-full h-2 ${d.status.warna === "red" ? "progress-error" : d.status.warna === "yellow" ? "progress-warning" : "progress-success"}`} value={Math.min(d.persen, 100)} max="100" />
-                <div className="flex justify-between text-xs text-gray-500 mt-1"><span>{formatRupiah(d.realisasi)} / {formatRupiah(d.budget)}</span><span>{d.persen}%</span></div>
+                <div className="flex justify-between text-xs text-gray-500 mt-1"><span>{d.tipe === "target" ? "Terkumpul " : ""}{formatRupiah(d.realisasi)} / {formatRupiah(d.budget)}</span><span>{d.persen}%</span></div>
               </div>
             ))}
           </div>

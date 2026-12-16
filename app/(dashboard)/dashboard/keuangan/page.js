@@ -1,7 +1,7 @@
 // app/(dashboard)/dashboard/keuangan/page.js
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
@@ -14,7 +14,7 @@ import GoalsManager from "@/components/GoalsManager";
 import SettingKeuangan from "@/components/SettingKeuangan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
-import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, KEUANGAN_VERSI, getKategoriList, lengkapiDompetGoals, sinkronDompetGoals, lengkapiSumberPemasukan, terapkanAksiTransaksi } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, KEUANGAN_VERSI, getKategoriList, lengkapiDompetGoals, sinkronDompetGoals, lengkapiSumberPemasukan, terapkanAksiTransaksi, buatTransaksiRutin } from "@/lib/keuanganData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { Home, Wallet, BarChart3, Pencil, Target, Settings, History } from "lucide-react";
@@ -40,6 +40,52 @@ export default function KeuanganPage() {
   const [simpanError, setSimpanError] = useState("");
 
   const router = useRouter();
+
+  // Simpan referensi data terakhir supaya rutin pemasukan memakai daftar yang
+  // sudah dirapikan di render yang sama.
+  const sumberFinalRef = useRef(DEFAULT_SUMBER_PEMASUKAN);
+  const dompetFinalRef = useRef(DEFAULT_DOMPET);
+  const kategoriFinalRef = useRef(DEFAULT_KATEGORI);
+
+  // Buat transaksi pemasukan otomatis dari sumber (mingguan/bulanan) sampai
+  // hari ini. Dibaca dari Firestore terbaru supaya tidak dobel dengan input
+  // manual atau tab lain.
+  const jalankanRutin = useCallback(
+    async (uid, sumberList, dompetListRutin, kategoriListRutin) => {
+      if (!uid) return;
+      const docRef = doc(db, "users", uid);
+      try {
+        let hasilFinal = null;
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(docRef);
+          const data = snap.data() || {};
+          const hasil = buatTransaksiRutin({
+            sumberList,
+            dompetList: dompetListRutin,
+            kategoriList: kategoriListRutin,
+            keuanganTransaksi: data.keuanganTransaksi || {},
+            sampaiTanggal: today,
+            kunciDibuat: data.keuanganRutinDibuat || [],
+          });
+          hasilFinal = hasil;
+          if (hasil.jumlah > 0) {
+            tx.set(
+              docRef,
+              {
+                keuanganTransaksi: hasil.keuanganTransaksi,
+                keuanganRutinDibuat: hasil.kunciDibuat,
+              },
+              { merge: true }
+            );
+          }
+        });
+        if (hasilFinal?.jumlah > 0) setKeuanganTransaksi(hasilFinal.keuanganTransaksi);
+      } catch (err) {
+        console.error("[keuangan] gagal membuat transaksi rutin:", err);
+      }
+    },
+    [today]
+  );
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -79,14 +125,18 @@ export default function KeuanganPage() {
         const sinkron = sinkronDompetGoals(dompetFinal, goalsFinal);
         dompetFinal = sinkron.dompetList;
         goalsFinal = sinkron.goalsList;
-        const sumberFinal = lengkapiSumberPemasukan(sumberSekarang, dompetFinal).sumberList;
+        const sumberFinal = lengkapiSumberPemasukan(sumberSekarang, dompetFinal, today).sumberList;
 
         setDompetList(dompetFinal);
         setGoalsList(goalsFinal);
         if (data.keuanganTransaksi) setKeuanganTransaksi(data.keuanganTransaksi);
         if (data.keuanganSetting) setSetting({ ...DEFAULT_SETTING, ...data.keuanganSetting });
         setSumberPemasukanList(sumberFinal);
-        setKategoriList(getKategoriList(kategoriSekarang));
+        const kategoriFinal = getKategoriList(kategoriSekarang);
+        setKategoriList(kategoriFinal);
+        sumberFinalRef.current = sumberFinal;
+        dompetFinalRef.current = dompetFinal;
+        kategoriFinalRef.current = kategoriFinal;
 
         const perluTemplate =
           perluTulisTemplate(data, data.keuanganDompet, DEFAULT_DOMPET) ||
@@ -116,10 +166,17 @@ export default function KeuanganPage() {
           }, { merge: true });
         }
       }
+      // Isi otomatis transaksi pemasukan dari Sumber Pemasukan sampai hari ini.
+      await jalankanRutin(
+        user.uid,
+        sumberFinalRef.current,
+        dompetFinalRef.current,
+        kategoriFinalRef.current
+      );
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [router]);
+  }, [router, jalankanRutin]);
 
   const simpanKeuangan = async (updates) => {
     if (!user) return;
@@ -227,7 +284,7 @@ export default function KeuanganPage() {
         {activeTab === "riwayat" && <RiwayatKeuangan keuanganTransaksi={keuanganTransaksi} kategoriList={kategoriList} dompetList={dompetList} />}
         {activeTab === "dompet" && <WalletManager dompetList={dompetList} goalsList={goalsList} sumberPemasukanList={sumberPemasukanList} keuanganTransaksi={keuanganTransaksi} onUpdateDompetList={(u) => { setDompetList(u); simpanKeuangan({ keuanganDompet: u }); }} />}
         {activeTab === "goals" && <GoalsManager goalsList={goalsList} dompetList={dompetList} keuanganTransaksi={keuanganTransaksi} onUpdateGoalsList={(u) => { setGoalsList(u); simpanKeuangan({ keuanganGoals: u }); }} onUpdateDompetList={(u) => { setDompetList(u); simpanKeuangan({ keuanganDompet: u }); }} />}
-        {activeTab === "setting" && <SettingKeuangan setting={setting} sumberPemasukanList={sumberPemasukanList} dompetList={dompetList} kategoriList={kategoriList} onUpdateSetting={(u) => { setSetting(u); simpanKeuangan({ keuanganSetting: u }); }} onUpdateSumberPemasukan={(u) => { setSumberPemasukanList(u); simpanKeuangan({ keuanganSumberPemasukan: u }); }} onUpdateKategori={(u) => { setKategoriList(u); simpanKeuangan({ keuanganKategori: u }); }} />}
+        {activeTab === "setting" && <SettingKeuangan setting={setting} sumberPemasukanList={sumberPemasukanList} dompetList={dompetList} kategoriList={kategoriList} onUpdateSetting={(u) => { setSetting(u); simpanKeuangan({ keuanganSetting: u }); }} onUpdateSumberPemasukan={(u) => { setSumberPemasukanList(u); simpanKeuangan({ keuanganSumberPemasukan: u }); jalankanRutin(user?.uid, u, dompetList, kategoriList); }} onUpdateKategori={(u) => { setKategoriList(u); simpanKeuangan({ keuanganKategori: u }); }} />}
       </div>
     </div>
   );

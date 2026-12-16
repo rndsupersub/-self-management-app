@@ -12,7 +12,7 @@ import { getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import { cariSaranVendorKegiatanSemua, vendorEfektifKegiatan, PIC_TANPA_VENDOR, MODE_PIC_TANPA_VENDOR, normalisasiModeTanpaVendor, adalahModeTanpaVendor, infoPIC } from "@/lib/kegiatanVendor";
 import { cariBentrok, hitungBentrokSemua, pesanBentrok } from "@/lib/bentrokJadwal";
-import { adalahKegiatanPembayaran, ringkasPembayaran, jadwalPembayaran, PILIHAN_DP, formatRupiah } from "@/lib/pembayaranVendor";
+import { adalahKegiatanPembayaran, ringkasPembayaran, jadwalPembayaran, rentangJadwalPembayaran, PILIHAN_DP, formatRupiah } from "@/lib/pembayaranVendor";
 
 const BAYAR_KOSONG = {
   total: "",
@@ -57,6 +57,16 @@ export default function KalenderPekerjaan({
 }) {
   // Kategori selalu dirapikan: Down payment/Pelunasan lama jadi "💳 Pembayaran".
   kategoriList = normalisasiKategoriKegiatanList(kategoriList);
+
+  // Rentang tampil kegiatan: untuk kegiatan pembayaran (💳), tanggal mulai–selesai
+  // mengikuti Tanggal Rencana DP dan Pelunasan.
+  const rentangTampilKegiatan = (k) => {
+    const r = rentangJadwalPembayaran(k);
+    return {
+      mulai: r?.mulai || k.tanggalMulai || k.tanggal,
+      selesai: r?.selesai || k.tanggalSelesai || k.tanggal || k.tanggalMulai,
+    };
+  };
 
   // STATE TAMPILAN (KALENDER vs TIME SCHEDULE)
   const [viewMode, setViewMode] = useState("kalender");
@@ -253,8 +263,7 @@ export default function KalenderPekerjaan({
 
   const getKegiatanDiTanggal = (date) => {
     return filteredKegiatan.filter((k) => {
-      const mulai = k.tanggalMulai || k.tanggal;
-      const selesai = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
+      const { mulai, selesai } = rentangTampilKegiatan(k);
       // Tanggal rencana DP / pelunasan otomatis tampil di tanggal tersebut,
       // walaupun di luar rentang tanggal kegiatan.
       if (jadwalPembayaran(k).some((j) => j.tanggal === date)) return true;
@@ -273,9 +282,22 @@ export default function KalenderPekerjaan({
 
   const handleDateClick = (date) => {
     if (!canEdit) return;
+    const kategoriBayar = normalisasiKategoriKegiatanId(formData.kategori) === "pembayaran";
+    // Klik kalender tetap mengisi tanggal pembayaran: tanggal awal jadi DP,
+    // tanggal akhir jadi pelunasan (1 tanggal = hanya DP).
+    const isiTanggalBayar = (a, b) => {
+      if (!kategoriBayar) return;
+      const awal = a < b ? a : b;
+      const akhir = a < b ? b : a;
+      setFormBayar((prev) => ({
+        ...prev,
+        tanggalDp: awal,
+        tanggalPelunasan: akhir !== awal ? akhir : "",
+      }));
+    };
     if (!selectStart) { setSelectStart(date); setSelectEnd(null); setShowForm(false); return; }
-    if (!selectEnd && date === selectStart) { setSelectEnd(date); setShowForm(true); return; }
-    if (!selectEnd) { setSelectEnd(date); setShowForm(true); return; }
+    if (!selectEnd && date === selectStart) { setSelectEnd(date); isiTanggalBayar(selectStart, date); setShowForm(true); return; }
+    if (!selectEnd) { setSelectEnd(date); isiTanggalBayar(selectStart, date); setShowForm(true); return; }
     setSelectStart(date); setSelectEnd(null); setShowForm(false);
   };
 
@@ -305,6 +327,16 @@ export default function KalenderPekerjaan({
             },
           }
         : null;
+    // Untuk kegiatan pembayaran, tanggal mulai–selesai mengikuti tanggal
+    // rencana DP dan pelunasan (tanggal paling awal dan paling akhir).
+    const tanggalBayarDraft = kategoriBayarDipilih
+      ? [formBayar.tanggalDp, formBayar.tanggalPelunasan].filter(Boolean).sort()
+      : [];
+    const adaTanggalBayar = kategoriBayarDipilih && tanggalBayarDraft.length > 0;
+    const tanggalMulaiFinal = adaTanggalBayar ? tanggalBayarDraft[0] : tanggalMulai;
+    const tanggalSelesaiFinal = adaTanggalBayar
+      ? tanggalBayarDraft[tanggalBayarDraft.length - 1]
+      : tanggalSelesai;
     const newKegiatan = {
       id: generateId("keg"),
       judul: formData.judul,
@@ -318,7 +350,7 @@ export default function KalenderPekerjaan({
       vendorId: modePIC === "manual" ? formData.vendorId : "",
       vendorMode: modePIC,
       catatan: formData.catatan,
-      tanggalMulai, tanggalSelesai, tanggal: tanggalMulai,
+      tanggalMulai: tanggalMulaiFinal, tanggalSelesai: tanggalSelesaiFinal, tanggal: tanggalMulaiFinal,
       status: "belum",
       // Section dibikin lazy per section id (lihat DetailKegiatan),
       // jadi section baru otomatis kepake tanpa migrasi.
@@ -464,32 +496,42 @@ export default function KalenderPekerjaan({
     const endDateStr = toLocalDateStr(end);
     const totalDays = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
 
+    const jadwalDalamPeriode = (k) =>
+      jadwalPembayaran(k).filter((j) => j.tanggal >= startDateStr && j.tanggal <= endDateStr);
+
     const filtered = filteredKegiatan.filter(k => {
-      const kStart = k.tanggalMulai || k.tanggal;
-      const kEnd = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
-      return (kStart <= endDateStr && kEnd >= startDateStr);
+      const { mulai: kStart, selesai: kEnd } = rentangTampilKegiatan(k);
+      const kenaRentang = kStart && kEnd && kStart <= endDateStr && kEnd >= startDateStr;
+      return kenaRentang || jadwalDalamPeriode(k).length > 0;
     });
 
     const bars = filtered.map(k => {
-      const kStart = k.tanggalMulai || k.tanggal;
-      const kEnd = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
-      
-      const clampedStart = kStart < startDateStr ? startDateStr : kStart;
-      const clampedEnd = kEnd > endDateStr ? endDateStr : kEnd;
-      
-      const mulaiBar = parseTanggalLokal(clampedStart);
-      const selesaiBar = parseTanggalLokal(clampedEnd);
-      const leftDays = Math.round((mulaiBar - start) / (1000 * 60 * 60 * 24));
-      const widthDays = Math.round((selesaiBar - mulaiBar) / (1000 * 60 * 60 * 24)) + 1;
-
-      const leftPct = (leftDays / totalDays) * 100;
-      let widthPct = (widthDays / totalDays) * 100;
-
-      if (leftPct + widthPct > 100) {
-        widthPct = 100 - leftPct;
+      const { mulai: kStart, selesai: kEnd } = rentangTampilKegiatan(k);
+      let leftPct = 0;
+      let widthPct = 0;
+      const punyaBar = Boolean(kStart && kEnd && kStart <= endDateStr && kEnd >= startDateStr);
+      if (punyaBar) {
+        const clampedStart = kStart < startDateStr ? startDateStr : kStart;
+        const clampedEnd = kEnd > endDateStr ? endDateStr : kEnd;
+        const mulaiBar = parseTanggalLokal(clampedStart);
+        const selesaiBar = parseTanggalLokal(clampedEnd);
+        const leftDays = Math.round((mulaiBar - start) / (1000 * 60 * 60 * 24));
+        const widthDays = Math.round((selesaiBar - mulaiBar) / (1000 * 60 * 60 * 24)) + 1;
+        leftPct = (leftDays / totalDays) * 100;
+        widthPct = (widthDays / totalDays) * 100;
+        if (leftPct + widthPct > 100) {
+          widthPct = 100 - leftPct;
+        }
       }
 
-      return { ...k, leftPct, widthPct };
+      // Titik penanda tanggal rencana DP / pelunasan di Gantt.
+      const penanda = jadwalDalamPeriode(k).map((j) => {
+        const d = parseTanggalLokal(j.tanggal);
+        const hari = (d - start) / (1000 * 60 * 60 * 24);
+        return { ...j, leftPct: ((hari + 0.5) / totalDays) * 100 };
+      });
+
+      return { ...k, leftPct, widthPct, punyaBar, penanda };
     });
 
     const columns = [];
@@ -533,7 +575,7 @@ export default function KalenderPekerjaan({
       if (k.status === "selesai") item.selesai += 1;
       else {
         item.aktif += 1;
-        const akhir = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
+        const akhir = rentangTampilKegiatan(k).selesai;
         if (akhir && akhir < hariIni) item.telat += 1;
       }
       map.set(nama, item);
@@ -756,21 +798,24 @@ export default function KalenderPekerjaan({
                       <span className="text-xs font-semibold mb-1">{item.day}</span>
                       <div className="space-y-0.5 flex-1 overflow-hidden">
                         {kegiatanHariIni.slice(0, 3).map((k) => {
-                          const mulai = k.tanggalMulai || k.tanggal;
-                          const selesai = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
+                          const { mulai, selesai } = rentangTampilKegiatan(k);
                           const isStart = item.date === mulai;
                           const isEnd = item.date === selesai;
-                          const bayar = jadwalPembayaran(k).find((j) => j.tanggal === item.date);
+                          // Semua penanda pembayaran di tanggal ini (DP dan/atau pelunasan).
+                          const bayarHariIni = jadwalPembayaran(k).filter((j) => j.tanggal === item.date);
                           const kategoriData = getKategoriData(k.kategori);
                           const style = getKategoriStyle(kategoriData);
                           const barClass = style.isCustom ? `text-[10px] px-1 py-0.5 truncate text-white ${isStart && isEnd ? "rounded" : isStart ? "rounded-l" : isEnd ? "rounded-r" : ""}` : `${style.bg} ${style.text} text-[10px] px-1 py-0.5 truncate ${isStart && isEnd ? "rounded" : isStart ? "rounded-l" : isEnd ? "rounded-r" : ""}`;
-                          const teksBar = bayar
-                            ? `${bayar.lunas ? "✅" : "💳"} ${bayar.label}${k.judul ? ` · ${k.judul}` : ""}`
+                          const teksBayar = bayarHariIni
+                            .map((j) => `${j.lunas ? "✅" : "💳"} ${j.singkat}`)
+                            .join(" / ");
+                          const teksBar = bayarHariIni.length > 0
+                            ? `${teksBayar}${k.judul ? ` · ${k.judul}` : ""}`
                             : isStart
                               ? `${adalahKegiatanPembayaran(k) ? "💳 " : ""}${k.judul}`
                               : "\u00A0";
-                          const judulBar = bayar
-                            ? `${bayar.label}${k.judul ? ` — ${k.judul}` : ""} (${bayar.tanggal})`
+                          const judulBar = bayarHariIni.length > 0
+                            ? bayarHariIni.map((j) => `${j.label}${k.judul ? ` — ${k.judul}` : ""} (${j.tanggal})${j.lunas ? " ✅" : ""}`).join(" · ")
                             : k.judul;
                           return (
                             <div key={k.id} className={barClass} style={style.isCustom ? style.inlineStyle : {}} onClick={(e) => { e.stopPropagation(); onClickKegiatan(k.id); }} title={judulBar}>
@@ -834,7 +879,7 @@ export default function KalenderPekerjaan({
                         )}
                       </div>
                       <p className="mt-1 text-[11px] text-gray-500">
-                        {formatTanggalRange(k.tanggalMulai || k.tanggal, k.tanggalSelesai || k.tanggal)}
+                        {formatTanggalRange(rentangTampilKegiatan(k).mulai, rentangTampilKegiatan(k).selesai)}
                       </p>
                       <p className="mt-0.5 text-[11px] text-gray-500">
                         👤 {vendor?.nama || (info ? `${info.emoji} ${info.label}` : "Belum ada PIC")}
@@ -935,6 +980,7 @@ export default function KalenderPekerjaan({
                               ))}
                             </div>
                             
+                            {k.punyaBar && (
                             <div 
                               className={`absolute top-1 bottom-1 rounded shadow-sm text-[10px] text-white flex items-center px-1.5 truncate z-10 ${style.isCustom ? '' : style.bg} ${canEdit && onGeserKegiatan ? "cursor-grab active:cursor-grabbing" : ""}`}
                               style={{ 
@@ -942,7 +988,7 @@ export default function KalenderPekerjaan({
                                 width: `${k.widthPct}%`,
                                 ...(style.isCustom ? style.inlineStyle : {})
                               }}
-                              title={`${k.judul} (${k.tanggalMulai} - ${k.tanggalSelesai})${canEdit && onGeserKegiatan ? " — tarik batang untuk geser tanggal" : ""}`}
+                              title={`${k.judul} (${rentangTampilKegiatan(k).mulai} - ${rentangTampilKegiatan(k).selesai})${canEdit && onGeserKegiatan ? " — tarik batang untuk geser tanggal" : ""}`}
                               draggable={Boolean(canEdit && onGeserKegiatan)}
                               onDragStart={(e) => {
                                 if (!canEdit || !onGeserKegiatan) return;
@@ -962,6 +1008,19 @@ export default function KalenderPekerjaan({
                             >
                               {adalahKegiatanPembayaran(k) ? "💳 " : ""}{k.judul}
                             </div>
+                            )}
+                            {k.penanda?.map((j, idx) => (
+                              <div
+                                key={`${j.jenis}-${j.tanggal}-${idx}`}
+                                className="absolute top-0 bottom-0 flex items-center z-20 pointer-events-none -translate-x-1/2"
+                                style={{ left: `${j.leftPct}%` }}
+                                title={`${j.label}${k.judul ? ` · ${k.judul}` : ""} (${j.tanggal})${j.lunas ? " ✅" : ""}`}
+                              >
+                                <span className={`rounded border px-1 py-0.5 text-[9px] font-semibold shadow-sm ${j.lunas ? "border-green-300 bg-green-50 text-green-700" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
+                                  {j.lunas ? "✅" : "💳"} {j.singkat}
+                                </span>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       );
@@ -1009,8 +1068,6 @@ export default function KalenderPekerjaan({
                   </div>
                   <div className="space-y-2">
                     {timeScheduleData.bars.map((k) => {
-                      const mulai = k.tanggalMulai || k.tanggal;
-                      const selesai = k.tanggalSelesai || k.tanggal || k.tanggalMulai;
                       const tertutup = !!ringkasTertutup[k.id];
                       const relasiKeg = relasiVendorMap.get(k.id);
                       const saranList = !adalahModeTanpaVendor(relasiKeg?.mode) && !relasiKeg?.vendor
@@ -1028,7 +1085,7 @@ export default function KalenderPekerjaan({
                                 <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(k.id))}>⚠️ bentrok</span>
                               )}
                             </p>
-                            <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(mulai, selesai)}</p>
+                            <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(rentangTampilKegiatan(k).mulai, rentangTampilKegiatan(k).selesai)}</p>
                             {chipVendor(k) && <div className="mt-1">{chipVendor(k)}</div>}
                             {adalahKegiatanPembayaran(k) && <div className="mt-1">{badgePembayaran(k)}</div>}
                             {saran && (
@@ -1083,7 +1140,25 @@ export default function KalenderPekerjaan({
               </div>
               <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">Kategori</label>
-                <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.kategori} onChange={(e) => setFormData({ ...formData, kategori: e.target.value })}>
+                <select
+                  className="select select-bordered select-sm w-full text-gray-800 bg-white"
+                  value={formData.kategori}
+                  onChange={(e) => {
+                    const nilai = e.target.value;
+                    setFormData({ ...formData, kategori: nilai });
+                    // Pindah ke kategori Pembayaran: isi tanggal rencana dari
+                    // rentang kalender yang sudah dipilih (kalau masih kosong).
+                    if (normalisasiKategoriKegiatanId(nilai) === "pembayaran" && selectStart) {
+                      const akhir = selectEnd || selectStart;
+                      setFormBayar((prev) => ({
+                        ...prev,
+                        tanggalDp: prev.tanggalDp || selectStart,
+                        tanggalPelunasan:
+                          prev.tanggalPelunasan || (akhir !== selectStart ? akhir : ""),
+                      }));
+                    }
+                  }}
+                >
                   {kategoriList.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
                 </select>
                 <p className="text-[10px] text-gray-500 mt-1">Mau tambah kategori baru? Klik <Settings size={10} className="inline"/> Kelola Kategori di atas kalender.</p>
@@ -1139,6 +1214,9 @@ export default function KalenderPekerjaan({
                     <label className="flex items-center gap-1.5"><input type="checkbox" className="checkbox checkbox-xs" checked={formBayar.dpLunas} onChange={(e) => setFormBayar({ ...formBayar, dpLunas: e.target.checked })} /> DP sudah dibayar</label>
                     <label className="flex items-center gap-1.5"><input type="checkbox" className="checkbox checkbox-xs" checked={formBayar.pelunasanLunas} onChange={(e) => setFormBayar({ ...formBayar, pelunasanLunas: e.target.checked })} /> Pelunasan sudah dibayar</label>
                   </div>
+                  <p className="text-[10px] text-gray-500">
+                    Tanggal mulai–selesai kegiatan mengikuti Tanggal Rencana DP dan Pelunasan (bisa juga klik tanggal di kalender).
+                  </p>
                 </div>
               )}
               <div>

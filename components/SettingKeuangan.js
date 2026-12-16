@@ -10,7 +10,13 @@ import {
   generateId,
   formatRupiah,
   resolveWalletSumberPemasukan,
+  periodeSumberPemasukan,
+  labelJadwalSumber,
+  NAMA_HARI,
+  getTanggalHariIni,
 } from "@/lib/keuanganData";
+
+const HARI_OPTIONS = [1, 2, 3, 4, 5, 6];
 
 // ========== JENIS TRANSAKSI ==========
 const JENIS_LIST = [
@@ -41,6 +47,11 @@ export default function SettingKeuangan({
     nama: "",
     nominal: "",
     walletId: "",
+    periode: "mingguan",
+    hari: "1",
+    tanggal: "25",
+    mulai: "",
+    otomatis: true,
   });
 
   const dompetPemasukan = (Array.isArray(dompetList) ? dompetList : []).filter(
@@ -79,17 +90,32 @@ export default function SettingKeuangan({
 
   // ========== BUKA FORM SUMBER (TAMBAH) ==========
   const handleBukaFormSumber = () => {
-    setFormSumber({ nama: "", nominal: "", walletId: dompetPemasukan[0]?.id || "" });
+    setFormSumber({
+      nama: "",
+      nominal: "",
+      walletId: dompetPemasukan[0]?.id || "",
+      periode: "mingguan",
+      hari: "1",
+      tanggal: "25",
+      mulai: getTanggalHariIni(),
+      otomatis: true,
+    });
     setEditingSumberId(null);
     setShowFormSumber(true);
   };
 
   // ========== BUKA FORM SUMBER (EDIT) ==========
   const handleBukaEditSumber = (sumber) => {
+    const aturan = periodeSumberPemasukan(sumber);
     setFormSumber({
       nama: sumber.nama,
       nominal: sumber.nominal || "",
       walletId: resolveWalletSumberPemasukan(sumber, dompetList),
+      periode: aturan?.periode || "mingguan",
+      hari: String(aturan?.periode === "mingguan" ? aturan.hari : 1),
+      tanggal: String(aturan?.periode === "bulanan" ? aturan.tanggal : 25),
+      mulai: sumber.mulai || getTanggalHariIni(),
+      otomatis: sumber.otomatis !== false,
     });
     setEditingSumberId(sumber.id);
     setShowFormSumber(true);
@@ -110,7 +136,17 @@ export default function SettingKeuangan({
       nama: formSumber.nama.trim(),
       nominal,
       walletId: formSumber.walletId || dompetPemasukan[0]?.id || "",
+      periode: formSumber.periode === "bulanan" ? "bulanan" : "mingguan",
+      mulai: formSumber.mulai || getTanggalHariIni(),
+      otomatis: formSumber.otomatis !== false,
     };
+    if (newSumber.periode === "bulanan") {
+      newSumber.tanggal = Math.min(31, Math.max(1, parseInt(formSumber.tanggal) || 1));
+      delete newSumber.hari;
+    } else {
+      newSumber.hari = Math.min(6, Math.max(1, parseInt(formSumber.hari) || 1));
+      delete newSumber.tanggal;
+    }
 
     let updated;
     if (editingSumberId) {
@@ -124,7 +160,7 @@ export default function SettingKeuangan({
     onUpdateSumberPemasukan(updated);
     setShowFormSumber(false);
     setEditingSumberId(null);
-    setFormSumber({ nama: "", nominal: "", walletId: "" });
+    setFormSumber({ nama: "", nominal: "", walletId: "", periode: "mingguan", hari: "1", tanggal: "25", mulai: "", otomatis: true });
   };
 
   // ========== HAPUS SUMBER PEMASUKAN ==========
@@ -315,6 +351,89 @@ export default function SettingKeuangan({
                 </p>
               )}
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] font-semibold text-stone-700 mb-1 block">
+                    Jadwal Pemasukan
+                  </label>
+                  <select
+                    className="select select-bordered select-sm w-full text-gray-800 bg-white"
+                    value={formSumber.periode}
+                    onChange={(e) =>
+                      setFormSumber({ ...formSumber, periode: e.target.value })
+                    }
+                  >
+                    <option value="mingguan">Mingguan</option>
+                    <option value="bulanan">Bulanan</option>
+                  </select>
+                </div>
+                {formSumber.periode === "bulanan" ? (
+                  <div>
+                    <label className="text-[10px] font-semibold text-stone-700 mb-1 block">
+                      Tanggal
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="31"
+                      className="input input-bordered input-sm w-full text-gray-800 bg-white"
+                      placeholder="mis. 25"
+                      value={formSumber.tanggal}
+                      onChange={(e) =>
+                        setFormSumber({ ...formSumber, tanggal: e.target.value })
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="text-[10px] font-semibold text-stone-700 mb-1 block">
+                      Hari
+                    </label>
+                    <select
+                      className="select select-bordered select-sm w-full text-gray-800 bg-white"
+                      value={formSumber.hari}
+                      onChange={(e) =>
+                        setFormSumber({ ...formSumber, hari: e.target.value })
+                      }
+                    >
+                      {HARI_OPTIONS.map((h) => (
+                        <option key={h} value={h}>{NAMA_HARI[h]}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="text-[10px] font-semibold text-stone-700 mb-1 block">
+                  Tanggal Mulai Otomatis
+                </label>
+                <input
+                  type="date"
+                  className="input input-bordered input-sm w-full text-gray-800 bg-white"
+                  value={formSumber.mulai}
+                  onChange={(e) =>
+                    setFormSumber({ ...formSumber, mulai: e.target.value })
+                  }
+                />
+                <p className="text-[10px] text-gray-500 mt-1">
+                  Transaksi otomatis dibuat dari tanggal ini sampai hari ini
+                  setiap kali halaman Keuangan dibuka.
+                </p>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-stone-700">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-xs"
+                  checked={formSumber.otomatis}
+                  onChange={(e) =>
+                    setFormSumber({ ...formSumber, otomatis: e.target.checked })
+                  }
+                />
+                Isi transaksi pemasukan otomatis sesuai jadwal
+              </label>
+
               <div>
                 <label className="text-[10px] font-semibold text-stone-700 mb-1 block">
                   Masuk ke Dompet Pemasukan
@@ -378,10 +497,11 @@ export default function SettingKeuangan({
                       {s.nama}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {formatRupiah(s.nominal || 0)} •{" "}
+                      {formatRupiah(s.nominal || 0)} • {labelJadwalSumber(s)} •{" "}
                       {dompetList.find(
                         (d) => d.id === resolveWalletSumberPemasukan(s, dompetList)
                       )?.nama || "Belum ada dompet"}
+                      {s.otomatis === false ? " • ⏸ nonaktif" : ""}
                     </p>
                   </div>
                   <div className="flex gap-1">
@@ -407,7 +527,9 @@ export default function SettingKeuangan({
 
           <p className="text-[10px] text-gray-500 mt-3">
             💡 Kalau gaji naik atau bisnis jalan, tinggal <strong>tambah</strong>{" "}
-            atau <strong>edit</strong> sumber pemasukan di sini.
+            atau <strong>edit</strong> sumber pemasukan di sini. Transaksi masuk
+            dibuat otomatis tiap Senin/Sabtu/tanggal 25 (sesuai jadwal) dan
+            masuk ke dompet pemasukan yang dipilih.
           </p>
         </div>
       </div>

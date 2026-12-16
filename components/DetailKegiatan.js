@@ -27,6 +27,7 @@ import {
   PILIHAN_DP,
   normalisasiPembayaran,
   adalahKegiatanPembayaran,
+  rentangJadwalPembayaran,
   formatRupiah,
 } from "@/lib/pembayaranVendor";
 
@@ -150,7 +151,10 @@ export default function DetailKegiatan({
     );
   }
 
-  const { mulai, selesai } = rentangKegiatan(kegiatan);
+  // Kegiatan pembayaran (💳): tanggal mulai–selesai mengikuti tanggal rencana
+  // DP & pelunasan.
+  const rentangBayarKegiatan = rentangJadwalPembayaran(kegiatan);
+  const { mulai, selesai } = rentangBayarKegiatan || rentangKegiatan(kegiatan);
   const isSelesai = kegiatan.status === "selesai";
   const badgeClass = (warna) => MAP_WARNA[warna] || MAP_WARNA.gray;
 
@@ -173,6 +177,11 @@ export default function DetailKegiatan({
   const kategoriPembayaran =
     normalisasiKategoriKegiatanId(kegiatan.kategori) === "pembayaran" ||
     adalahKegiatanPembayaran(kegiatan);
+  // Saat edit, tanggal mulai–selesai diisi lewat Tanggal Rencana DP & Pelunasan
+  // (kotak Pembayaran Vendor), bukan lewat input tanggal biasa.
+  const pakaiTanggalPembayaran =
+    normalisasiKategoriKegiatanId(form.kategori) === "pembayaran" ||
+    Boolean(pembayaran);
   const totalDraft = Number(String(formBayar.total).replace(/[^\d]/g, "")) || 0;
   const dpNominalDraft = Math.round((totalDraft * (Number(formBayar.dpPersen) || 0)) / 100);
   const pelunasanDraft = totalDraft - dpNominalDraft;
@@ -210,12 +219,20 @@ export default function DetailKegiatan({
       setError("Judul kegiatan wajib diisi.");
       return;
     }
-    if (!form.tanggalMulai) {
-      setError("Tanggal mulai wajib diisi.");
+    const rentangBayarEdit = pakaiTanggalPembayaran
+      ? rentangJadwalPembayaran(kegiatan)
+      : null;
+    const tanggalMulaiEdit = rentangBayarEdit?.mulai || form.tanggalMulai;
+    const tanggalSelesai = rentangBayarEdit?.selesai || form.tanggalSelesai || tanggalMulaiEdit;
+    if (!tanggalMulaiEdit) {
+      setError(
+        pakaiTanggalPembayaran
+          ? "Isi Tanggal Rencana DP atau Pelunasan di kotak Pembayaran Vendor."
+          : "Tanggal mulai wajib diisi."
+      );
       return;
     }
-    const tanggalSelesai = form.tanggalSelesai || form.tanggalMulai;
-    if (tanggalSelesai < form.tanggalMulai) {
+    if (tanggalSelesai < tanggalMulaiEdit) {
       setError("Tanggal selesai nggak boleh sebelum tanggal mulai.");
       return;
     }
@@ -225,7 +242,7 @@ export default function DetailKegiatan({
       {
         id: kegiatan.id,
         judul: form.judul,
-        tanggalMulai: form.tanggalMulai,
+        tanggalMulai: tanggalMulaiEdit,
         tanggalSelesai,
         brandId,
         brandNama,
@@ -258,10 +275,10 @@ export default function DetailKegiatan({
           form.vendorMode === "manual"
             ? "manual"
             : normalisasiModeTanpaVendor(form.vendorMode) || "otomatis",
-        tanggalMulai: form.tanggalMulai,
+        tanggalMulai: tanggalMulaiEdit,
         tanggalSelesai,
         // `tanggal` tetap disimpan biar data lama & fitur lain (sync sheets/telegram) aman.
-        tanggal: form.tanggalMulai,
+        tanggal: tanggalMulaiEdit,
       });
       setError("");
       setKonfirmasiBentrok(false);
@@ -298,27 +315,38 @@ export default function DetailKegiatan({
     }
     const hariIni = new Date().toLocaleDateString("sv-SE");
     const lama = kegiatan.pembayaran || {};
+    // Tanggal mulai–selesai kegiatan pembayaran = tanggal paling awal dan paling
+    // akhir dari rencana DP & pelunasan.
+    const tanggalRencana = [formBayar.tanggalDp, formBayar.tanggalPelunasan]
+      .filter(Boolean)
+      .sort();
+    const updateBayar = {
+      pembayaran: {
+        total,
+        dpPersen: Number(formBayar.dpPersen),
+        tanggalDp: formBayar.tanggalDp || "",
+        tanggalPelunasan: formBayar.tanggalPelunasan || "",
+        dpLunas: !!formBayar.dpLunas,
+        pelunasanLunas: !!formBayar.pelunasanLunas,
+        tanggalBayarDp: formBayar.dpLunas ? lama.tanggalBayarDp || hariIni : "",
+        tanggalBayarPelunasan: formBayar.pelunasanLunas
+          ? lama.tanggalBayarPelunasan || hariIni
+          : "",
+        rekening: {
+          jenis: (formBayar.rekeningJenis || "").trim(),
+          nomor: (formBayar.rekeningNomor || "").trim(),
+          nama: (formBayar.rekeningNama || "").trim(),
+        },
+      },
+    };
+    if (tanggalRencana.length > 0) {
+      updateBayar.tanggalMulai = tanggalRencana[0];
+      updateBayar.tanggalSelesai = tanggalRencana[tanggalRencana.length - 1];
+      updateBayar.tanggal = tanggalRencana[0];
+    }
     setSavingBayar(true);
     try {
-      await onUpdate(kegiatan.id, {
-        pembayaran: {
-          total,
-          dpPersen: Number(formBayar.dpPersen),
-          tanggalDp: formBayar.tanggalDp || "",
-          tanggalPelunasan: formBayar.tanggalPelunasan || "",
-          dpLunas: !!formBayar.dpLunas,
-          pelunasanLunas: !!formBayar.pelunasanLunas,
-          tanggalBayarDp: formBayar.dpLunas ? lama.tanggalBayarDp || hariIni : "",
-          tanggalBayarPelunasan: formBayar.pelunasanLunas
-            ? lama.tanggalBayarPelunasan || hariIni
-            : "",
-          rekening: {
-            jenis: (formBayar.rekeningJenis || "").trim(),
-            nomor: (formBayar.rekeningNomor || "").trim(),
-            nama: (formBayar.rekeningNama || "").trim(),
-          },
-        },
-      });
+      await onUpdate(kegiatan.id, updateBayar);
       setErrorBayar("");
       setEditBayar(false);
     } catch (e) {
@@ -577,6 +605,13 @@ export default function DetailKegiatan({
                 )}
               </div>
 
+              {pakaiTanggalPembayaran ? (
+                <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  💳 Tanggal mulai–selesai mengikuti <strong>Tanggal Rencana DP</strong>{" "}
+                  dan <strong>Tanggal Rencana Pelunasan</strong> di kotak Pembayaran
+                  Vendor. Ubah tanggalnya di sana.
+                </div>
+              ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs font-semibold text-gray-600 mb-1 block">
@@ -608,6 +643,7 @@ export default function DetailKegiatan({
                   </p>
                 </div>
               </div>
+              )}
 
               <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">
@@ -977,6 +1013,9 @@ export default function DetailKegiatan({
                     />
                   </div>
                 </div>
+                <p className="text-[10px] text-gray-500">
+                  Tanggal mulai–selesai kegiatan mengikuti Tanggal Rencana DP dan Pelunasan.
+                </p>
                 <div className="rounded border border-stone-200 bg-stone-50 p-3 space-y-2">
                   <p className="text-xs font-semibold text-gray-700">🏦 Rekening Pembayaran Vendor</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

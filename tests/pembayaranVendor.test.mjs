@@ -12,6 +12,7 @@ import {
   rincianPembayaranKegiatan,
   hitungTotalPembayaran,
   jadwalPembayaran,
+  rentangJadwalPembayaran,
   sisaHarusDibayar,
 } from "../lib/pembayaranVendor.js";
 import {
@@ -117,4 +118,45 @@ test("tanggal rencana DP dan pelunasan jadi jadwal pembayaran", () => {
   const pb = normalisasiPembayaran(keg);
   assert.equal(pb.rekening.nomor, "123");
   assert.equal(sisaHarusDibayar(pb), 5000000);
+});
+
+test("judul DP tetap memuat tanggal rencana pelunasan", () => {
+  const keg = {
+    id: "k2",
+    judul: "DP Handgrips",
+    pembayaran: {
+      total: 20000000,
+      dpPersen: 30,
+      tanggalDp: "2026-12-16",
+      tanggalPelunasan: "2026-12-31",
+    },
+  };
+  const jadwal = jadwalPembayaran(keg);
+  assert.deepEqual(jadwal.map((j) => j.jenis), ["dp", "pelunasan"]);
+  assert.deepEqual(jadwal.map((j) => j.tanggal), ["2026-12-16", "2026-12-31"]);
+  assert.deepEqual(rentangJadwalPembayaran(keg), {
+    mulai: "2026-12-16",
+    selesai: "2026-12-31",
+  });
+});
+
+test("judul Pelunasan tetap memuat tanggal rencana DP", () => {
+  const keg = {
+    id: "k3",
+    judul: "Pelunasan Handgrips",
+    pembayaran: {
+      total: 20000000,
+      dpPersen: 30,
+      tanggalDp: "2026-12-16",
+      tanggalPelunasan: "2026-12-31",
+    },
+  };
+  const jadwal = jadwalPembayaran(keg);
+  assert.deepEqual(jadwal.map((j) => j.jenis), ["dp", "pelunasan"]);
+  assert.equal(jadwal[0].singkat, "DP 30%");
+});
+
+test("rentang pembayaran null kalau tanggal rencana kosong", () => {
+  const keg = { id: "k4", judul: "Handgrips", pembayaran: { total: 1000000, dpPersen: 50 } };
+  assert.equal(rentangJadwalPembayaran(keg), null);
 });

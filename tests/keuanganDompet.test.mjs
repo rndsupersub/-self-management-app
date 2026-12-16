@@ -14,6 +14,9 @@ import {
   lengkapiDompetGoals,
   hitungProgressGoal,
   hitungProgressWallet,
+  buatTransaksiRutin,
+  tanggalJatuhTempoSumber,
+  lengkapiSumberPemasukan,
 } from "../lib/keuanganData.js";
 
 test("semua goal bawaan punya dompet target di dompet default", () => {
@@ -126,4 +129,80 @@ test("dompet pemasukan menghitung uang masuk, bukan pengeluaran", () => {
   const dompet = { id: "gaji_harian", nama: "Gaji Harian", tipe: "pemasukan", periode: "alltime", budget: 0 };
   const progress = hitungProgressWallet(dompet, transaksi);
   assert.equal(progress.realisasi, 90000);
+});
+
+test("target dompet target diambil dari goal pasangannya", () => {
+  const transaksi = {
+    "2026-12-10": [{ jenis: "tabungan", nominal: 1500000, walletId: "kurban" }],
+  };
+  const dompet = { id: "kurban", nama: "Kurban", tipe: "target", periode: "alltime", budget: 0 };
+  const goal = { id: "goal_kurban", nama: "Kurban", target: 3000000, walletId: "kurban" };
+  const progress = hitungProgressWallet(dompet, transaksi, "2026-12-16", null, [goal]);
+  assert.equal(progress.budget, 3000000);
+  assert.equal(progress.persen, 50);
+});
+
+test("sumber pemasukan mingguan dan bulanan punya tanggal jatuh tempo", () => {
+  const senin = { id: "gaji_senin", nama: "Gaji Senin", nominal: 90000, hari: 1 };
+  const tanggal25 = { id: "gaji_25", nama: "Gaji Tanggal 25", nominal: 2000000, tanggal: 25 };
+  // 1–14 Des 2026: Senin jatuh tanggal 7 dan 14 Des 2026.
+  assert.deepEqual(tanggalJatuhTempoSumber(senin, "2026-12-01", "2026-12-14"), [
+    "2026-12-07",
+    "2026-12-14",
+  ]);
+  assert.deepEqual(tanggalJatuhTempoSumber(tanggal25, "2026-12-01", "2026-12-31"), [
+    "2026-12-25",
+  ]);
+});
+
+test("transaksi pemasukan rutin dibuat otomatis dan tidak dobel", () => {
+  const sumber = [
+    { id: "gaji_senin", nama: "Gaji Senin", nominal: 90000, hari: 1, walletId: "gaji_harian", mulai: "2026-12-01" },
+    { id: "gaji_25", nama: "Gaji Tanggal 25", nominal: 2000000, tanggal: 25, walletId: "gaji_bulanan", mulai: "2026-12-01" },
+  ];
+  const hasil = buatTransaksiRutin({
+    sumberList: sumber,
+    dompetList: DEFAULT_DOMPET,
+    kategoriList: DEFAULT_KATEGORI,
+    keuanganTransaksi: {},
+    sampaiTanggal: "2026-12-25",
+    kunciDibuat: [],
+  });
+  // Senin: 7, 14, 21 Des + tanggal 25 = 4 transaksi.
+  assert.equal(hasil.jumlah, 4);
+  assert.equal(hasil.keuanganTransaksi["2026-12-21"].length, 1);
+  assert.equal(hasil.keuanganTransaksi["2026-12-25"].length, 1);
+  const senin = hasil.keuanganTransaksi["2026-12-14"][0];
+  assert.equal(senin.jenis, "masuk");
+  assert.equal(senin.walletId, "gaji_harian");
+  assert.equal(senin.nominal, 90000);
+  assert.equal(senin.otomatis, true);
+
+  // Jalankan lagi: tidak ada transaksi baru (tidak dobel).
+  const ulang = buatTransaksiRutin({
+    sumberList: sumber,
+    dompetList: DEFAULT_DOMPET,
+    kategoriList: DEFAULT_KATEGORI,
+    keuanganTransaksi: hasil.keuanganTransaksi,
+    sampaiTanggal: "2026-12-25",
+    kunciDibuat: hasil.kunciDibuat,
+  });
+  assert.equal(ulang.jumlah, 0);
+});
+
+test("sumber pemasukan lama dilengkapi jadwal dan tanggal mulai", () => {
+  const hasil = lengkapiSumberPemasukan(
+    [
+      { id: "gaji_senin", nama: "Gaji Senin", nominal: 90000, hari: 1 },
+      { id: "gaji_25", nama: "Gaji Tanggal 25", nominal: 2000000, tanggal: 25 },
+    ],
+    DEFAULT_DOMPET,
+    "2026-12-16"
+  );
+  assert.equal(hasil.berubah, true);
+  assert.equal(hasil.sumberList[0].periode, "mingguan");
+  assert.equal(hasil.sumberList[0].mulai, "2026-12-16");
+  assert.equal(hasil.sumberList[1].periode, "bulanan");
+  assert.equal(hasil.sumberList[1].tanggal, 25);
+  assert.equal(hasil.sumberList[1].hari, undefined);
 });
