@@ -167,14 +167,14 @@ export default function KalenderOlahraga({
     <div className="space-y-4">
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
-          <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+          <div className="flex flex-wrap justify-center sm:justify-between items-center gap-1.5 sm:gap-2 mb-4">
             <div className="flex items-center gap-1">
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevYear} aria-label="Tahun sebelumnya">«</button>
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevMonth} aria-label="Bulan sebelumnya">‹</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={prevYear} aria-label="Tahun sebelumnya">«</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={prevMonth} aria-label="Bulan sebelumnya">‹</button>
             </div>
             <div className="flex items-center gap-2">
               <select
-                className="select select-bordered select-sm text-gray-800 bg-white"
+                className="select select-bordered select-sm select-auto text-gray-800 bg-white"
                 value={currentMonth.getMonth()}
                 onChange={(e) => setCurrentMonth(new Date(currentMonth.getFullYear(), parseInt(e.target.value), 1))}
                 aria-label="Pilih bulan"
@@ -182,7 +182,7 @@ export default function KalenderOlahraga({
                 {monthNames.map((name, idx) => <option key={idx} value={idx}>{name}</option>)}
               </select>
               <select
-                className="select select-bordered select-sm text-gray-800 bg-white"
+                className="select select-bordered select-sm select-auto text-gray-800 bg-white"
                 value={currentMonth.getFullYear()}
                 onChange={(e) => setCurrentMonth(new Date(parseInt(e.target.value), currentMonth.getMonth(), 1))}
                 aria-label="Pilih tahun"
@@ -191,8 +191,8 @@ export default function KalenderOlahraga({
               </select>
             </div>
             <div className="flex items-center gap-1">
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextMonth} aria-label="Bulan berikutnya">›</button>
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextYear} aria-label="Tahun berikutnya">»</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={nextMonth} aria-label="Bulan berikutnya">›</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={nextYear} aria-label="Tahun berikutnya">»</button>
             </div>
           </div>
 
@@ -407,7 +407,7 @@ export default function KalenderOlahraga({
                   <button className="btn btn-primary btn-sm flex-1" onClick={handleSimpan}>
                     <Save size={16} className="mr-1" /> Simpan
                   </button>
-                  <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setShowForm(false)}>Batal</button>
+                  <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={() => setShowForm(false)}>Batal</button>
                 </div>
               </div>
             )}

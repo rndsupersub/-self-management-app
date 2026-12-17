@@ -217,22 +217,22 @@ export default function KalenderMembaca({
 
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
-          <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+          <div className="flex flex-wrap justify-center sm:justify-between items-center gap-1.5 sm:gap-2 mb-4">
             <div className="flex items-center gap-1">
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevYear} title="Tahun sebelumnya">Â«</button>
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevMonth} title="Bulan sebelumnya">‹</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={prevYear} title="Tahun sebelumnya">«</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={prevMonth} title="Bulan sebelumnya">‹</button>
             </div>
             <div className="flex items-center gap-2">
-              <select className="select select-bordered select-sm text-gray-800 bg-white" value={currentMonth.getMonth()} onChange={handleMonthChange}>
+              <select className="select select-bordered select-sm select-auto text-gray-800 bg-white" value={currentMonth.getMonth()} onChange={handleMonthChange}>
                 {monthNames.map((name, idx) => <option key={idx} value={idx}>{name}</option>)}
               </select>
-              <select className="select select-bordered select-sm text-gray-800 bg-white" value={currentMonth.getFullYear()} onChange={handleYearChange}>
+              <select className="select select-bordered select-sm select-auto text-gray-800 bg-white" value={currentMonth.getFullYear()} onChange={handleYearChange}>
                 {years.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
             </div>
             <div className="flex items-center gap-1">
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextMonth} title="Bulan berikutnya">›</button>
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextYear} title="Tahun berikutnya">Â»</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={nextMonth} title="Bulan berikutnya">›</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={nextYear} title="Tahun berikutnya">»</button>
             </div>
           </div>
 
@@ -388,7 +388,7 @@ export default function KalenderMembaca({
 
                 <div className="flex gap-2">
                   <button className="btn btn-primary btn-sm flex-1" onClick={handleSimpan}><Save size={16} className="mr-1"/> Simpan</button>
-                  <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setShowForm(false)}>Batal</button>
+                  <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={() => setShowForm(false)}>Batal</button>
                 </div>
               </div>
             )}

@@ -734,38 +734,38 @@ export default function KalenderPekerjaan({
             </div>
           </div>
 
-          <div className="flex flex-wrap justify-between items-center gap-2 mb-4" data-html2canvas-ignore="true">
+          <div className="flex flex-wrap justify-center sm:justify-between items-center gap-1.5 sm:gap-2 mb-4" data-html2canvas-ignore="true">
             <div className="flex items-center gap-1">
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevYear}>«</button>
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={prevMonth}>‹</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={prevYear}>«</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={prevMonth}>‹</button>
             </div>
             <div className="flex items-center gap-2">
               {viewMode === 'kalender' ? (
                 <>
-                  <select className="select select-bordered select-sm text-gray-800 bg-white" value={currentMonth.getMonth()} onChange={handleMonthChange}>
+                  <select className="select select-bordered select-sm select-auto text-gray-800 bg-white" value={currentMonth.getMonth()} onChange={handleMonthChange}>
                     {monthNames.map((name, idx) => <option key={idx} value={idx}>{name}</option>)}
                   </select>
-                  <select className="select select-bordered select-sm text-gray-800 bg-white" value={currentMonth.getFullYear()} onChange={handleYearChange}>
+                  <select className="select select-bordered select-sm select-auto text-gray-800 bg-white" value={currentMonth.getFullYear()} onChange={handleYearChange}>
                     {years.map((y) => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </>
               ) : (
                 <>
-                  <select className="select select-bordered select-sm text-gray-800 bg-white" value={timeRange} onChange={(e) => setTimeRange(e.target.value)}>
+                  <select className="select select-bordered select-sm select-auto text-gray-800 bg-white" value={timeRange} onChange={(e) => setTimeRange(e.target.value)}>
                     <option value="1-bulan">Bulanan</option>
                     <option value="3-bulan">Triwulan (3 Bulan)</option>
                     <option value="6-bulan">Semester (6 Bulan)</option>
                     <option value="1-tahun">Tahunan (12 Bulan)</option>
                   </select>
-                  <select className="select select-bordered select-sm text-gray-800 bg-white" value={currentMonth.getFullYear()} onChange={handleYearChange}>
+                  <select className="select select-bordered select-sm select-auto text-gray-800 bg-white" value={currentMonth.getFullYear()} onChange={handleYearChange}>
                     {years.map((y) => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </>
               )}
             </div>
             <div className="flex items-center gap-1">
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextMonth}>›</button>
-              <button className="btn btn-ghost btn-sm text-gray-700" onClick={nextYear}>»</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={nextMonth}>›</button>
+              <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={nextYear}>»</button>
             </div>
           </div>
 
@@ -1282,7 +1282,7 @@ export default function KalenderPekerjaan({
               </div>
               <div className="flex gap-2">
                 <button className="btn btn-primary btn-sm flex-1" onClick={handleAdd}><Plus size={16} className="mr-1"/> Tambah</button>
-                <button className="btn btn-ghost btn-sm text-gray-700" onClick={handleBatalSelect}>Batal</button>
+                <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={handleBatalSelect}>Batal</button>
               </div>
             </div>
           </div>
@@ -1354,7 +1354,7 @@ export default function KalenderPekerjaan({
             <div className="card-body p-4">
               <div className="flex justify-between items-center mb-3">
                 <h3 className="text-base font-bold text-gray-800 flex items-center gap-2"><Settings size={18} /> Kelola Kategori Kegiatan</h3>
-                <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setShowKelolaKategori(false)}><X size={18} /></button>
+                <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={() => setShowKelolaKategori(false)}><X size={18} /></button>
               </div>
               <div className="space-y-1 mb-4">
                 {kategoriList.map((k) => {
@@ -1396,7 +1396,7 @@ export default function KalenderPekerjaan({
                 </div>
                 <div className="flex gap-2">
                   <button className="btn btn-primary btn-sm flex-1" onClick={handleSimpanKategori} disabled={!kategoriForm.label.trim()}>{editingKategoriId ? <><Save size={14} className="mr-1"/> Simpan</> : <><Plus size={14} className="mr-1"/> Tambah</>}</button>
-                  {editingKategoriId && <button className="btn btn-ghost btn-sm text-gray-700" onClick={handleBukaTambahKategori}>Batal Edit</button>}
+                  {editingKategoriId && <button className="btn btn-ghost btn-sm px-1.5 text-gray-700" onClick={handleBukaTambahKategori}>Batal Edit</button>}
                 </div>
               </div>
             </div>

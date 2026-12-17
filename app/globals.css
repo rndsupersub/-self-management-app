@@ -292,6 +292,15 @@ select.select.select-polos {
   padding-inline: 0;
 }
 
+/* Select yang lebarnya ikut isi (mis. pemilih bulan/tahun di kalender).
+   Tanpa ini daisyUI memaksa lebar 20rem lalu menyusut di baris sempit,
+   sehingga "Desember" terpotong jadi "Desem...". */
+select.select.select-auto {
+  width: auto;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
 select.select:disabled {
   opacity: 0.6;
 }
