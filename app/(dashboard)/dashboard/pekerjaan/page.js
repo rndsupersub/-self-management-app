@@ -122,9 +122,14 @@ export default function PekerjaanPage() {
         icon={Briefcase}
         title="Pekerjaan"
         actions={
-          <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
-            + Tambah PT
-          </button>
+          <>
+            <button className="btn btn-outline btn-sm gap-1 text-stone-700" onClick={() => router.push("/dashboard/portofolio")} title="Ringkasan semua PT dan brand">
+              Ringkasan Semua Brand
+            </button>
+            <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
+              + Tambah PT
+            </button>
+          </>
         }
       />
 

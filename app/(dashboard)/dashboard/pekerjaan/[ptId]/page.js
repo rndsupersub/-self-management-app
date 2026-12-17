@@ -6,7 +6,8 @@ import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
-import { generateId } from "@/lib/pekerjaanData";
+import { generateId, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList } from "@/lib/pekerjaanData";
+import { gabungKategoriTemplate, hapusTemplate, terapkanTemplateKeBrand } from "@/lib/templateProyek";
 import PageHeader from "@/components/PageHeader";
 import SharePekerjaanModal from "@/components/SharePekerjaanModal";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
@@ -18,7 +19,9 @@ export default function PTDetailPage() {
   const [loading, setLoading] = useState(true);
   const [pekerjaan, setPekerjaan] = useState([]);
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({ nama: "" });
+  const [formData, setFormData] = useState({ nama: "", templateId: "" });
+  const [templateProyek, setTemplateProyek] = useState([]);
+  const [kategoriList, setKategoriList] = useState(DEFAULT_KATEGORI_KEGIATAN);
   const [editMode, setEditMode] = useState(false);
   // Draft nama PT: selama belum diedit, pakai nama asli (tanpa effect + setState).
   const [editNamaDraft, setEditNamaDraft] = useState(null);
@@ -49,6 +52,10 @@ export default function PTDetailPage() {
       if (docSnap.exists()) {
         const data = docSnap.data();
         setPekerjaan(Array.isArray(data.pekerjaan) ? data.pekerjaan : []);
+        setTemplateProyek(Array.isArray(data.templateProyek) ? data.templateProyek : []);
+        if (data.kategoriPekerjaanList || data.kategoriKegiatanList) {
+          setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList));
+        }
       } else {
         setPekerjaan([]);
       }
@@ -84,11 +91,32 @@ export default function PTDetailPage() {
 
   const handleTambahBrand = async () => {
     if (!formData.nama.trim()) return;
-    const newBrand = { id: generateId("brand"), nama: formData.nama, kegiatan: [] };
+    const template = templateProyek.find((t) => t.id === formData.templateId);
+    let newBrand;
+    if (template) {
+      newBrand = terapkanTemplateKeBrand({ template, namaBrand: formData.nama });
+      // Kategori template ikut ditambahkan ke daftar kategori user (yang lama aman).
+      const kategoriGabung = gabungKategoriTemplate(kategoriList, template.kategori);
+      if (kategoriGabung.length !== kategoriList.length && akses.owner) {
+        setKategoriList(kategoriGabung);
+        await setDoc(doc(db, "users", ownerUid), { kategoriPekerjaanList: kategoriGabung }, { merge: true });
+      }
+    } else {
+      newBrand = { id: generateId("brand"), nama: formData.nama, kegiatan: [] };
+    }
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: [...(p.brands || []), newBrand] } : p);
     await simpanKeFirestore(updated);
-    setFormData({ nama: "" });
+    setFormData({ nama: "", templateId: "" });
     setShowForm(false);
+  };
+
+  const handleHapusTemplate = async (id) => {
+    if (!akses.owner) return;
+    if (!confirm("Hapus template ini? Brand yang sudah dibuat dari template tidak terpengaruh.")) return;
+    const daftar = hapusTemplate(templateProyek, id);
+    setTemplateProyek(daftar);
+    await setDoc(doc(db, "users", ownerUid), { templateProyek: daftar }, { merge: true });
+    if (formData.templateId === id) setFormData((prev) => ({ ...prev, templateId: "" }));
   };
 
   const handleHapusBrand = async (brandId, e) => {
@@ -200,7 +228,34 @@ export default function PTDetailPage() {
         <div className="card bg-white shadow border border-gray-200 mb-4" data-html2canvas-ignore="true">
           <div className="card-body p-4">
             <p className="text-xs font-semibold text-stone-700 mb-2">Tambah brand baru</p>
-            <input type="text" className="input input-bordered w-full text-gray-800 bg-white" placeholder="Nama Brand" value={formData.nama} onChange={(e) => setFormData({ nama: e.target.value })} autoFocus />
+            <input type="text" className="input input-bordered w-full text-gray-800 bg-white" placeholder="Nama Brand" value={formData.nama} onChange={(e) => setFormData({ ...formData, nama: e.target.value })} autoFocus />
+            {templateProyek.length > 0 && (
+              <div className="mt-3 space-y-1.5">
+                <label className="block text-xs font-semibold text-stone-600">Dari template proyek (opsional)</label>
+                <select
+                  className="select select-bordered select-sm w-full bg-white text-gray-800"
+                  value={formData.templateId}
+                  onChange={(e) => setFormData({ ...formData, templateId: e.target.value })}
+                >
+                  <option value="">— Brand kosong —</option>
+                  {templateProyek.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nama} ({t.jumlahVendor ?? (t.vendorList || []).length} vendor · {t.jumlahKegiatan ?? (t.kegiatan || []).length} kegiatan)
+                    </option>
+                  ))}
+                </select>
+                {formData.templateId && (
+                  <p className="text-[11px] text-stone-500">
+                    Vendor, kategori, dan kegiatan rutin dari template akan disalin ke brand baru (tanggal mulai hari ini).{" "}
+                    {akses.owner && (
+                      <button type="button" className="font-semibold text-red-600 hover:underline" onClick={() => handleHapusTemplate(formData.templateId)}>
+                        Hapus template ini
+                      </button>
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="flex gap-2 mt-3">
               <button className="btn btn-primary btn-sm flex-1" onClick={handleTambahBrand}>Simpan</button>
               <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setShowForm(false)}>Batal</button>

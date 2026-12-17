@@ -13,6 +13,7 @@ import WalletManager from "@/components/WalletManager";
 import GoalsManager from "@/components/GoalsManager";
 import SettingKeuangan from "@/components/SettingKeuangan";
 import ExportPDFButton from "@/components/ExportPDFButton";
+import ImporData from "@/components/ImporData";
 import PageHeader from "@/components/PageHeader";
 import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, KEUANGAN_VERSI, getKategoriList, lengkapiDompetGoals, sinkronDompetGoals, lengkapiSumberPemasukan, terapkanAksiTransaksi, buatTransaksiRutin } from "@/lib/keuanganData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
@@ -248,6 +249,24 @@ export default function KeuanganPage() {
     }
   };
 
+  // Impor transaksi dari CSV: semua baris benar dimasukkan sekaligus dalam satu
+  // transaksi Firestore, memakai aksi "tambah" yang sama dengan input manual.
+  const handleImporTransaksi = async (jenis, items) => {
+    if (!user || !items || items.length === 0) return;
+    const docRef = doc(db, "users", user.uid);
+    let hasil = null;
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(docRef);
+      let data = snap.data()?.keuanganTransaksi || {};
+      items.forEach(({ tanggal, trx }) => {
+        data = terapkanAksiTransaksi(data, { aksi: "tambah", tanggal, trx });
+      });
+      hasil = data;
+      tx.set(docRef, { keuanganTransaksi: hasil }, { merge: true });
+    });
+    if (hasil) setKeuanganTransaksi(hasil);
+  };
+
   if (loading) return <div className="p-6">Loading...</div>;
 
   return (
@@ -263,11 +282,21 @@ export default function KeuanganPage() {
         icon={Wallet}
         title="Keuangan"
         actions={
-          <ExportPDFButton
-            targetId="export-area-konten"
-            fileName={`Keuangan_${activeTab}_${today}.pdf`}
-            title={`Keuangan - ${activeTab}`}
-          />
+          <>
+            {activeTab === "transaksi" && (
+              <ImporData
+                jenisList={["transaksi"]}
+                label="Impor Transaksi"
+                konteks={{ kategoriList, dompetList }}
+                onImpor={handleImporTransaksi}
+              />
+            )}
+            <ExportPDFButton
+              targetId="export-area-konten"
+              fileName={`Keuangan_${activeTab}_${today}.pdf`}
+              title={`Keuangan - ${activeTab}`}
+            />
+          </>
         }
       />
 

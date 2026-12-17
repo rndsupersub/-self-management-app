@@ -3,11 +3,14 @@
 
 import { useState } from "react";
 import { FileDown } from "lucide-react";
-import { eksporElemenKePdf } from "@/lib/exportPdf";
 
-// Tombol export PDF. Isi halaman ditangkap utuh lalu disusun jadi A4
-// multi-halaman; orientasi dipilih otomatis (konten lebar -> landscape)
-// supaya tidak ada bagian yang terpotong.
+// Tombol ekspor PDF. Sekarang memakai fitur cetak browser + print CSS:
+// hasil PDF berisi teks asli (tajam, bisa dicari/dipilih), bukan gambar.
+// Di dialog cetak, user memilih "Simpan sebagai PDF".
+//
+// Orientasi otomatis: konten lebar (Time Schedule, tabel/grid lebar) dicetak
+// A4 landscape; sisanya portrait. Slide tetap 1 slide = 1 halaman landscape
+// lewat aturan print CSS.
 export default function ExportPDFButton({
   targetId = "export-area",
   fileName = "laporan.pdf",
@@ -26,28 +29,53 @@ export default function ExportPDFButton({
     try {
       const area = document.getElementById(targetId);
       if (!area) {
-        // Cadangan terakhir: dialog cetak browser.
         window.print();
         return;
       }
-      const hasil = await eksporElemenKePdf({
-        area,
-        namaFile: fileName.toLowerCase().endsWith(".pdf") ? fileName : `${fileName}.pdf`,
-        judul: title,
-        orientasi: orientation,
-      });
+
+      // Cari tandanya: elemen yang minta kertas lebar, tabel lebar, atau
+      // konten dengan lebar minimum besar (mis. Gantt Time Schedule).
+      const butuhLebar =
+        orientation === "landscape" ||
+        (orientation === "auto" &&
+          Boolean(
+            area.querySelector('[data-butuh-lanskap="true"]') ||
+              Array.from(area.querySelectorAll("table")).some((t) => {
+                const r = t.getBoundingClientRect();
+                return r.width >= 640 || t.scrollWidth > t.clientWidth + 24;
+              }) ||
+              Array.from(area.querySelectorAll('[class*="min-w-"], [style*="min-width"]')).some((el) => {
+                const minW = parseFloat(getComputedStyle(el).minWidth);
+                return Number.isFinite(minW) && minW >= 700;
+              })
+          ));
+
+      const kelas = "cetak-landscape";
+      if (butuhLebar) document.body.classList.add(kelas);
+      else document.body.classList.remove(kelas);
+
+      // Bersihkan kelas orientasi setelah dialog cetak ditutup.
+      const bersihkan = () => {
+        document.body.classList.remove(kelas);
+        setPesan("");
+      };
+      window.addEventListener("afterprint", bersihkan, { once: true });
+
+      // Tunggu satu frame supaya aturan @page sudah terbaca browser.
+      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      window.print();
+
       setPesan(
-        hasil.orientasi === "landscape"
-          ? `PDF ${hasil.halaman} halaman (landscape).`
-          : `PDF ${hasil.halaman} halaman.`
+        `${fileName ? title : title} siap. Di dialog cetak pilih Tujuan: Simpan sebagai PDF.`
       );
-      setTimeout(() => setPesan(""), 6000);
+      setTimeout(() => {
+        document.body.classList.remove(kelas);
+        setPesan("");
+      }, 15000);
     } catch (err) {
       console.error("[export-pdf]", err);
-      setPesan(
-        `Export otomatis gagal: ${err?.message || "tidak diketahui"}. Membuka dialog cetak browser.`
-      );
-      setTimeout(() => window.print(), 400);
+      setPesan(`Gagal membuka dialog cetak: ${err?.message || "tidak diketahui"}.`);
+      setTimeout(() => setPesan(""), 6000);
     } finally {
       setIsExporting(false);
     }
@@ -64,7 +92,7 @@ export default function ExportPDFButton({
             ? "border-white/20 bg-white/10 text-stone-100 hover:bg-white/20"
             : "btn-outline text-gray-700 hover:bg-gray-100"
         }`}
-        title="Export halaman ini ke PDF (otomatis A4, orientasi menyesuaikan isi)"
+        title="Export halaman ini ke PDF: teks asli, A4, orientasi menyesuaikan isi. Pilih 'Simpan sebagai PDF' di dialog cetak."
       >
         {isExporting ? <span className="loading loading-spinner loading-xs" /> : <FileDown size={16} />}
         <span className="hidden md:inline">{isExporting ? "Menyiapkan..." : "Export PDF"}</span>
@@ -72,25 +100,13 @@ export default function ExportPDFButton({
       {pesan && (
         <p
           className={`mt-1 max-w-[260px] rounded-lg border px-2 py-1 text-[10px] leading-tight ${
-            pesan.startsWith("Export otomatis gagal")
+            pesan.startsWith("Gagal")
               ? "border-red-200 bg-red-50 text-red-700"
               : "border-green-200 bg-green-50 text-green-700"
           }`}
         >
           {pesan}
         </p>
-      )}
-      {isExporting && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-stone-900/40 backdrop-blur-sm"
-          data-html2canvas-ignore="true"
-        >
-          <div className="rounded-2xl bg-white px-6 py-5 text-center shadow-xl">
-            <span className="mx-auto mb-2 block h-7 w-7 animate-spin rounded-full border-2 border-stone-200 border-t-stone-800" />
-            <p className="text-sm font-semibold text-stone-800">Menyiapkan PDF...</p>
-            <p className="text-xs text-stone-500">Isi panjang dipotong otomatis per halaman A4.</p>
-          </div>
-        </div>
       )}
     </div>
   );

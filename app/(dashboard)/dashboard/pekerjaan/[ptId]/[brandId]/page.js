@@ -15,6 +15,8 @@ import DumpIdeas from "@/components/DumpIdeas";
 import BukuProyek from "@/components/BukuProyek";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
+import ImporData from "@/components/ImporData";
+import { buatTemplateDariBrand, simpanTemplate } from "@/lib/templateProyek";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
 import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList, normalisasiKategoriPekerjaan } from "@/lib/pekerjaanData";
@@ -48,6 +50,13 @@ export default function BrandPage() {
   // Undo di web: simpan data sebelum perubahan, tampilkan tombol urungkan.
   const [undoInfo, setUndoInfo] = useState(null);
   const undoTimer = useRef(null);
+  // Template proyek milik user + form "Simpan jadi template".
+  const [templateProyek, setTemplateProyek] = useState([]);
+  const [showTemplate, setShowTemplate] = useState(false);
+  const [namaTemplate, setNamaTemplate] = useState("");
+  const [sertakanVendor, setSertakanVendor] = useState(true);
+  const [sertakanKegiatan, setSertakanKegiatan] = useState(true);
+  const [pesanTemplate, setPesanTemplate] = useState("");
 
   const router = useRouter();
   const params = useParams();
@@ -84,6 +93,7 @@ export default function BrandPage() {
         if (data.fieldEvaluasiPekerjaanList) setFieldEvaluasiPekerjaanList(data.fieldEvaluasiPekerjaanList);
         if (data.fieldEvaluasiVendorList) setFieldEvaluasiVendorList(data.fieldEvaluasiVendorList);
         if (data.periodeEvaluasiPekerjaanList) setPeriodeEvaluasiPekerjaanList(data.periodeEvaluasiPekerjaanList);
+        setTemplateProyek(Array.isArray(data.templateProyek) ? data.templateProyek : []);
       } else {
         setPekerjaan([]);
       }
@@ -163,6 +173,73 @@ export default function BrandPage() {
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).map((k) => k.id === kegId ? { ...k, tanggalMulai: geserTanggal(k.tanggalMulai || k.tanggal, hari), tanggalSelesai: geserTanggal(k.tanggalSelesai || k.tanggal || k.tanggalMulai, hari), tanggal: geserTanggal(k.tanggal || k.tanggalMulai, hari), updatedAt: new Date().toISOString() } : k) } : b) } : p);
     await simpanKeFirestore(updated);
     tampilkanUndo(`Tanggal kegiatan digeser ${hari > 0 ? "+" : ""}${hari} hari.`, sebelum);
+  };
+
+  // Ubah tanggal mulai/selesai langsung dari Time Schedule (tarik batang).
+  const handleUbahTanggalKegiatan = async (kegId, { tanggalMulai, tanggalSelesai }) => {
+    if (!tanggalMulai || !tanggalSelesai) return;
+    const sebelum = pekerjaan;
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).map((k) => {
+      if (k.id !== kegId) return k;
+      const ubah = { ...k, tanggalMulai, tanggalSelesai, tanggal: tanggalMulai, updatedAt: new Date().toISOString() };
+      if (k.pembayaran && typeof k.pembayaran === "object") {
+        ubah.pembayaran = { ...k.pembayaran };
+        if (k.pembayaran.tanggalDp) ubah.pembayaran.tanggalDp = tanggalMulai;
+        if (k.pembayaran.tanggalPelunasan) ubah.pembayaran.tanggalPelunasan = tanggalSelesai;
+      }
+      return ubah;
+    }) } : b) } : p);
+    await simpanKeFirestore(updated);
+    tampilkanUndo(`Tanggal kegiatan diubah ke ${rentangPendek(tanggalMulai, tanggalSelesai)}.`, sebelum);
+  };
+
+  const rentangPendek = (mulai, selesai) => {
+    const fmt = (t) => {
+      if (!t) return "-";
+      const d = new Date(`${t}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return t;
+      return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+    };
+    return mulai === selesai ? fmt(mulai) : `${fmt(mulai)} – ${fmt(selesai)}`;
+  };
+
+  const handleSimpanTemplate = async () => {
+    if (!namaTemplate.trim()) {
+      setPesanTemplate("Nama template wajib diisi.");
+      return;
+    }
+    const baru = buatTemplateDariBrand({
+      nama: namaTemplate,
+      brand,
+      kategoriList: kategoriPekerjaanList,
+      sertakanVendor,
+      sertakanKegiatan,
+    });
+    const daftar = simpanTemplate(templateProyek, baru);
+    setTemplateProyek(daftar);
+    try {
+      if (ownerUid === user?.uid) {
+        await setDoc(doc(db, "users", ownerUid), { templateProyek: daftar }, { merge: true });
+      } else {
+        await simpanDataPekerjaan({ ownerUid, ptId, updates: { templateProyek: daftar } });
+      }
+      setPesanTemplate(`Template "${baru.nama}" tersimpan (${baru.jumlahVendor} vendor, ${baru.jumlahKegiatan} kegiatan).`);
+      setNamaTemplate("");
+      setShowTemplate(false);
+      setTimeout(() => setPesanTemplate(""), 5000);
+    } catch (err) {
+      setPesanTemplate(`Gagal menyimpan template: ${err?.message || "koneksi bermasalah"}`);
+    }
+  };
+
+  const handleImporData = async (jenis, items) => {
+    if (!items || items.length === 0) return;
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => {
+      if (b.id !== brandId) return b;
+      if (jenis === "vendor") return { ...b, vendorList: [...(b.vendorList || []), ...items] };
+      return { ...b, kegiatan: [...(b.kegiatan || []), ...items] };
+    }) } : p);
+    await simpanKeFirestore(updated);
   };
 
   const handleToggleStatusKegiatan = async (kegId) => {
@@ -323,6 +400,24 @@ export default function BrandPage() {
                 title={`${brand.nama} - ${activeTab}`}
               />
               {akses.canEdit && (
+                <ImporData
+                  jenisList={["kegiatan", "vendor"]}
+                  konteks={{ kategoriList: kategoriPekerjaanList, prioritasList, sumberList, vendorList, vendorKategoriList }}
+                  onImpor={handleImporData}
+                />
+              )}
+              {akses.canEdit && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm gap-1 text-stone-700"
+                  data-html2canvas-ignore="true"
+                  onClick={() => { setShowTemplate(true); setPesanTemplate(""); }}
+                  title="Simpan brand ini (kategori, vendor, kegiatan rutin) jadi template proyek"
+                >
+                  <BookOpen size={14} /> Simpan Template
+                </button>
+              )}
+              {akses.canEdit && (
                 <button className="btn btn-ghost btn-sm text-stone-400 hover:text-stone-800" onClick={() => { setEditNamaDraft(null); setEditMode(true); }} title="Edit Nama"><Pencil size={16} /></button>
               )}
               {akses.canEdit && (
@@ -331,6 +426,41 @@ export default function BrandPage() {
             </>
           }
         />
+      )}
+
+      {showTemplate && (
+        <div className="card mb-4 border border-stone-300 bg-white shadow-sm" data-html2canvas-ignore="true">
+          <div className="card-body p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-stone-800">Simpan jadi Template Proyek</p>
+                <p className="text-[11px] text-stone-500">Brand baru nanti bisa dibuat dari template ini. Isinya tetap bisa diedit dan dihapus.</p>
+              </div>
+              <button type="button" className="btn btn-ghost btn-xs text-stone-500" onClick={() => setShowTemplate(false)}>×</button>
+            </div>
+            <input
+              type="text"
+              className="input input-bordered input-sm mt-3 w-full max-w-md bg-white text-gray-800"
+              placeholder="Nama template (mis. Proyek Kontroling Produksi)"
+              value={namaTemplate}
+              onChange={(e) => setNamaTemplate(e.target.value)}
+              autoFocus
+            />
+            <div className="mt-2 flex flex-wrap gap-4 text-xs text-stone-700">
+              <label className="flex items-center gap-1.5"><input type="checkbox" className="checkbox checkbox-xs" checked={sertakanVendor} onChange={(e) => setSertakanVendor(e.target.checked)} /> Sertakan daftar vendor ({vendorList.length})</label>
+              <label className="flex items-center gap-1.5"><input type="checkbox" className="checkbox checkbox-xs" checked={sertakanKegiatan} onChange={(e) => setSertakanKegiatan(e.target.checked)} /> Sertakan kegiatan rutin ({(brand.kegiatan || []).length})</label>
+            </div>
+            <p className="mt-2 text-[11px] text-stone-500">Kegiatan disimpan sebagai urutan hari dari awal proyek, jadi tanggalnya menyesuaikan saat dipakai di brand baru.</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleSimpanTemplate}>Simpan Template</button>
+              <button type="button" className="btn btn-ghost btn-sm text-stone-600" onClick={() => setShowTemplate(false)}>Batal</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pesanTemplate && (
+        <div className="alert alert-info mb-4 py-2 text-xs" data-html2canvas-ignore="true">{pesanTemplate}</div>
       )}
 
       {confirmHapusBrand && (
@@ -384,6 +514,7 @@ export default function BrandPage() {
             onDeleteKegiatan={handleHapusKegiatan}
             onToggleStatusKegiatan={handleToggleStatusKegiatan}
             onGeserKegiatan={handleGeserKegiatan}
+            onUbahTanggalKegiatan={handleUbahTanggalKegiatan}
             vendorList={vendorList}
             onBukaVendor={(id) => { setActiveTab("vendor"); setSelectedVendorId(id); }}
             prioritasList={prioritasList} 

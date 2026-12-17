@@ -93,6 +93,8 @@ export default function Sidebar({ menus: menusProp, collapsed, setCollapsed, onC
         return <BookMarked {...iconProps} />;
       case "bisnis":
         return <Building {...iconProps} />;
+      case "portofolio":
+        return <Briefcase {...iconProps} />;
       default:
         return <BookOpen {...iconProps} />;
     }

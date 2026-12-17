@@ -1,31 +1,39 @@
-/* app/print.css */
+/* app/print.css
+   Aturan cetak untuk Export PDF (teks asli lewat dialog cetak browser).
+   Hasilnya teks tajam dan bisa dicari, bukan gambar. */
+
+/* Hanya untuk layar: informasi khusus PDF disembunyikan. */
+.pdf-tampil {
+  display: none;
+}
+
 @media print {
-  /* Sembunyikan elemen yang ada atribut ignore (Sidebar, Navbar, Tombol) */
+  /* Sembunyikan elemen yang memang bukan isi dokumen (tombol, tab, filter). */
   [data-html2canvas-ignore="true"] {
     display: none !important;
   }
 
-  /* Sembunyikan navigasi utama */
-  nav, aside, header, footer, .sidebar, .navbar {
+  /* Sembunyikan navigasi utama. */
+  nav, aside, header, footer, .sidebar, .navbar, .breadcrumbs {
     display: none !important;
   }
 
-  /* Kotak evaluasi yang sengaja disembunyikan benar-benar hilang dari cetakan,
-     bukan sekadar diredupkan. */
+  /* Kotak evaluasi yang sengaja disembunyikan benar-benar hilang dari cetakan. */
   .sembunyi-cetak {
     display: none !important;
   }
 
-  /* Background putih bersih */
+  /* Background putih bersih, tinggi mengikuti isi. */
   body, html {
     background-color: white !important;
     margin: 0 !important;
     padding: 0 !important;
     height: auto !important;
+    max-height: none !important;
     overflow: visible !important;
   }
 
-  /* Area konten jadi lebar penuh dan tidak dibatasi tinggi layar */
+  /* Area konten jadi lebar penuh dan tidak dibatasi tinggi layar. */
   main, #export-area {
     width: 100% !important;
     max-width: none !important;
@@ -36,43 +44,89 @@
     padding: 0 !important;
   }
 
-  /* Semua kotak ber-scroll dibuka supaya isinya ikut tercetak */
+  /* Semua kotak ber-scroll dibuka supaya isinya ikut tercetak. */
   .overflow-hidden,
   .overflow-y-auto,
   .overflow-x-auto,
   .overflow-auto {
     overflow: visible !important;
     max-height: none !important;
+    height: auto !important;
   }
 
-  /* KUNCI ANTI-KEPOTONG: Cegah kotak/card terbelah di tengah halaman */
-  .card, .alert, details, table {
+  /* Time Schedule: yang dicetak selalu tampilan grafik (bukan kartu HP). */
+  .pdf-timeschedule-desktop {
+    display: block !important;
+  }
+  .pdf-timeschedule-mobile {
+    display: none !important;
+  }
+  .ts-min-lebar {
+    min-width: 1000px !important;
+  }
+
+  /* Informasi periode + filter khusus PDF. */
+  .pdf-tampil {
+    display: block !important;
+  }
+
+  /* Kartu, alert, detail, dan baris tabel tidak boleh terbelah dua halaman. */
+  .card, .alert, details {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
-    margin-bottom: 1rem !important;
-    border: 1px solid #e5e7eb !important;
     box-shadow: none !important;
   }
+  tr, li {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  h1, h2, h3, h4, h5, .card-title {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
 
-  /* Tabel (mis. daftar vendor) harus utuh, tidak terpotong scroll horizontal */
-  table.table {
+  /* Tabel: header berulang tiap halaman, lebar penuh, teks membungkus. */
+  table {
     width: 100% !important;
-    font-size: 9pt !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+  }
+  thead {
+    display: table-header-group !important;
+  }
+  tfoot {
+    display: table-footer-group !important;
+  }
+  table.table {
+    font-size: 8.5pt !important;
   }
   table.table th,
   table.table td {
     padding: 4px 6px !important;
     white-space: normal !important;
+    overflow-wrap: anywhere !important;
   }
 
-  /* Pastikan warna tercetak jelas */
+  /* Teks yang di layar terpotong "..." ditampilkan utuh di kertas. */
+  .truncate {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+
+  /* Warna latar ikut tercetak (grafik, badge, kalender). */
   * {
-    color: black !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  /* Slide: satu slide = satu halaman A4 landscape, sama seperti hasil PDF */
+  /* Elemen yang membutuhkan kertas lebar (Time Schedule). */
+  body.cetak-landscape #export-area,
+  body.cetak-landscape #export-area-konten {
+    page: lanskap;
+  }
+
+  /* Slide: satu slide = satu halaman A4 landscape, sama seperti pratinjau. */
   [data-halaman-slide] {
     width: 100% !important;
     border: 0 !important;
@@ -80,26 +134,24 @@
     break-after: page !important;
     page-break-after: always !important;
     break-inside: avoid !important;
+    page: slide;
   }
   [data-halaman-slide]:last-child {
     break-after: auto !important;
     page-break-after: auto !important;
   }
 
-  /* Halaman cetak selalu kertas A4 asli supaya hasil Ctrl+P sama dengan hasil
-     Export PDF: tidak ada konten yang terpotong ke samping. */
+  /* Default kertas A4 portrait; landscape dipakai saat konten butuh lebar. */
   @page {
     size: A4 portrait;
     margin: 10mm;
   }
-
-  /* Slide tetap A4 landscape (satu slide satu halaman), sama seperti PDF-nya. */
+  @page lanskap {
+    size: A4 landscape;
+    margin: 8mm;
+  }
   @page slide {
     size: A4 landscape;
     margin: 0;
-  }
-
-  [data-halaman-slide] {
-    page: slide;
   }
 }
