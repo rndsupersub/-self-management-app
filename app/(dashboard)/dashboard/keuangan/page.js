@@ -68,18 +68,24 @@ export default function KeuanganPage() {
             kunciDibuat: data.keuanganRutinDibuat || [],
           });
           hasilFinal = hasil;
-          if (hasil.jumlah > 0) {
+          if (hasil.berubah) {
+            // Key tanggal yang jadi kosong (mis. setelah duplikat dirapikan)
+            // harus dihapus eksplisit karena merge tidak menghapus field.
+            const payload = { ...hasil.keuanganTransaksi };
+            Object.keys(data.keuanganTransaksi || {}).forEach((tanggal) => {
+              if (!(tanggal in payload)) payload[tanggal] = deleteField();
+            });
             tx.set(
               docRef,
               {
-                keuanganTransaksi: hasil.keuanganTransaksi,
+                keuanganTransaksi: payload,
                 keuanganRutinDibuat: hasil.kunciDibuat,
               },
               { merge: true }
             );
           }
         });
-        if (hasilFinal?.jumlah > 0) setKeuanganTransaksi(hasilFinal.keuanganTransaksi);
+        if (hasilFinal?.berubah) setKeuanganTransaksi(hasilFinal.keuanganTransaksi);
       } catch (err) {
         console.error("[keuangan] gagal membuat transaksi rutin:", err);
       }
@@ -265,13 +271,13 @@ export default function KeuanganPage() {
         }
       />
 
-      <div className="tabs tabs-boxed bg-white shadow border border-gray-200 mb-4 p-1 w-fit flex-wrap" data-html2canvas-ignore="true">
-        <button className={`tab ${activeTab === "dashboard" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("dashboard")}><BarChart3 size={14} className="mr-1"/> Dashboard</button>
-        <button className={`tab ${activeTab === "transaksi" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("transaksi")}><Pencil size={14} className="mr-1"/> Input Transaksi</button>
-        <button className={`tab ${activeTab === "dompet" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("dompet")}><Wallet size={14} className="mr-1"/> Kelola Dompet</button>
-        <button className={`tab ${activeTab === "goals" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("goals")}><Target size={14} className="mr-1"/> Kelola Goals</button>
-        <button className={`tab ${activeTab === "riwayat" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("riwayat")}><History size={14} className="mr-1"/> Riwayat</button>
-        <button className={`tab ${activeTab === "setting" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("setting")}><Settings size={14} className="mr-1"/> Setting</button>
+      <div className="tabs tabs-boxed bg-white border border-stone-200 mb-4 p-1 w-full sm:w-fit flex-nowrap overflow-x-auto" data-html2canvas-ignore="true">
+        <button className={`tab whitespace-nowrap ${activeTab === "dashboard" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("dashboard")}><BarChart3 size={14} className="mr-1"/> Dashboard</button>
+        <button className={`tab whitespace-nowrap ${activeTab === "transaksi" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("transaksi")}><Pencil size={14} className="mr-1"/> Input Transaksi</button>
+        <button className={`tab whitespace-nowrap ${activeTab === "dompet" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("dompet")}><Wallet size={14} className="mr-1"/> Kelola Dompet</button>
+        <button className={`tab whitespace-nowrap ${activeTab === "goals" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("goals")}><Target size={14} className="mr-1"/> Kelola Goals</button>
+        <button className={`tab whitespace-nowrap ${activeTab === "riwayat" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("riwayat")}><History size={14} className="mr-1"/> Riwayat</button>
+        <button className={`tab whitespace-nowrap ${activeTab === "setting" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("setting")}><Settings size={14} className="mr-1"/> Setting</button>
       </div>
 
       {simpanError && (

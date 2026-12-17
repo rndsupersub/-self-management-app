@@ -8,6 +8,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/lib/defaultData";
+import { Menu, LogOut } from "lucide-react";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import Sidebar from "@/components/Sidebar";
@@ -197,48 +198,64 @@ export default function ActivityPage() {
   const isBisnisMain = slug.length === 1 && slug[0] === "bisnis";
 
   return (
-    <div className="h-screen flex flex-col bg-base-200">
-      <div className="navbar bg-base-100 shadow px-2 md:px-4 flex-wrap gap-2">
-        <div className="flex-1 flex items-center gap-1">
+    <div className="h-screen flex flex-col">
+      <header
+        className="sticky top-0 z-30 border-b border-stone-200/70 bg-white/90 backdrop-blur-md"
+        data-html2canvas-ignore="true"
+      >
+        <div className="flex items-center gap-2 px-3 py-2 md:px-5">
           <button
-            className="btn btn-ghost btn-sm md:hidden"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-stone-600 transition hover:bg-stone-100 md:hidden"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Buka menu"
           >
-            ☰
+            <Menu size={19} />
           </button>
-          <h1 className="text-lg md:text-xl font-bold">🌙 Self Management</h1>
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-[11px] font-semibold tracking-tight text-white">
+              SM
+            </span>
+            <h1 className="hidden truncate text-sm font-semibold tracking-tight text-stone-900 sm:block">
+              Self Management
+            </h1>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="hidden rounded-lg bg-stone-100 px-2.5 py-1.5 text-[11px] font-medium text-stone-500 md:block">
+              {today}
+            </span>
+            <button
+              className="grid h-9 w-9 place-items-center rounded-lg text-stone-500 transition hover:bg-rose-50 hover:text-rose-600"
+              onClick={handleLogout}
+              title="Logout"
+              aria-label="Logout"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
         </div>
-        <div className="flex gap-2 items-center flex-wrap justify-end">
-          <span className="text-xs md:text-sm font-mono hidden md:block">{today}</span>
-          <button className="btn btn-ghost btn-sm" onClick={handleLogout}>
-            Logout
-          </button>
-        </div>
-      </div>
+      </header>
 
       <div className="flex-1 flex overflow-hidden">
         {/* Mobile Sidebar Drawer */}
         {mobileSidebarOpen && (
           <>
             <div
-              className="fixed inset-0 bg-black/50 z-40 md:hidden"
+              className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm z-40 md:hidden"
               onClick={() => setMobileSidebarOpen(false)}
             />
-            <div className="fixed inset-y-0 left-0 z-50 w-72 bg-base-100 shadow-xl md:hidden overflow-y-auto">
-              <div className="p-4 border-b border-base-200 flex justify-between items-center sticky top-0 bg-base-100 z-10">
-                <h2 className="font-bold text-gray-800">🌙 Menu</h2>
-                <button className="btn btn-ghost btn-sm" onClick={() => setMobileSidebarOpen(false)}>
-                  ✕
-                </button>
-              </div>
-              <Sidebar menus={menus} collapsed={false} setCollapsed={() => {}} />
+            <div className="fixed inset-y-0 left-0 z-50 w-72 bg-white shadow-xl md:hidden overflow-y-auto">
+              <Sidebar
+                menus={menus}
+                collapsed={false}
+                setCollapsed={() => {}}
+                onCloseMobile={() => setMobileSidebarOpen(false)}
+              />
             </div>
           </>
         )}
 
         {/* Desktop Sidebar */}
-        <div className={`hidden md:block ${sidebarCollapsed ? "w-12" : "w-64"} transition-all duration-300 bg-base-100`}>
+        <div className={`hidden md:block ${sidebarCollapsed ? "w-[74px]" : "w-64"} transition-all duration-300 border-r border-stone-200/70 bg-white/60`}>
           <Sidebar
             menus={menus}
             collapsed={sidebarCollapsed}
@@ -246,7 +263,7 @@ export default function ActivityPage() {
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 md:p-6">
+        <div className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-4 md:p-6">
           {isCustomMenu && (
             <MenuCustomDetail
               customMenu={customMenu}

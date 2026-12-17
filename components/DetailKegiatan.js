@@ -13,7 +13,7 @@ import {
   normalisasiKategoriKegiatanList,
   normalisasiKategoriKegiatanId,
 } from "@/lib/pekerjaanData";
-import { Settings, X, Pencil, Trash2, Plus, Check, Save, Info } from "lucide-react";
+import { Settings, X, Pencil, Trash2, Plus, Check, CheckCircle2, Save, Info } from "lucide-react";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import {
   vendorEfektifKegiatan,
@@ -919,30 +919,60 @@ export default function DetailKegiatan({
             </div>
 
             {!editBayar && pembayaran && (
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div className={`rounded border px-3 py-2 ${pembayaran.dpLunas ? "border-green-300 bg-green-50" : "border-stone-200 bg-stone-50"}`}>
-                  <p className="font-semibold text-gray-700">
-                    DP {pembayaran.dpPersen}% · {formatRupiah(pembayaran.dpNominal)}
-                  </p>
-                  <p className="text-gray-500 mt-0.5">
-                    {pembayaran.dpLunas
-                      ? `✅ Sudah dibayar${pembayaran.tanggalBayarDp ? ` ${formatRentang(pembayaran.tanggalBayarDp, pembayaran.tanggalBayarDp, "pendek")}` : ""}`
-                      : `⏳ Belum dibayar${pembayaran.tanggalDp ? ` · rencana ${formatRentang(pembayaran.tanggalDp, pembayaran.tanggalDp, "pendek")}` : ""}`}
-                  </p>
-                </div>
-                <div className={`rounded border px-3 py-2 ${pembayaran.pelunasanLunas ? "border-green-300 bg-green-50" : "border-stone-200 bg-stone-50"}`}>
-                  <p className="font-semibold text-gray-700">
-                    Pelunasan · {formatRupiah(pembayaran.pelunasanNominal)}
-                  </p>
-                  <p className="text-gray-500 mt-0.5">
-                    {pembayaran.pelunasanLunas
-                      ? `✅ Sudah dibayar${pembayaran.tanggalBayarPelunasan ? ` ${formatRentang(pembayaran.tanggalBayarPelunasan, pembayaran.tanggalBayarPelunasan, "pendek")}` : ""}`
-                      : `⏳ Belum dibayar${pembayaran.tanggalPelunasan ? ` · rencana ${formatRentang(pembayaran.tanggalPelunasan, pembayaran.tanggalPelunasan, "pendek")}` : ""}`}
-                  </p>
-                </div>
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                {[
+                  {
+                    kunci: "dp",
+                    judul: `DP ${pembayaran.dpPersen}%`,
+                    nominal: pembayaran.dpNominal,
+                    lunas: pembayaran.dpLunas,
+                    rencana: pembayaran.tanggalDp,
+                  },
+                  {
+                    kunci: "pelunasan",
+                    judul: "Pelunasan",
+                    nominal: pembayaran.pelunasanNominal,
+                    lunas: pembayaran.pelunasanLunas,
+                    rencana: pembayaran.tanggalPelunasan,
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.kunci}
+                    className={`rounded-xl border px-3.5 py-3 transition ${
+                      item.lunas
+                        ? "border-emerald-200 bg-emerald-50/70"
+                        : "border-stone-200 bg-stone-50/70"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
+                          {item.judul}
+                        </p>
+                        <p className={`mt-0.5 text-sm font-semibold ${item.lunas ? "text-emerald-900" : "text-stone-900"}`}>
+                          {formatRupiah(item.nominal)}
+                        </p>
+                      </div>
+                      {item.lunas ? (
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white" title="Lunas">
+                          <CheckCircle2 size={14} />
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[10px] font-medium text-stone-500">
+                          Belum dibayar
+                        </span>
+                      )}
+                    </div>
+                    {!item.lunas && item.rencana ? (
+                      <p className="mt-2 text-[11px] text-stone-500">
+                        Rencana {formatRentang(item.rencana, item.rencana, "pendek")}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
                 {(pembayaran.rekening.jenis || pembayaran.rekening.nomor || pembayaran.rekening.nama) && (
-                  <div className="sm:col-span-2 rounded border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-gray-600">
-                    🏦 Rekening: <strong>{pembayaran.rekening.jenis || "-"}</strong> · {pembayaran.rekening.nomor || "-"} · {pembayaran.rekening.nama || "-"}
+                  <div className="sm:col-span-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-600">
+                    Rekening: <strong className="text-stone-800">{pembayaran.rekening.jenis || "-"}</strong> · {pembayaran.rekening.nomor || "-"} · {pembayaran.rekening.nama || "-"}
                   </div>
                 )}
               </div>

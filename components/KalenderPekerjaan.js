@@ -794,8 +794,8 @@ export default function KalenderPekerjaan({
                   if (isSelected) boxClass = "bg-stone-200 text-stone-900 border-2 border-stone-800 font-bold ring-1 ring-stone-300";
 
                   return (
-                    <button key={item.date} className={`rounded border ${boxClass} relative transition text-left p-1 min-h-[100px] flex flex-col`} onClick={() => handleDateClick(item.date)} title={holiday || ""}>
-                      <span className="text-xs font-semibold mb-1">{item.day}</span>
+                    <button key={item.date} className={`rounded border ${boxClass} relative transition text-left p-0.5 sm:p-1 min-h-[76px] sm:min-h-[100px] flex flex-col`} onClick={() => handleDateClick(item.date)} title={holiday || ""}>
+                      <span className="text-[10px] sm:text-xs font-semibold mb-0.5 sm:mb-1">{item.day}</span>
                       <div className="space-y-0.5 flex-1 overflow-hidden">
                         {kegiatanHariIni.slice(0, 3).map((k) => {
                           const { mulai, selesai } = rentangTampilKegiatan(k);
@@ -920,6 +920,8 @@ export default function KalenderPekerjaan({
                         ? cariSaranVendorKegiatanSemua({ kegiatan: k, vendorList, kategoriNama: kategoriData?.label || "" }).filter((s) => s.kuat)
                         : [];
                       const saran = saranList[0] || null;
+                      const penandaList = k.penanda || [];
+                      const kegiatanBayar = adalahKegiatanPembayaran(k);
                       
                       return (
                         <div key={k.id} className="flex items-center group py-1 hover:bg-gray-50 rounded">
@@ -973,7 +975,7 @@ export default function KalenderPekerjaan({
                             </div>
                           </div>
 
-                          <div className="flex-1 relative h-10 bg-gray-50/50 border-l border-gray-200">
+                          <div className={`flex-1 relative bg-gray-50/50 border-l border-gray-200 ${penandaList.length > 0 ? "h-12" : "h-10"}`}>
                             <div className="absolute inset-0 flex pointer-events-none">
                               {timeScheduleData.columns.map((col, i) => (
                                 <div key={i} className="border-r border-gray-200 border-dashed h-full" style={{ width: `${(col.days / timeScheduleData.totalDays) * 100}%` }} />
@@ -982,7 +984,7 @@ export default function KalenderPekerjaan({
                             
                             {k.punyaBar && (
                             <div 
-                              className={`absolute top-1 bottom-1 rounded shadow-sm text-[10px] text-white flex items-center px-1.5 truncate z-10 ${style.isCustom ? '' : style.bg} ${canEdit && onGeserKegiatan ? "cursor-grab active:cursor-grabbing" : ""}`}
+                              className={`absolute rounded text-[10px] text-white flex items-center z-10 ${penandaList.length > 0 ? "top-1/2 -translate-y-1/2 h-2.5 opacity-70" : "top-1 bottom-1 px-1.5 truncate shadow-sm"} ${style.isCustom ? '' : style.bg} ${canEdit && onGeserKegiatan ? "cursor-grab active:cursor-grabbing" : ""}`}
                               style={{ 
                                 left: `${k.leftPct}%`, 
                                 width: `${k.widthPct}%`,
@@ -1006,21 +1008,24 @@ export default function KalenderPekerjaan({
                                 if (hari !== 0) onGeserKegiatan(k.id, hari);
                               }}
                             >
-                              {adalahKegiatanPembayaran(k) ? "💳 " : ""}{k.judul}
+                              {penandaList.length === 0 ? <>{kegiatanBayar ? "💳 " : ""}{k.judul}</> : null}
                             </div>
                             )}
-                            {k.penanda?.map((j, idx) => (
+                            {penandaList.map((j, idx) => {
+                              const posisi = j.leftPct < 8 ? "0%" : j.leftPct > 92 ? "-100%" : "-50%";
+                              const lane = j.jenis === "dp" ? "top-0.5" : "bottom-0.5";
+                              return (
                               <div
                                 key={`${j.jenis}-${j.tanggal}-${idx}`}
-                                className="absolute top-0 bottom-0 flex items-center z-20 pointer-events-none -translate-x-1/2"
-                                style={{ left: `${j.leftPct}%` }}
-                                title={`${j.label}${k.judul ? ` · ${k.judul}` : ""} (${j.tanggal})${j.lunas ? " ✅" : ""}`}
+                                className={`absolute ${lane} flex items-center z-20 pointer-events-none`}
+                                style={{ left: `${j.leftPct}%`, transform: `translateX(${posisi})` }}
+                                title={`${j.label}${k.judul ? ` · ${k.judul}` : ""} (${j.tanggal})${j.lunas ? " · sudah dibayar" : ""}`}
                               >
-                                <span className={`rounded border px-1 py-0.5 text-[9px] font-semibold shadow-sm ${j.lunas ? "border-green-300 bg-green-50 text-green-700" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
-                                  {j.lunas ? "✅" : "💳"} {j.singkat}
+                                <span className={`whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[9px] font-semibold shadow-sm ${j.lunas ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+                                  {j.lunas ? "✓ " : ""}{j.singkat}
                                 </span>
                               </div>
-                            ))}
+                            )})}
                           </div>
                         </div>
                       );
@@ -1257,7 +1262,7 @@ export default function KalenderPekerjaan({
                 </select>
                 <p className="text-[10px] text-gray-500 mt-1">Pilih <strong>R&amp;D</strong> untuk riset &amp; pengembangan, <strong>Belum ada yang mengerjakan</strong> kalau PIC menyusul, atau <strong>Produksi sendiri</strong> kalau dikerjakan tanpa vendor. Pilih vendor untuk mengunci manual; otomatis memakai nama &amp; log kunjungan.</p>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs font-semibold text-gray-600 mb-1 block">Prioritas</label>
                   <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.prioritas} onChange={(e) => setFormData({ ...formData, prioritas: e.target.value })}>

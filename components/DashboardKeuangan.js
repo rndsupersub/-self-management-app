@@ -185,12 +185,12 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
                 </button>
               </div>
             </div>
-            <div className="tabs tabs-boxed bg-base-200 p-1 w-fit flex-wrap">
+            <div className="tabs tabs-boxed bg-base-200 p-1 max-w-full overflow-x-auto flex-nowrap">
               {MODE_PERIODE_DASHBOARD.map((m) => (
                 <button
                   key={m.kunci}
                   type="button"
-                  className={`tab tab-xs ${modePeriode === m.kunci ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`}
+                  className={`tab tab-xs whitespace-nowrap ${modePeriode === m.kunci ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`}
                   onClick={() => setModePeriode(m.kunci)}
                 >
                   {m.label}
@@ -261,7 +261,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-3">
           <p className="text-xs text-gray-500 mb-2">Arus uang {labelKartu} · {rentang.label}</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs [&>div]:min-w-0 [&>div]:break-words">
             <div className="rounded border border-green-200 bg-green-50 p-2">
               <p className="text-green-700">Uang Masuk</p>
               <p className="font-bold text-green-800">{formatRupiah(periode.total.masuk)}</p>
@@ -286,7 +286,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-1"><HeartPulse size={16}/> Rincian Health Score</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 [&>div]:min-w-0">
             <div className="bg-stone-100 rounded p-2 border border-stone-200"><p className="text-xs text-gray-600 flex items-center gap-1"><Wallet size={12}/> Budget</p><p className="text-base font-bold text-stone-700">{healthScore.breakdown.budgetScore} / 40</p></div>
             <div className="bg-stone-100 rounded p-2 border border-stone-200"><p className="text-xs text-gray-600 flex items-center gap-1"><Target size={12}/> Goals</p><p className="text-base font-bold text-stone-800">{healthScore.breakdown.goalsScore} / 30</p></div>
             <div className="bg-green-50 rounded p-2 border border-green-200"><p className="text-xs text-gray-600 flex items-center gap-1"><Landmark size={12}/> Tabungan</p><p className="text-base font-bold text-green-700">{healthScore.breakdown.tabunganScore} / 20</p></div>

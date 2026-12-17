@@ -411,27 +411,24 @@ export default function Dashboard() {
   return (
     <div className="w-full max-w-6xl mx-auto space-y-6 pb-10">
       {/* HERO / RINGKASAN HARI INI */}
-      <section className="relative overflow-hidden rounded-2xl border border-stone-800 bg-stone-900 px-6 py-7 text-white shadow-xl shadow-stone-900/10 md:px-8 md:py-8">
-        <div className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full bg-white/5 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/3 h-56 w-56 rounded-full bg-white/[0.04] blur-3xl" />
-
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-2xl border border-stone-200 bg-white px-5 py-5 shadow-sm md:px-7 md:py-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-stone-400">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">
               Dashboard
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">
-              {sapaan} 👋
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-900 md:text-[28px]">
+              {sapaan}
             </h1>
-            <p className="mt-1 text-sm text-stone-300">
+            <p className="mt-1 text-sm text-stone-500">
               {namaHari(selectedDate)}, {tanggalPanjang}
-              <span className="mx-2 text-stone-600">•</span>
+              <span className="mx-2 text-stone-300">•</span>
               {infoHari.labelHari}
             </p>
 
             {Object.keys(jadwalOverride[selectedDate] || {}).length > 0 && (
-              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-[11px] font-medium text-amber-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-medium text-amber-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Ada jadwal yang dipindah
               </span>
             )}
@@ -442,7 +439,6 @@ export default function Dashboard() {
               targetId="export-area"
               fileName={`Dashboard_${today}.pdf`}
               title="Dashboard Self Management"
-              variant="light"
             />
           </div>
         </div>

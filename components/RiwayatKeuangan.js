@@ -285,13 +285,13 @@ export default function RiwayatKeuangan({
               <History size={16} /> Riwayat Keuangan
             </h3>
             <div
-              className="tabs tabs-boxed bg-base-200 p-1 w-fit flex-wrap"
+              className="tabs tabs-boxed bg-base-200 p-1 max-w-full overflow-x-auto flex-nowrap"
               data-html2canvas-ignore="true"
             >
               {PERIODE_RIWAYAT.map((p) => (
                 <button
                   key={p.kunci}
-                  className={`tab tab-xs ${
+                  className={`tab tab-xs whitespace-nowrap ${
                     kunci === p.kunci
                       ? "tab-active bg-stone-800 text-white font-semibold"
                       : "text-gray-600"

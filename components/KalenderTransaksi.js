@@ -137,7 +137,13 @@ export default function KalenderTransaksi({
     const walletId = formData.dompet;
     const sekarang = new Date().toISOString();
     const trx = { jenis: formData.jenis, kategoriId: formData.kategori, nominal, metode: formData.metode, catatan: formData.catatan, walletId, updatedAt: sekarang };
-    if (editingId) trx.id = editingId;
+    if (editingId) {
+      trx.id = editingId;
+      // Transaksi otomatis yang nominalnya diubah manual tidak ditimpa lagi
+      // saat sumber pemasukannya diedit.
+      const trxLama = (keuanganTransaksi?.[editingTanggal || selectedDate] || []).find((t) => t.id === editingId);
+      if (trxLama?.otomatis) trx.dieditManual = true;
+    }
     else { trx.id = generateId("trx"); trx.createdAt = sekarang; }
 
     setMenyimpan(true);
@@ -311,7 +317,7 @@ export default function KalenderTransaksi({
               <p className="text-xs font-semibold text-stone-700 flex items-center gap-1">{editingId ? <><Pencil size={14}/> Edit Transaksi</> : <><Plus size={14}/> Tambah Transaksi</>}</p>
               <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">Jenis</label>
-                <div className="grid grid-cols-4 gap-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
                   {jenisList.map((j) => (
                     <button key={j.id} className={`btn btn-xs ${formData.jenis === j.id ? "btn-primary" : "btn-outline"}`} onClick={() => gantiJenis(j.id)}>{j.icon} {j.label}</button>
                   ))}

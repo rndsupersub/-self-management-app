@@ -11,18 +11,18 @@ export default function PageHeader({
 }) {
   return (
     <div
-      className={`mb-6 flex flex-wrap items-center justify-between gap-3 ${className}`}
+      className={`mb-5 flex flex-wrap items-center justify-between gap-3 ${className}`}
       data-html2canvas-ignore={ignore ? "true" : undefined}
     >
       <div className="flex min-w-0 items-center gap-3">
         {Icon ? (
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-stone-200 bg-white text-stone-700 shadow-sm">
-            <Icon size={20} strokeWidth={1.8} />
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-stone-200 bg-white text-stone-700">
+            <Icon size={19} strokeWidth={1.8} />
           </span>
         ) : null}
         <div className="min-w-0">
           <h1
-            className="truncate text-xl font-semibold tracking-tight text-stone-900 md:text-[22px]"
+            className="truncate text-lg font-semibold tracking-tight text-stone-900 md:text-xl"
             title={typeof title === "string" ? title : undefined}
           >
             {title}

@@ -11,42 +11,42 @@
   prefersdark: false;
   color-scheme: light;
 
-  /* Base — kertas hangat & tinta netral */
+  /* Base — kertas netral hangat */
   --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(96.7% 0.003 60);
-  --color-base-300: oklch(92.3% 0.006 55);
-  --color-base-content: oklch(21.6% 0.006 56);
+  --color-base-200: oklch(97.4% 0.002 80);
+  --color-base-300: oklch(92.8% 0.004 80);
+  --color-base-content: oklch(24% 0.006 60);
 
-  /* Primary — charcoal (bukan ungu) */
-  --color-primary: oklch(27% 0.006 55);
+  /* Primary — charcoal */
+  --color-primary: oklch(26% 0.006 60);
   --color-primary-content: oklch(99% 0 0);
 
   /* Secondary — warm slate */
-  --color-secondary: oklch(44.4% 0.011 74);
+  --color-secondary: oklch(46% 0.01 70);
   --color-secondary-content: oklch(99% 0 0);
 
   /* Accent — pasir lembut */
-  --color-accent: oklch(78% 0.04 80);
-  --color-accent-content: oklch(25% 0.01 60);
+  --color-accent: oklch(82% 0.03 82);
+  --color-accent-content: oklch(26% 0.01 60);
 
   /* Neutral — deep stone */
-  --color-neutral: oklch(27% 0.006 55);
-  --color-neutral-content: oklch(98% 0.002 60);
+  --color-neutral: oklch(26% 0.006 60);
+  --color-neutral-content: oklch(98% 0 0);
 
-  /* Semantic — tetap jelas, tapi tidak menyala */
-  --color-info: oklch(55% 0.035 250);
+  /* Semantic — jelas tapi tenang */
+  --color-info: oklch(55% 0.04 245);
   --color-info-content: oklch(100% 0 0);
-  --color-success: oklch(56% 0.1 155);
+  --color-success: oklch(54% 0.1 155);
   --color-success-content: oklch(100% 0 0);
-  --color-warning: oklch(74% 0.12 75);
-  --color-warning-content: oklch(25% 0.03 70);
+  --color-warning: oklch(76% 0.11 78);
+  --color-warning-content: oklch(27% 0.03 70);
   --color-error: oklch(55% 0.16 25);
   --color-error-content: oklch(100% 0 0);
 
   /* Radius konsisten */
   --radius-selector: 0.5rem;
-  --radius-field: 0.75rem;
-  --radius-box: 1rem;
+  --radius-field: 0.65rem;
+  --radius-box: 0.9rem;
 
   /* Size */
   --size-selector: 0.25rem;
@@ -65,27 +65,37 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+html,
 body {
-  background-color: #f5f4f1;
-  background-image:
-    radial-gradient(1000px 480px at 6% -14%, rgba(120, 113, 108, 0.10), transparent 62%),
-    radial-gradient(820px 400px at 100% -4%, rgba(168, 162, 158, 0.11), transparent 58%);
-  background-attachment: fixed;
+  max-width: 100%;
+}
+
+body {
+  background-color: #f6f5f2;
   color: var(--color-base-content);
   font-family: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.015em;
 }
 
 /* Scrollbar tipis biar halaman terasa lebih rapi */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(120, 113, 108, 0.45) transparent;
+  scrollbar-color: rgba(120, 113, 108, 0.4) transparent;
 }
 
 ::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -93,18 +103,17 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(120, 113, 108, 0.35);
+  background: rgba(120, 113, 108, 0.3);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(87, 83, 78, 0.55);
+  background: rgba(87, 83, 78, 0.5);
   background-clip: content-box;
 }
 
-/* Transisi halus buat elemen interaktif, tanpa ganggu animasi lain */
 button,
 input,
 select,
@@ -114,8 +123,8 @@ a {
 }
 
 ::selection {
-  background: rgba(120, 113, 108, 0.2);
-  color: oklch(21.6% 0.006 56);
+  background: rgba(120, 113, 108, 0.18);
+  color: oklch(24% 0.006 60);
 }
 
 /* Kontrol native (checkbox, radio, range) ikut warna tema, bukan biru browser. */
@@ -132,37 +141,38 @@ progress {
 @layer components {
   .card {
     border: 1px solid var(--color-stone-200);
-    border-radius: 1rem;
+    border-radius: 0.9rem;
     box-shadow: 0 1px 2px rgb(28 25 23 / 0.03);
   }
 
   .btn {
-    border-radius: 0.75rem;
+    border-radius: 0.6rem;
     font-weight: 600;
     letter-spacing: -0.01em;
+    box-shadow: none;
   }
 
   .input,
   .select,
   .textarea {
-    border-radius: 0.75rem;
+    border-radius: 0.6rem;
   }
 
   .tab {
-    border-radius: 0.625rem;
+    border-radius: 0.5rem;
   }
 
   .modal-box {
-    border-radius: 1.25rem;
+    border-radius: 1rem;
   }
 
   .btn {
     transition:
-      transform 0.15s ease,
-      background-color 0.15s ease,
-      border-color 0.15s ease,
-      box-shadow 0.15s ease,
-      color 0.15s ease;
+      transform 0.12s ease,
+      background-color 0.12s ease,
+      border-color 0.12s ease,
+      box-shadow 0.12s ease,
+      color 0.12s ease;
   }
 
   .btn:active:not(:disabled) {
@@ -180,20 +190,41 @@ progress {
   .input,
   .select,
   .textarea {
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
   }
 
   .input:focus,
   .select:focus,
   .textarea:focus {
     border-color: #a8a29e;
-    box-shadow: 0 0 0 3px rgba(120, 113, 108, 0.1);
+    box-shadow: 0 0 0 3px rgba(120, 113, 108, 0.08);
+    outline: none;
   }
 
   .tabs-boxed {
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid rgba(214, 211, 209, 0.75);
-    padding: 0.25rem;
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(214, 211, 209, 0.7);
+    padding: 0.2rem;
+    border-radius: 0.7rem;
+  }
+
+  .tab-active {
+    border-radius: 0.5rem;
+  }
+
+  .alert {
+    border-radius: 0.7rem;
+    border-width: 1px;
+    box-shadow: none;
+  }
+
+  .progress {
+    border-radius: 999px;
+  }
+
+  .badge {
+    border-radius: 999px;
+    font-weight: 600;
   }
 
   .table thead th {
@@ -210,6 +241,12 @@ progress {
   .table tbody tr:hover {
     background: #fafaf9;
   }
+}
+
+/* Semua kartu dibuat datar dan tenang, termasuk yang masih memakai utility
+   shadow bawaan komponen lama. */
+.card {
+  box-shadow: 0 1px 2px rgb(28 25 23 / 0.04) !important;
 }
 
 /* ===== Dropdown (select) =====
@@ -307,9 +344,17 @@ select.select:disabled {
   height: auto !important;
 }
 
-/* Mobile: tab dan breadcrumb panjang bisa digeser, bukan memaksa halaman
-   melebar ke samping. */
-@media (max-width: 640px) {
+/* ===== Seluler ===== */
+
+/* Tab dan breadcrumb panjang digeser, bukan memaksa halaman melebar. */
+.tabs {
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
   .tabs {
     max-width: 100%;
     overflow-x: auto;
@@ -324,5 +369,47 @@ select.select:disabled {
 
   .card-body {
     min-width: 0;
+  }
+
+  .card-body.p-4 {
+    padding: 0.9rem;
+  }
+
+  /* Cegah iOS auto-zoom saat fokus input. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .input-sm,
+  .select-sm,
+  .input-xs,
+  .select-xs {
+    height: 2.35rem;
+  }
+
+  .modal-box {
+    max-height: calc(100dvh - 1rem);
+    margin: 0.5rem;
+    padding: 1rem;
+  }
+
+  .alert {
+    padding: 0.65rem 0.8rem;
+  }
+
+  /* Tombol aksi cepat tetap nyaman disentuh. */
+  .btn-xs {
+    min-height: 1.85rem;
+  }
+
+  .btn-sm {
+    min-height: 2.1rem;
+  }
+
+  /* Tabel lebar bisa digeser ke samping di dalam kartu. */
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
   }
 }

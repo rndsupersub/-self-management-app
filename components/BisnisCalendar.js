@@ -147,8 +147,8 @@ export default function BisnisCalendar({ user, db, onUpdate, onDelete }) {
               if (isSelected) boxClass = "bg-stone-200 text-stone-900 border-2 border-stone-800 font-bold ring-2 ring-stone-300";
 
               return (
-                <button key={item.date} className={`aspect-square rounded border ${boxClass} relative transition text-sm`} onClick={() => handleDateClick(item.date)}>
-                  <span className="absolute top-1 left-2">{item.day}</span>
+                <button key={item.date} className={`aspect-square rounded border ${boxClass} relative transition text-xs sm:text-sm`} onClick={() => handleDateClick(item.date)}>
+                  <span className="absolute top-1 left-1.5 sm:left-2">{item.day}</span>
                   {hasKegiatan && <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-green-500" />}
                 </button>
               );

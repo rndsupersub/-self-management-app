@@ -157,8 +157,8 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
 
   return (
     <>
-      <button className="btn btn-ghost btn-sm gap-1" onClick={() => setIsOpen(true)}>
-        <Settings size={16} className="mr-1" /> Kelola Menu
+      <button className="btn btn-ghost btn-sm gap-1 px-2 sm:px-3" onClick={() => setIsOpen(true)} title="Kelola Menu">
+        <Settings size={16} /> <span className="hidden md:inline">Kelola Menu</span>
       </button>
 
       {isOpen && (

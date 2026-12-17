@@ -17,6 +17,8 @@ import {
   buatTransaksiRutin,
   tanggalJatuhTempoSumber,
   lengkapiSumberPemasukan,
+  jadwalSumberBerubah,
+  mulaiSumberSetelahEdit,
 } from "../lib/keuanganData.js";
 
 test("semua goal bawaan punya dompet target di dompet default", () => {
@@ -188,6 +190,121 @@ test("transaksi pemasukan rutin dibuat otomatis dan tidak dobel", () => {
     kunciDibuat: hasil.kunciDibuat,
   });
   assert.equal(ulang.jumlah, 0);
+});
+
+test("edit nominal sumber menyamakan transaksi rutin yang sudah ada tanpa dobel", () => {
+  const sumberAwal = [
+    { id: "gaji_senin", nama: "Gaji Senin", nominal: 90000, periode: "mingguan", hari: 1, walletId: "gaji_harian", mulai: "2026-12-01" },
+  ];
+  const awal = buatTransaksiRutin({
+    sumberList: sumberAwal,
+    dompetList: DEFAULT_DOMPET,
+    kategoriList: DEFAULT_KATEGORI,
+    keuanganTransaksi: {
+      "2026-12-07": [{ id: "manual-1", jenis: "masuk", nominal: 50000, walletId: "gaji_harian", catatan: "Manual" }],
+    },
+    sampaiTanggal: "2026-12-14",
+    kunciDibuat: [],
+  });
+  assert.equal(awal.jumlah, 2); // Senin 7 dan 14 Des 2026
+ 
+  const sumberNaik = [{ ...sumberAwal[0], nominal: 120000 }];
+  const naik = buatTransaksiRutin({
+    sumberList: sumberNaik,
+    dompetList: DEFAULT_DOMPET,
+    kategoriList: DEFAULT_KATEGORI,
+    keuanganTransaksi: awal.keuanganTransaksi,
+    sampaiTanggal: "2026-12-14",
+    kunciDibuat: awal.kunciDibuat,
+  });
+  assert.equal(naik.jumlah, 0);
+  assert.equal(naik.berubah, true);
+  const otomatis = naik.keuanganTransaksi["2026-12-07"].filter((t) => t.otomatis);
+  assert.equal(otomatis.length, 1);
+  assert.equal(otomatis[0].nominal, 120000);
+  // Transaksi manual tidak ikut berubah.
+  const manual = naik.keuanganTransaksi["2026-12-07"].find((t) => t.id === "manual-1");
+  assert.equal(manual.nominal, 50000);
+
+  const ulang = buatTransaksiRutin({
+    sumberList: sumberNaik,
+    dompetList: DEFAULT_DOMPET,
+    kategoriList: DEFAULT_KATEGORI,
+    keuanganTransaksi: naik.keuanganTransaksi,
+    sampaiTanggal: "2026-12-14",
+    kunciDibuat: naik.kunciDibuat,
+  });
+  assert.equal(ulang.jumlah, 0);
+  assert.equal(ulang.berubah, false);
+});
+
+test("transaksi rutin dobel dirapikan walau daftar kunci hilang", () => {
+  const sumber = [
+    { id: "gaji_senin", nama: "Gaji Senin", nominal: 90000, periode: "mingguan", hari: 1, walletId: "gaji_harian", mulai: "2026-12-01" },
+  ];
+  const trxOtomatis = {
+    id: "trx_1",
+    jenis: "masuk",
+    kategoriId: "kat_gaji_senin",
+    nominal: 90000,
+    walletId: "gaji_harian",
+    sumberId: "gaji_senin",
+    tanggalRutin: "2026-12-07",
+    otomatis: true,
+  };
+  const hasil = buatTransaksiRutin({
+    sumberList: sumber,
+    dompetList: DEFAULT_DOMPET,
+    kategoriList: DEFAULT_KATEGORI,
+    keuanganTransaksi: {
+      "2026-12-07": [trxOtomatis, { ...trxOtomatis, id: "trx_2" }],
+    },
+    sampaiTanggal: "2026-12-07",
+    kunciDibuat: [], // kunci hilang
+  });
+  assert.equal(hasil.jumlahDuplikatDihapus, 1);
+  assert.equal(hasil.jumlah, 0); // tidak membuat transaksi baru
+  assert.equal(hasil.keuanganTransaksi["2026-12-07"].length, 1);
+  assert.ok(hasil.kunciDibuat.includes("gaji_senin|2026-12-07"));
+});
+
+test("transaksi rutin yang diedit manual tidak ditimpa saat sumber diedit", () => {
+  const sumber = [
+    { id: "gaji_senin", nama: "Gaji Senin", nominal: 150000, periode: "mingguan", hari: 1, walletId: "gaji_harian", mulai: "2026-12-01" },
+  ];
+  const trxManualEdit = {
+    id: "trx_1",
+    jenis: "masuk",
+    kategoriId: "kat_gaji_senin",
+    nominal: 100000,
+    walletId: "gaji_harian",
+    sumberId: "gaji_senin",
+    tanggalRutin: "2026-12-07",
+    otomatis: true,
+    dieditManual: true,
+  };
+  const hasil = buatTransaksiRutin({
+    sumberList: sumber,
+    dompetList: DEFAULT_DOMPET,
+    kategoriList: DEFAULT_KATEGORI,
+    keuanganTransaksi: { "2026-12-07": [trxManualEdit] },
+    sampaiTanggal: "2026-12-07",
+    kunciDibuat: ["gaji_senin|2026-12-07"],
+  });
+  assert.equal(hasil.jumlah, 0);
+  assert.equal(hasil.keuanganTransaksi["2026-12-07"][0].nominal, 100000);
+});
+
+test("ubah jadwal sumber memindah tanggal mulai ke hari ini supaya tidak dobel", () => {
+  const lama = { id: "gaji_senin", nama: "Gaji Senin", nominal: 90000, periode: "mingguan", hari: 1, mulai: "2026-12-01" };
+  const baru = { ...lama, hari: 2 };
+  assert.equal(jadwalSumberBerubah(lama, baru), true);
+  assert.equal(jadwalSumberBerubah(lama, { ...lama, nominal: 120000 }), false);
+  assert.equal(mulaiSumberSetelahEdit(lama, baru, "2026-12-01", "2026-12-16"), "2026-12-16");
+  // Tanggal mulai yang sengaja dipilih user tetap dipakai.
+  assert.equal(mulaiSumberSetelahEdit(lama, baru, "2026-12-10", "2026-12-16"), "2026-12-10");
+  // Edit nominal tidak mengubah tanggal mulai.
+  assert.equal(mulaiSumberSetelahEdit(lama, { ...lama, nominal: 120000 }, "2026-12-01", "2026-12-16"), "2026-12-01");
 });
 
 test("sumber pemasukan lama dilengkapi jadwal dan tanggal mulai", () => {

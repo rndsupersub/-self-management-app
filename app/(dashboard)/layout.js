@@ -13,7 +13,7 @@ import SyncSheetsButton from "@/components/SyncSheetsButton";
 import TelegramSetting from "@/components/TelegramSetting";
 import ViewerManager from "@/components/ViewerManager";
 import { DEFAULT_ACTIVITIES, DEFAULT_MENUS } from "@/lib/defaultData";
-import { Menu, LogOut, CalendarDays, Brain } from "lucide-react";
+import { Menu, LogOut, CalendarDays } from "lucide-react";
 
 export default function DashboardLayout({ children }) {
   const [user, setUser] = useState(null);
@@ -88,30 +88,30 @@ export default function DashboardLayout({ children }) {
     <div className="flex h-screen flex-col">
       {/* TOP BAR */}
       <header
-        className="sticky top-0 z-30 border-b border-stone-200/70 bg-white/85 backdrop-blur-md"
+        className="sticky top-0 z-30 border-b border-stone-200/70 bg-white/90 backdrop-blur-md"
         data-html2canvas-ignore="true"
       >
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 md:px-5">
-          <div className="flex flex-1 items-center gap-2">
+        <div className="flex items-center gap-2 px-3 py-2 md:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <button
-              className="grid h-9 w-9 place-items-center rounded-xl text-stone-600 transition hover:bg-stone-100 md:hidden"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-stone-600 transition hover:bg-stone-100 md:hidden"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Buka menu"
             >
               <Menu size={19} />
             </button>
 
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-stone-900 text-white shadow-sm shadow-stone-900/20">
-                <Brain size={18} />
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-[11px] font-semibold tracking-tight text-white">
+                SM
               </span>
-              <h1 className="text-sm font-bold tracking-tight text-stone-800 md:text-base">
+              <h1 className="hidden truncate text-sm font-semibold tracking-tight text-stone-900 sm:block md:text-[15px]">
                 Self Management
               </h1>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1">
             <MenuManager
               menus={menus}
               activities={activities}
@@ -124,15 +124,17 @@ export default function DashboardLayout({ children }) {
             <ViewerManager user={user} />
             <TelegramSetting user={user} />
 
-            <div className="hidden items-center gap-1.5 rounded-xl bg-stone-200/80 px-3 py-1.5 text-[11px] font-medium text-stone-500 lg:flex">
-              <CalendarDays size={14} /> {today}
+            <div className="hidden items-center gap-1.5 rounded-lg bg-stone-100 px-2.5 py-1.5 text-[11px] font-medium text-stone-500 lg:flex">
+              <CalendarDays size={13} /> {today}
             </div>
 
             <button
-              className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+              className="grid h-9 w-9 place-items-center rounded-lg text-stone-500 transition hover:bg-rose-50 hover:text-rose-600"
               onClick={handleLogout}
+              title="Logout"
+              aria-label="Logout"
             >
-              <LogOut size={15} /> <span className="hidden md:inline">Logout</span>
+              <LogOut size={16} />
             </button>
           </div>
         </div>
@@ -173,7 +175,7 @@ export default function DashboardLayout({ children }) {
           />
         </div>
 
-        <main id="export-area" className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+        <main id="export-area" className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-7">
           {children}
         </main>
       </div>

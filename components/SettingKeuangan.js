@@ -14,6 +14,7 @@ import {
   labelJadwalSumber,
   NAMA_HARI,
   getTanggalHariIni,
+  mulaiSumberSetelahEdit,
 } from "@/lib/keuanganData";
 
 const HARI_OPTIONS = [1, 2, 3, 4, 5, 6];
@@ -146,6 +147,18 @@ export default function SettingKeuangan({
     } else {
       newSumber.hari = Math.min(6, Math.max(1, parseInt(formSumber.hari) || 1));
       delete newSumber.tanggal;
+    }
+
+    // Kalau jadwal sumber diedit, transaksi baru mulai hari ini supaya tanggal
+    // lama tidak dibuat ulang (dobel). Edit nominal/nama/dompet tetap memakai
+    // tanggal mulai yang sama.
+    if (editingSumberId) {
+      newSumber.mulai = mulaiSumberSetelahEdit(
+        lama,
+        newSumber,
+        formSumber.mulai,
+        getTanggalHariIni()
+      );
     }
 
     let updated;
@@ -419,6 +432,9 @@ export default function SettingKeuangan({
                 <p className="text-[10px] text-gray-500 mt-1">
                   Transaksi otomatis dibuat dari tanggal ini sampai hari ini
                   setiap kali halaman Keuangan dibuka.
+                  {editingSumberId
+                    ? " Kalau jadwal diubah, tanggal mulai otomatis jadi hari ini supaya transaksi lama tidak dobel."
+                    : ""}
                 </p>
               </div>
 
@@ -542,11 +558,11 @@ export default function SettingKeuangan({
           </h3>
 
           {/* TAB JENIS KATEGORI */}
-          <div className="tabs tabs-boxed bg-gray-50 border border-gray-200 p-1 w-fit mb-3">
+          <div className="tabs tabs-boxed bg-gray-50 border border-gray-200 p-1 max-w-full overflow-x-auto flex-nowrap mb-3">
             {JENIS_LIST.map((j) => (
               <button
                 key={j.id}
-                className={`tab ${
+                className={`tab whitespace-nowrap ${
                   activeJenisKategori === j.id
                     ? "tab-active bg-stone-800 text-white"
                     : ""
