@@ -27,6 +27,7 @@ import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, Fil
 
 export default function BrandPage() {
   const [user, setUser] = useState(null);
+  const [peran, setPeran] = useState("");
   const [loading, setLoading] = useState(true);
   const [pekerjaan, setPekerjaan] = useState([]);
   
@@ -93,6 +94,7 @@ export default function BrandPage() {
       if (data?.fieldEvaluasiVendorList) setFieldEvaluasiVendorList(rapikanLabelList(data.fieldEvaluasiVendorList));
       if (data?.periodeEvaluasiPekerjaanList) setPeriodeEvaluasiPekerjaanList(rapikanLabelList(data.periodeEvaluasiPekerjaanList));
       setTemplateProyek(Array.isArray(data?.templateProyek) ? data.templateProyek : []);
+      setPeran(data?.peran || "");
     };
     if (ownerUid === user.uid) {
       const docRef = doc(db, "users", ownerUid);
@@ -472,18 +474,22 @@ export default function BrandPage() {
         <button className={`tab ${activeTab === "kalender" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("kalender"); setSelectedVendorId(null); }}>
           <Calendar size={16} className="mr-2" /> Kalender
         </button>
-        <button className={`tab ${activeTab === "vendor" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("vendor")}>
-          <Factory size={16} className="mr-2" /> Vendor ({vendorList.length})
-        </button>
+        {(peran === "profesional" || peran === "lainnya") && (
+          <button className={`tab ${activeTab === "vendor" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("vendor")}>
+            <Factory size={16} className="mr-2" /> Vendor ({vendorList.length})
+          </button>
+        )}
         <button className={`tab ${activeTab === "laporan" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("laporan")}>
           <FileText size={16} className="mr-2" /> Laporan
         </button>
         <button className={`tab ${activeTab === "evaluasi" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("evaluasi")}>
           <BarChart3 size={16} className="mr-2" /> Evaluasi
         </button>
-        <button className={`tab ${activeTab === "ide" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("ide"); setSelectedVendorId(null); }}>
-          <Lightbulb size={16} className="mr-2" /> Dump Ideas ({(brand.dumpIdeas || []).length})
-        </button>
+        {(peran === "profesional" || peran === "lainnya") && (
+          <button className={`tab ${activeTab === "ide" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("ide"); setSelectedVendorId(null); }}>
+            <Lightbulb size={16} className="mr-2" /> Dump Ideas ({(brand.dumpIdeas || []).length})
+          </button>
+        )}
         <button className={`tab ${activeTab === "buku" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("buku"); setSelectedVendorId(null); }}>
           <BookOpen size={16} className="mr-2" /> Buku Proyek ({(brand.bukuList || []).length})
         </button>
@@ -514,7 +520,7 @@ export default function BrandPage() {
           />
         )}
 
-        {activeTab === "vendor" && (
+        {activeTab === "vendor" && (peran === "profesional" || peran === "lainnya") && (
           selectedVendor ? (
             <VendorDetail vendor={selectedVendor} canEdit={akses.canEdit} kategoriVendorList={vendorKategoriList} tujuanKunjunganList={vendorTujuanList} fieldEvaluasiVendorList={fieldEvaluasiVendorList} periodeEvaluasiList={periodeEvaluasiPekerjaanList} onUpdateVendor={handleUpdateVendor} onDeleteVendor={handleDeleteVendor} onBack={() => setSelectedVendorId(null)} />
           ) : (
@@ -540,7 +546,7 @@ export default function BrandPage() {
           <EvaluasiPekerjaan kegiatanList={brand.kegiatan || []} laporanData={brand.laporanData || {}} evaluasiData={brand.evaluasiData || {}} vendorList={vendorList} insightData={brand.insightData || []} tujuanKunjunganList={vendorTujuanList} kategoriVendorList={vendorKategoriList} prioritasList={prioritasList} sumberList={sumberList} kategoriList={kategoriPekerjaanList} fieldEvaluasiList={fieldEvaluasiPekerjaanList} periodeEvaluasiList={periodeEvaluasiPekerjaanList} fieldEvaluasiVendorList={fieldEvaluasiVendorList} onUpdateEvaluasi={handleUpdateEvaluasi} onUpdateInsightData={handleUpdateInsightData} onUpdateFieldEvaluasi={(u) => { setFieldEvaluasiPekerjaanList(u); simpanSettings({ fieldEvaluasiPekerjaanList: u }); }} onUpdatePeriodeEvaluasi={(u) => { setPeriodeEvaluasiPekerjaanList(u); simpanSettings({ periodeEvaluasiPekerjaanList: u }); }} onUpdateFieldEvaluasiVendor={(u) => { setFieldEvaluasiVendorList(u); simpanSettings({ fieldEvaluasiVendorList: u }); }} />
         )}
 
-        {activeTab === "ide" && (
+        {activeTab === "ide" && (peran === "profesional" || peran === "lainnya") && (
           <DumpIdeas ideList={brand.dumpIdeas || []} onUpdate={handleUpdateDumpIdeas} brandNama={brand.nama} />
         )}
 
