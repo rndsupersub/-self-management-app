@@ -70,7 +70,7 @@ export default function FilterMulti({
 
       {buka && (
         <div
-          className="absolute left-0 z-50 mt-1 max-h-72 w-64 overflow-auto rounded-lg border border-stone-200 bg-white p-1 shadow-lg"
+          className="absolute left-0 z-50 mt-1 max-h-72 w-64 overflow-auto rounded-xl border border-stone-200 bg-white p-1 shadow-xl"
           role="listbox"
           aria-multiselectable="true"
           aria-label={label}
