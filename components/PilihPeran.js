@@ -10,7 +10,7 @@ import { db } from "@/lib/firebase";
 import { PERAN_PENGGUNA, terapkanPeranKeMenus } from "@/lib/peranPengguna";
 import { Check } from "lucide-react";
 
-export default function PilihPeran({ uid, menus, onSelesai }) {
+export default function PilihPeran({ uid, menus, menusManual = [], onSelesai }) {
   const [pilihan, setPilihan] = useState("");
   const [menyimpan, setMenyimpan] = useState(false);
   const [error, setError] = useState("");
@@ -20,16 +20,18 @@ export default function PilihPeran({ uid, menus, onSelesai }) {
     setMenyimpan(true);
     setError("");
 
-    const menusBaru = terapkanPeranKeMenus(menus, pilihan);
+    const menusBaru = terapkanPeranKeMenus(menus, pilihan, menusManual);
     try {
       await setDoc(
         doc(db, "users", uid),
-        { peran: pilihan, peranDipilih: true, menus: menusBaru },
+        { peran: pilihan, peranDipilih: true, menus: menusBaru, menusManual },
         { merge: true }
       );
       if (typeof window !== "undefined") {
         window.dispatchEvent(
-          new CustomEvent("menusDiperbarui", { detail: { menus: menusBaru } })
+          new CustomEvent("menusDiperbarui", {
+            detail: { menus: menusBaru, peran: pilihan },
+          })
         );
       }
       onSelesai?.(pilihan, menusBaru);
@@ -98,7 +100,8 @@ export default function PilihPeran({ uid, menus, onSelesai }) {
           {menyimpan ? "Menyimpan..." : "Lanjut"}
         </button>
         <span className="text-xs text-stone-500">
-          Bisa diganti nanti di Kelola Menu.
+          Bisa diganti nanti lewat tombol Kelola Menu (ikon roda gigi, kanan
+          atas).
         </span>
       </div>
     </section>

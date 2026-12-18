@@ -17,6 +17,7 @@ import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } 
 import { getJadwalHarian, namaHari } from "@/lib/jadwalHarian";
 import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, KEUANGAN_VERSI, lengkapiDompetGoals } from "@/lib/keuanganData";
 import { adalahPemilik, isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { inferMenusManual } from "@/lib/peranPengguna";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { migrasiStatusVendorPekerjaan, migrasiStatusVendorBisnis } from "@/lib/vendorData";
 import { DEFAULT_PT, DEFAULT_PT_BARU } from "@/lib/pekerjaanData";
@@ -38,6 +39,7 @@ export default function Dashboard() {
   const [activities, setActivities] = useState(DEFAULT_ACTIVITIES_BARU);
   const [menus, setMenus] = useState(DEFAULT_MENUS);
   const [peranBelumDipilih, setPeranBelumDipilih] = useState(false);
+  const [menusManual, setMenusManual] = useState([]);
   const [menusCustom, setMenusCustom] = useState({});
   const [menusCustomLogHarian, setMenusCustomLogHarian] = useState({});
   const [menusCustomTargetHarian, setMenusCustomTargetHarian] = useState({});
@@ -271,6 +273,15 @@ export default function Dashboard() {
         setMenus(DEFAULT_MENUS);
       }
 
+      const manualSekarang = inferMenusManual(
+        Array.isArray(menusBaru) ? menusBaru : DEFAULT_MENUS,
+        data.menusManual
+      );
+      setMenusManual(manualSekarang);
+      if (!Array.isArray(data.menusManual)) {
+        await setDoc(docRef, { menusManual: manualSekarang }, { merge: true });
+      }
+
       setMenusCustom(menusCustomBaru || {});
       setMenusCustomLogHarian(logCustomBaru || {});
       setMenusCustomTargetHarian(targetCustomBaru || {});
@@ -470,6 +481,7 @@ export default function Dashboard() {
         <PilihPeran
           uid={user?.uid}
           menus={menus}
+          menusManual={menusManual}
           onSelesai={(peran, menusBaru) => {
             setPeranBelumDipilih(false);
             setMenus(menusBaru);

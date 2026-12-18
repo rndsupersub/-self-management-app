@@ -13,6 +13,7 @@ import {
   formatKesalahan,
 } from "@/lib/hafalanData";
 import { formatTanggalLokal, getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
+import { Pencil, Trash2 } from "lucide-react";
 
 export default function MurajaahMingguan({
   hafalanMurajaah = {},
@@ -603,15 +604,17 @@ export default function MurajaahMingguan({
                         className="btn btn-ghost btn-xs"
                         onClick={() => handleBukaEdit(entry)}
                         title="Edit"
+                        aria-label="Edit"
                       >
-                        
+                        <Pencil size={14} />
                       </button>
                       <button
                         className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                         onClick={() => handleHapus(entry)}
                         title="Hapus"
+                        aria-label="Hapus"
                       >
-                        
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </div>

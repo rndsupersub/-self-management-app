@@ -15,6 +15,7 @@ import ViewerManager from "@/components/ViewerManager";
 import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS, lengkapiMenus } from "@/lib/defaultData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
+import { inferMenusManual } from "@/lib/peranPengguna";
 import { Menu, LogOut } from "lucide-react";
 
 export default function DashboardLayout({ children }) {
@@ -23,6 +24,8 @@ export default function DashboardLayout({ children }) {
   const today = useTanggalHariIni();
   const [activities, setActivities] = useState(DEFAULT_ACTIVITIES_BARU);
   const [menus, setMenus] = useState(DEFAULT_MENUS);
+  const [menusManual, setMenusManual] = useState([]);
+  const [peran, setPeran] = useState("");
   const [menusCustom, setMenusCustom] = useState({});
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -64,6 +67,8 @@ export default function DashboardLayout({ children }) {
           setDoc(docRef, { menus: menusFinal }, { merge: true });
         }
       }
+      setMenusManual(inferMenusManual(data.menus, data.menusManual));
+      setPeran(data.peran || "");
       setMenusCustom(data.menusCustom || {});
       setLoading(false);
     });
@@ -74,16 +79,36 @@ export default function DashboardLayout({ children }) {
   useEffect(() => {
     const onMenusDiperbarui = (e) => {
       if (Array.isArray(e?.detail?.menus)) setMenus(e.detail.menus);
+      if (e?.detail?.peran) setPeran(e.detail.peran);
+      if (Array.isArray(e?.detail?.menusManual)) setMenusManual(e.detail.menusManual);
     };
     window.addEventListener("menusDiperbarui", onMenusDiperbarui);
     return () => window.removeEventListener("menusDiperbarui", onMenusDiperbarui);
   }, []);
 
-  const handleUpdateMenus = async (newMenus, newArsip) => {
+  const handleUpdateMenus = async (newMenus, newArsip, opsi = {}) => {
+    // Catat menu yang diubah manual supaya tidak tertimpa saat peran diganti.
+    let manualBaru;
+    if (opsi.resetManual) {
+      manualBaru = [];
+    } else {
+      const setManual = new Set(menusManual);
+      const lamaMap = new Map((menus || []).map((m) => [m.id, m]));
+      const baruMap = new Map((newMenus || []).map((m) => [m.id, m]));
+      new Set([...lamaMap.keys(), ...baruMap.keys()]).forEach((id) => {
+        const a = lamaMap.get(id);
+        const b = baruMap.get(id);
+        if (!a || !b || a.label !== b.label || a.visible !== b.visible) {
+          setManual.add(id);
+        }
+      });
+      manualBaru = [...setManual];
+    }
     setMenus(newMenus);
+    setMenusManual(manualBaru);
     if (!user) return;
     const docRef = doc(db, "users", user.uid);
-    const updates = { menus: newMenus };
+    const updates = { menus: newMenus, menusManual: manualBaru };
     if (newArsip) updates.menusArsip = newArsip;
     await setDoc(docRef, updates, { merge: true });
   };
@@ -141,6 +166,8 @@ export default function DashboardLayout({ children }) {
               menus={menus}
               activities={activities}
               menusCustom={menusCustom}
+              menusManual={menusManual}
+              peran={peran}
               user={user}
               onUpdate={handleUpdateMenus}
               onUpdateCustom={handleUpdateCustom}

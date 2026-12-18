@@ -11,7 +11,7 @@ import MurajaahMingguan from "@/components/MurajaahMingguan";
 import { DEFAULT_ACTIVITIES } from "@/lib/defaultData";
 import { DEFAULT_TARGET_MINGGUAN, DEFAULT_JENIS_KESALAHAN, getBagianMingguIni, getStreakMingguan, getTargetMingguan, progresJuz, getJuzListDari } from "@/lib/hafalanData";
 import PageHeader from "@/components/PageHeader";
-import { BookOpen, Home, Target, Calendar, RefreshCw, Library } from "lucide-react";
+import { BookOpen, Home, Target, Calendar, RefreshCw, Library, Pencil, Check, X } from "lucide-react";
 
 export default function HafalanPage() {
   const [user, setUser] = useState(null);
@@ -103,13 +103,13 @@ export default function HafalanPage() {
             {!editTarget ? (
               <>
                 <span className="text-sm font-bold text-stone-800">{targetMingguan} bagian</span>
-                <button className="btn btn-ghost btn-xs text-stone-500" onClick={() => { setTargetInput(targetMingguan); setEditTarget(true); }}></button>
+                <button className="btn btn-ghost btn-xs text-stone-500" onClick={() => { setTargetInput(targetMingguan); setEditTarget(true); }} title="Edit target" aria-label="Edit target"><Pencil size={14} /></button>
               </>
             ) : (
               <>
                 <input type="number" min="1" className="input input-bordered input-xs w-16 text-gray-800 bg-white" value={targetInput} onChange={(e) => setTargetInput(e.target.value)} autoFocus />
-                <button className="btn btn-primary btn-xs" onClick={handleSimpanTarget}>✓</button>
-                <button className="btn btn-ghost btn-xs" onClick={() => setEditTarget(false)}>✕</button>
+                <button className="btn btn-primary btn-xs" onClick={handleSimpanTarget} title="Simpan target" aria-label="Simpan target"><Check size={14} /></button>
+                <button className="btn btn-ghost btn-xs" onClick={() => setEditTarget(false)} title="Batal" aria-label="Batal"><X size={14} /></button>
               </>
             )}
           </div>

@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import {
   DEFAULT_SETTING,
   DEFAULT_SUMBER_PEMASUKAN,
@@ -525,15 +526,17 @@ export default function SettingKeuangan({
                       className="btn btn-ghost btn-xs text-gray-500"
                       onClick={() => handleBukaEditSumber(s)}
                       title="Edit"
+                      aria-label="Edit"
                     >
-                      
+                      <Pencil size={14} />
                     </button>
                     <button
                       className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                       onClick={() => handleHapusSumber(s.id)}
                       title="Hapus"
+                      aria-label="Hapus"
                     >
-                      
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 </div>
@@ -650,15 +653,17 @@ export default function SettingKeuangan({
                           className="btn btn-ghost btn-xs text-gray-500"
                           onClick={() => handleBukaEditKategori(k)}
                           title="Edit"
+                          aria-label="Edit"
                         >
-                          
+                          <Pencil size={14} />
                         </button>
                         <button
                           className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                           onClick={() => handleHapusKategori(k.id)}
                           title="Hapus"
+                          aria-label="Hapus"
                         >
-                          
+                          <Trash2 size={14} />
                         </button>
                       </div>
                     </>

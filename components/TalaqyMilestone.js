@@ -13,6 +13,7 @@ import {
   formatKesalahan,
 } from "@/lib/hafalanData";
 import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
+import { Trash2 } from "lucide-react";
 
 export default function TalaqyMilestone({
   juzId,
@@ -222,8 +223,10 @@ export default function TalaqyMilestone({
                       <button
                         className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                         onClick={() => handleHapus(m.id)}
+                        title="Hapus talaqy"
+                        aria-label="Hapus talaqy"
                       >
-                        
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </div>

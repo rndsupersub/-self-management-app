@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check, Pencil, Trash2, X } from "lucide-react";
 import {
   formatTanggal,
   getProgressBuku,
@@ -226,8 +227,9 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                 className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                 onClick={() => setConfirmHapus(true)}
                 title="Hapus buku"
+                aria-label="Hapus buku"
               >
-                
+                <Trash2 size={14} />
               </button>
             </div>
           </div>
@@ -290,8 +292,10 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                     setTargetBaru(buku.targetPerHari);
                     setEditTarget(true);
                   }}
+                  title="Edit target"
+                  aria-label="Edit target"
                 >
-                  
+                  <Pencil size={14} />
                 </button>
               </div>
             ) : (
@@ -307,8 +311,10 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                 <button
                   className="btn btn-primary btn-xs"
                   onClick={handleSimpanTarget}
+                  title="Simpan target"
+                  aria-label="Simpan target"
                 >
-                  ✓
+                  <Check size={14} />
                 </button>
                 <button
                   className="btn btn-ghost btn-xs"
@@ -526,15 +532,17 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                         className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800"
                         onClick={() => handleEditRiwayat(entry)}
                         title="Edit riwayat"
+                        aria-label="Edit riwayat"
                       >
-                        
+                        <Pencil size={14} />
                       </button>
                       <button
                         className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                         onClick={() => handleHapusRiwayat(entry.tanggal)}
                         title="Hapus riwayat"
+                        aria-label="Hapus riwayat"
                       >
-                        
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
@@ -584,8 +592,9 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                 <button
                   className="btn btn-ghost btn-sm text-gray-700"
                   onClick={() => setEditingRiwayat(null)}
+                  aria-label="Tutup"
                 >
-                  ✕
+                  <X size={16} />
                 </button>
               </div>
 

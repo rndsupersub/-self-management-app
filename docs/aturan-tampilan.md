@@ -91,3 +91,7 @@ Saat pertama masuk, pengguna selain pemilik memilih peran (profesional,
 teknisi, wirausaha, pelajar, organisasi, lainnya). Peran hanya mengatur menu
 bawaan yang tampil di awal (`lib/peranPengguna.js`). Semua menu tetap bisa
 diubah lewat Kelola Menu.
+
+Peran bisa diganti kapan saja lewat Kelola Menu, tab **Peran**. Menu yang sudah
+diubah manual (ganti nama, sembunyikan, atau menu custom) tidak tertimpa.
+Perubahan manual dicatat di field `menusManual` pada dokumen pengguna.

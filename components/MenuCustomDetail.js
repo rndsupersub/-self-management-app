@@ -8,6 +8,7 @@ import BelajarUpload from "@/components/BelajarUpload";
 import KaryaMingguan from "@/components/KaryaMingguan";
 import { WARNA_OPTIONS, getWarnaStyle, findItem, updateItem, addItem, deleteItem, generateId, getSubKategoriSiblings } from "@/lib/belajarData";
 import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
+import { Palette, Pencil, Trash2 } from "lucide-react";
 
 export default function MenuCustomDetail({
   customMenu,
@@ -199,16 +200,18 @@ export default function MenuCustomDetail({
                     <button
                       className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800"
                       onClick={(e) => handleRename(sub.id, sub.nama, e)}
-                      title="Rename"
+                      title="Ganti nama"
+                      aria-label="Ganti nama"
                     >
-                      
+                      <Pencil size={14} />
                     </button>
                     <button
                       className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                       onClick={(e) => handleHapus(sub.id, e)}
                       title="Hapus"
+                      aria-label="Hapus"
                     >
-                      
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 </div>
@@ -332,8 +335,10 @@ export default function MenuCustomDetail({
                     <button
                       className="btn btn-ghost btn-xs text-gray-600"
                       onClick={() => setShowColorPicker(!showColorPicker)}
+                      title="Pilih warna"
+                      aria-label="Pilih warna"
                     >
-                      
+                      <Palette size={14} />
                     </button>
                   </div>
                 </div>

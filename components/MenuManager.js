@@ -5,8 +5,9 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { WARNA_OPTIONS } from "@/lib/belajarData";
-import { Settings, List, Eye, Archive, RotateCcw, GripVertical, Lock, Pencil, Trash2, Undo2, Plus, X } from "lucide-react";
+import { Settings, List, Eye, Archive, RotateCcw, GripVertical, Lock, Pencil, Trash2, Undo2, Plus, X, Check, UserRound } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
+import { PERAN_PENGGUNA, cariPeran, terapkanPeranKeMenus } from "@/lib/peranPengguna";
 
 function SortableRow({ menu, onRename, onHide, onDelete }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: menu.id });
@@ -29,9 +30,12 @@ function SortableRow({ menu, onRename, onHide, onDelete }) {
   );
 }
 
-export default function MenuManager({ menus = [], activities = [], menusCustom = {}, user, onUpdate, onUpdateCustom }) {
+export default function MenuManager({ menus = [], activities = [], menusCustom = {}, menusManual = [], peran = "", user, onUpdate, onUpdateCustom }) {
   const [isOpen, setIsOpen] = useState(false);
   const [tab, setTab] = useState("aktif");
+  const [peranPilihan, setPeranPilihan] = useState("");
+  const [menyimpanPeran, setMenyimpanPeran] = useState(false);
+  const [errorPeran, setErrorPeran] = useState("");
   // Salinan menu untuk diedit; selama belum diubah, pakai data props.
   const [draftMenus, setLocalMenus] = useState(null);
   const localMenus = draftMenus ?? menus;
@@ -136,8 +140,38 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
     if (!confirm("Reset semua menu ke default?")) return;
     const { DEFAULT_MENUS } = await import("@/lib/defaultData");
     const fresh = DEFAULT_MENUS.map((m) => ({ ...m }));
-    setLocalMenus(fresh); onUpdate(fresh, arsip); saveMenusCustom({});
+    setLocalMenus(fresh); onUpdate(fresh, arsip, { resetManual: true }); saveMenusCustom({});
     setToast({ msg: "Menu di-reset ke default" });
+  };
+
+  const handleTerapkanPeran = async () => {
+    if (!peranPilihan || !user?.uid || menyimpanPeran) return;
+    setMenyimpanPeran(true);
+    setErrorPeran("");
+    const menusBaru = terapkanPeranKeMenus(localMenus, peranPilihan, menusManual);
+    try {
+      const { doc, setDoc } = await import("firebase/firestore");
+      const { db } = await import("@/lib/firebase");
+      await setDoc(
+        doc(db, "users", user.uid),
+        { peran: peranPilihan, peranDipilih: true, menus: menusBaru },
+        { merge: true }
+      );
+      setLocalMenus(menusBaru);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("menusDiperbarui", {
+            detail: { menus: menusBaru, peran: peranPilihan },
+          })
+        );
+      }
+      setToast({ msg: "Peran disimpan. Menu bawaan disesuaikan." });
+    } catch (err) {
+      console.error("[peran] Gagal menyimpan pilihan:", err);
+      setErrorPeran("Gagal menyimpan peran. Coba lagi.");
+    } finally {
+      setMenyimpanPeran(false);
+    }
   };
 
   const handleAddCustom = () => {
@@ -157,7 +191,7 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
 
   return (
     <>
-      <button className="btn btn-ghost btn-sm gap-1 px-2 sm:px-3" onClick={() => setIsOpen(true)} title="Kelola Menu">
+      <button className="btn btn-ghost btn-sm gap-1 px-2 sm:px-3" onClick={() => { setPeranPilihan(peran || ""); setErrorPeran(""); setIsOpen(true); }} title="Kelola Menu">
         <Settings size={16} /> <span className="hidden md:inline">Kelola Menu</span>
       </button>
 
@@ -183,6 +217,7 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
                 <button className={`tab ${tab === "aktif" ? "tab-active" : ""}`} onClick={() => setTab("aktif")}><List size={14} className="mr-1"/> Aktif ({aktifMenus.length})</button>
                 <button className={`tab ${tab === "hidden" ? "tab-active" : ""}`} onClick={() => setTab("hidden")}><Eye size={14} className="mr-1"/> Disembunyikan ({hiddenMenus.length})</button>
                 <button className={`tab ${tab === "arsip" ? "tab-active" : ""}`} onClick={() => setTab("arsip")}><Archive size={14} className="mr-1"/> Arsip ({arsip.length})</button>
+                <button className={`tab ${tab === "peran" ? "tab-active" : ""}`} onClick={() => setTab("peran")}><UserRound size={14} className="mr-1"/> Peran</button>
                 <button className={`tab ${tab === "reset" ? "tab-active" : ""}`} onClick={() => setTab("reset")}><RotateCcw size={14} className="mr-1"/> Reset</button>
               </div>
 
@@ -233,6 +268,75 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
                     <button className="btn btn-ghost btn-xs" onClick={() => handleRestore(m)}><Undo2 size={14} className="mr-1"/> Restore</button>
                   </div>
                 )))}
+
+                {tab === "peran" && (
+                  <div className="space-y-3 py-1">
+                    <div>
+                      <p className="text-sm font-semibold text-stone-900">Peran Anda</p>
+                      <p className="mt-0.5 text-xs text-stone-500">
+                        Peran hanya mengatur menu bawaan yang tampil. Menu yang sudah
+                        Anda ubah manual tidak ditimpa. Data tidak dihapus.
+                      </p>
+                      <p className="mt-2 text-xs text-stone-500">
+                        Peran sekarang:{" "}
+                        <span className="font-medium text-stone-800">
+                          {cariPeran(peran)?.label || "Belum dipilih"}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {PERAN_PENGGUNA.map((item) => {
+                        const aktif = peranPilihan === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            aria-pressed={aktif}
+                            onClick={() => setPeranPilihan(item.id)}
+                            className={`rounded-lg border px-3.5 py-3 text-left transition ${
+                              aktif
+                                ? "border-stone-900 bg-stone-900 text-white"
+                                : "border-stone-200 bg-white text-stone-900 hover:border-stone-400"
+                            }`}
+                          >
+                            <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+                              {item.label}
+                              {aktif && <Check size={15} />}
+                            </span>
+                            <span
+                              className={`mt-0.5 block text-xs ${
+                                aktif ? "text-white/70" : "text-stone-500"
+                              }`}
+                            >
+                              {item.deskripsi}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {errorPeran && (
+                      <p className="text-xs font-medium text-red-700">{errorPeran}</p>
+                    )}
+
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={handleTerapkanPeran}
+                        disabled={!peranPilihan || menyimpanPeran || peranPilihan === peran}
+                      >
+                        {menyimpanPeran ? "Menyimpan..." : "Simpan peran"}
+                      </button>
+                      <span className="text-xs text-stone-500">
+                        {peranPilihan && peranPilihan === peran
+                          ? "Peran ini sedang dipakai."
+                          : "Menu bawaan menyesuaikan peran baru."}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {tab === "reset" && (
                   <div className="text-center py-4">
