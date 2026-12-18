@@ -399,8 +399,8 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-screen text-sm text-gray-500">
-        Memuat dashboard...
+      <div className="flex h-[60vh] items-center justify-center text-sm text-stone-400">
+        Menyiapkan ringkasan hari ini...
       </div>
     );
   }
@@ -426,25 +426,21 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-6 pb-10">
+    <div className="halaman space-y-10 pb-16">
       {/* HERO / RINGKASAN HARI INI */}
-      <section className="rounded-2xl border border-stone-200 bg-white px-5 py-5 shadow-sm md:px-7 md:py-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="pt-2">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">
-              Dashboard
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-900 md:text-[28px]">
-              {sapaan}
-            </h1>
-            <p className="mt-1 text-sm text-stone-500">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-400">
               {namaHari(selectedDate)}, {tanggalPanjang}
-              <span className="mx-2 text-stone-300">•</span>
-              {infoHari.labelHari}
             </p>
+            <h1 className="mt-2 text-[32px] font-semibold leading-[1.05] tracking-[-0.04em] text-stone-900 md:text-[42px]">
+              {sapaan}.
+            </h1>
+            <p className="mt-3 text-sm text-stone-500">{infoHari.labelHari}</p>
 
             {Object.keys(jadwalOverride[selectedDate] || {}).length > 0 && (
-              <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-medium text-amber-800">
+              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-medium text-amber-800">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Ada jadwal yang dipindah
               </span>

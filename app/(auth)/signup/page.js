@@ -8,7 +8,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { hashPassword, validatePassword, validateEmail, nowISO } from "@/lib/authdata";
 import { TEMPLATE_VERSION } from "@/lib/akunBaru";
-import { UserPlus, User, Eye, EyeOff, CheckCircle2, Brain } from "lucide-react";
+import { UserPlus, User, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 
 export default function Signup() {
   const [step, setStep] = useState("choose");
@@ -123,38 +123,53 @@ export default function Signup() {
   }, [step, router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-base-200 p-4">
-      <div className="card w-full max-w-md bg-base-100 shadow-sm border border-base-300">
-        <div className="card-body">
+    <div className="auth-page">
+      <aside className="auth-brand">
+        <span className="text-xs font-semibold uppercase tracking-[0.22em] text-white/50">
+          Self Management
+        </span>
+        <div>
+          <p className="auth-brand-judul">Mulai dari satu ruang kerja yang rapi.</p>
+          <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/60">
+            Buat akun, lalu susun jadwal, pekerjaan, dan keuangan Anda dengan tenang.
+          </p>
+        </div>
+        <span className="text-xs text-white/35">Sistem pengelolaan diri</span>
+      </aside>
 
-          <div className="flex flex-col items-center mb-4">
-            <div className="bg-primary/10 p-4 rounded-full mb-2 text-primary">
-              <Brain size={40} className="text-primary" />
-            </div>
-            <h2 className="card-title text-2xl font-bold text-gray-800">Daftar Akun</h2>
-          </div>
+      <main className="auth-panel">
+        <div className="auth-form">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">
+            Daftar akun
+          </p>
+          <h1 className="auth-judul mt-2">
+            {step === "choose" && "Buat ruang kerja Anda."}
+            {step === "form" && "Lengkapi akun Anda."}
+            {step === "success" && "Pendaftaran selesai."}
+          </h1>
 
           {step === "choose" && (
-            <>
-              <p className="text-sm text-gray-500 text-center mb-3">Buat akun untuk mengelola workspace:</p>
+            <div className="mt-8">
+              <p className="text-sm leading-relaxed text-stone-500">
+                Buat akun untuk mengelola ruang kerja Anda.
+              </p>
 
               <button
-                className="btn btn-primary btn-block gap-2"
+                className="btn btn-primary mt-6 w-full gap-2"
                 onClick={() => handleGoogleSignup()}
                 disabled={loading}
               >
-                {loading ? <span className="loading loading-spinner loading-sm" /> : <User size={18} />}
+                {loading ? <span className="loading loading-spinner loading-sm" /> : <User size={17} />}
                 {loading ? "Menghubungkan..." : "Daftar sebagai User"}
               </button>
-
-              <p className="text-xs text-gray-400 text-center mt-4">
+              <p className="mt-3 text-xs text-stone-400">
                 Gunakan akun Google Anda.
               </p>
 
-              <div className="divider text-xs text-gray-400">ATAU</div>
+              <div className="auth-divider my-7">atau</div>
 
               <button
-                className="btn btn-outline btn-sm btn-block gap-2 text-gray-700"
+                className="btn btn-outline w-full gap-2 border-stone-300 text-stone-700"
                 onClick={() => router.push("/viewer")}
                 disabled={loading}
               >
@@ -162,103 +177,97 @@ export default function Signup() {
               </button>
 
               <button
-                className="btn btn-ghost btn-sm text-gray-600 mt-2"
+                className="mt-7 text-sm text-stone-500 transition hover:text-stone-900"
                 onClick={() => router.push("/login")}
               >
-                Sudah punya akun? Login
+                Sudah punya akun? <span className="font-semibold text-stone-900">Login</span>
               </button>
-            </>
+            </div>
           )}
 
           {step === "form" && googleUser && (
-            <>
-              <div className="badge badge-primary mx-auto mb-2 gap-1">
-                <User size={12} />
-                User
-              </div>
-
-              <div className="flex items-center gap-3 mt-2 p-3 bg-base-200 rounded-lg">
+            <div className="mt-8">
+              <div className="flex items-center gap-3">
                 {googleUser.photoURL && (
-                  <img src={googleUser.photoURL} alt="avatar" className="w-10 h-10 rounded-full border border-base-300" />
+                  <img src={googleUser.photoURL} alt="avatar" className="h-10 w-10 rounded-full" />
                 )}
-                <div className="text-left text-xs">
-                  <p className="font-bold text-gray-800">{googleUser.displayName}</p>
-                  <p className="text-gray-500">{googleUser.email}</p>
+                <div className="min-w-0 text-left">
+                  <p className="truncate text-sm font-semibold text-stone-900">{googleUser.displayName}</p>
+                  <p className="truncate text-xs text-stone-500">{googleUser.email}</p>
                 </div>
               </div>
 
-              <div className="form-control mt-3">
-                <label className="label pb-1">
-                  <span className="label-text text-xs font-semibold text-gray-600">Nama Panggilan</span>
-                </label>
-                <input
-                  type="text"
-                  className="input input-bordered input-sm"
-                  placeholder="Nama panggilan"
-                  value={nama}
-                  onChange={(e) => setNama(e.target.value)}
-                />
-              </div>
-
-              <div className="form-control mt-2">
-                <label className="label pb-1">
-                  <span className="label-text text-xs font-semibold text-gray-600">Password (min 6 karakter)</span>
-                </label>
-                <div className="relative">
+              <div className="mt-6 space-y-4">
+                <div>
+                  <label className="auth-label" htmlFor="signup-nama">Nama panggilan</label>
                   <input
-                    type={lihatPassword ? "text" : "password"}
-                    className="input input-bordered input-sm w-full pr-10 text-gray-800 bg-white"
-                    placeholder="Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    id="signup-nama"
+                    type="text"
+                    className="input w-full"
+                    placeholder="Nama panggilan"
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setLihatPassword((v) => !v)}
-                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
-                    title={lihatPassword ? "Sembunyikan password" : "Lihat password"}
-                    aria-label={lihatPassword ? "Sembunyikan password" : "Lihat password"}
-                  >
-                    {lihatPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
                 </div>
-              </div>
 
-              <div className="form-control mt-2">
-                <label className="label pb-1">
-                  <span className="label-text text-xs font-semibold text-gray-600">Konfirmasi Password</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type={lihatKonfirmasi ? "text" : "password"}
-                    className="input input-bordered input-sm w-full pr-10 text-gray-800 bg-white"
-                    placeholder="Ulangi password"
-                    value={passwordConfirm}
-                    onChange={(e) => setPasswordConfirm(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setLihatKonfirmasi((v) => !v)}
-                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
-                    title={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
-                    aria-label={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
-                  >
-                    {lihatKonfirmasi ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
+                <div>
+                  <label className="auth-label" htmlFor="signup-password">Password (min 6 karakter)</label>
+                  <div className="relative">
+                    <input
+                      id="signup-password"
+                      type={lihatPassword ? "text" : "password"}
+                      className="input w-full pr-10"
+                      placeholder="Password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLihatPassword((v) => !v)}
+                      className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-stone-400 hover:text-stone-800"
+                      title={lihatPassword ? "Sembunyikan password" : "Lihat password"}
+                      aria-label={lihatPassword ? "Sembunyikan password" : "Lihat password"}
+                    >
+                      {lihatPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="auth-label" htmlFor="signup-konfirmasi">Konfirmasi password</label>
+                  <div className="relative">
+                    <input
+                      id="signup-konfirmasi"
+                      type={lihatKonfirmasi ? "text" : "password"}
+                      className="input w-full pr-10"
+                      placeholder="Ulangi password"
+                      value={passwordConfirm}
+                      onChange={(e) => setPasswordConfirm(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLihatKonfirmasi((v) => !v)}
+                      className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-stone-400 hover:text-stone-800"
+                      title={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
+                      aria-label={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
+                    >
+                      {lihatKonfirmasi ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
                 </div>
               </div>
 
               <button
-                className="btn btn-primary btn-block mt-4 gap-2"
+                className="btn btn-primary mt-6 w-full gap-2"
                 onClick={handleSubmit}
                 disabled={loading}
               >
-                {loading ? <span className="loading loading-spinner loading-sm" /> : <UserPlus size={18} />}
+                {loading ? <span className="loading loading-spinner loading-sm" /> : <UserPlus size={17} />}
                 {loading ? "Mendaftarkan..." : "Daftar Sekarang"}
               </button>
 
               <button
-                className="btn btn-ghost btn-sm mt-2 text-gray-500"
+                className="mt-4 text-sm text-stone-500 transition hover:text-stone-900"
                 onClick={() => {
                   setStep("choose");
                   setGoogleUser(null);
@@ -269,28 +278,40 @@ export default function Signup() {
               >
                 ← Batal
               </button>
-            </>
+            </div>
           )}
 
           {step === "success" && (
-            <div className="text-center py-6">
-              <CheckCircle2 size={48} className="text-success mx-auto mb-3" />
-              <p className="font-bold text-lg text-gray-800">Berhasil Daftar!</p>
-              <p className="text-sm text-gray-500 mt-2">
-                Anda akan diarahkan ke halaman login dalam 3 detik...
-              </p>
-              <span className="loading loading-dots loading-sm mt-4 text-primary"></span>
+            <div className="mt-8">
+              <div className="flex items-center gap-3 rounded-lg bg-stone-100 px-4 py-4">
+                <CheckCircle2 size={22} className="shrink-0 text-green-700" />
+                <div>
+                  <p className="text-sm font-semibold text-stone-900">Berhasil daftar!</p>
+                  <p className="mt-0.5 text-sm text-stone-500">
+                    Anda akan diarahkan ke halaman login dalam 3 detik...
+                  </p>
+                </div>
+              </div>
+              <span className="loading loading-dots loading-sm mt-4 text-stone-500"></span>
             </div>
           )}
 
           {error && (
-            <div className="alert alert-error mt-3 py-2 text-xs">
+            <div className="alert alert-error mt-5 py-2 text-xs">
               <span>{error}</span>
             </div>
           )}
 
+          <div className="mt-8 lg:hidden">
+            <button
+              className="text-sm text-stone-500 transition hover:text-stone-900"
+              onClick={() => router.push("/login")}
+            >
+              Sudah punya akun? <span className="font-semibold text-stone-900">Login</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

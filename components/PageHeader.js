@@ -1,6 +1,6 @@
 // components/PageHeader.js
 // Judul halaman yang konsisten. Header tidak ikut tercetak ke PDF; yang
-// diekspor cukup isi halamannya.
+// diekspor cukup isi halamannya. Hierarki lewat tipografi, bukan kotak ikon.
 export default function PageHeader({
   icon: Icon,
   title,
@@ -11,24 +11,27 @@ export default function PageHeader({
 }) {
   return (
     <div
-      className={`mb-5 flex flex-wrap items-center justify-between gap-3 ${className}`}
+      className={`mb-8 flex flex-wrap items-end justify-between gap-4 ${className}`}
       data-html2canvas-ignore={ignore ? "true" : undefined}
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         {Icon ? (
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-stone-200 bg-white text-stone-700">
-            <Icon size={19} strokeWidth={1.8} />
-          </span>
+          <Icon
+            size={20}
+            strokeWidth={1.6}
+            className="mt-1.5 shrink-0 text-stone-400"
+            aria-hidden="true"
+          />
         ) : null}
         <div className="min-w-0">
           <h1
-            className="truncate text-lg font-semibold tracking-tight text-stone-900 md:text-xl"
+            className="truncate text-2xl font-semibold leading-tight tracking-[-0.035em] text-stone-900 md:text-[30px]"
             title={typeof title === "string" ? title : undefined}
           >
             {title}
           </h1>
           {description ? (
-            <p className="mt-0.5 text-xs leading-relaxed text-stone-500">{description}</p>
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-stone-500">{description}</p>
           ) : null}
         </div>
       </div>

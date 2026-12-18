@@ -6,8 +6,8 @@ import { signInWithPopup, signOut } from "firebase/auth";
 import { auth, provider, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
-import { verifyPassword, hashPassword } from "@/lib/authdata"; // Tambah hashPassword
-import { User, Eye, EyeOff, Lock, ArrowRight, Brain, RefreshCw, Save, CheckCircle2, AlertTriangle } from "lucide-react";
+import { verifyPassword, hashPassword } from "@/lib/authdata";
+import { User, Eye, EyeOff, Lock, ArrowRight, RefreshCw, Save, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
@@ -150,35 +150,56 @@ export default function Login() {
     setResetSuccess(false);
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-base-200 p-4">
-      <div className="card w-full max-w-md bg-base-100 shadow-sm border border-base-300">
-        <div className="card-body items-center text-center">
+  const namaTampil = userData ? userData.nama || userData.email : "";
 
-          <div className="bg-primary/10 p-4 rounded-full mb-2 text-primary">
-            <Brain size={40} className="text-primary" />
-          </div>
-          <h2 className="card-title text-2xl font-bold text-gray-800">Self Management</h2>
+  return (
+    <div className="auth-page">
+      <aside className="auth-brand">
+        <span className="text-xs font-semibold uppercase tracking-[0.22em] text-white/50">
+          Self Management
+        </span>
+        <div>
+          <p className="auth-brand-judul">Ruang kerja yang tenang untuk hari yang sibuk.</p>
+          <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/60">
+            Jadwal, pekerjaan, keuangan, dan kebiasaan dalam satu tempat.
+          </p>
+        </div>
+        <span className="text-xs text-white/35">Sistem pengelolaan diri</span>
+      </aside>
+
+      <main className="auth-panel">
+        <div className="auth-form">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">
+            {step === "reset" ? "Reset password" : "Masuk"}
+          </p>
+          <h1 className="auth-judul mt-2">
+            {step === "choose" && "Selamat datang kembali."}
+            {step === "password" && userData && <>Halo, {namaTampil}.</>}
+            {step === "reset" && userData && "Buat password baru."}
+          </h1>
 
           {step === "choose" && (
-            <>
-              <p className="text-sm text-gray-500 mb-4">Masuk untuk mengelola workspace:</p>
+            <div className="mt-8">
+              <p className="text-sm leading-relaxed text-stone-500">
+                Masuk untuk mengelola ruang kerja Anda.
+              </p>
 
               <button
-                className="btn btn-primary btn-block gap-2"
+                className="btn btn-primary mt-6 w-full gap-2"
                 onClick={() => handleGoogleLogin()}
                 disabled={loading}
               >
-                {loading ? <span className="loading loading-spinner loading-sm" /> : <User size={18} />}
+                {loading ? <span className="loading loading-spinner loading-sm" /> : <User size={17} />}
                 {loading ? "Menghubungkan..." : "Masuk sebagai User"}
               </button>
+              <p className="mt-3 text-xs text-stone-400">
+                Masuk dengan Google dan password akun.
+              </p>
 
-              <p className="text-xs text-gray-400 mt-4">Masuk dengan Google dan password akun.</p>
-
-              <div className="divider text-xs text-gray-400">ATAU</div>
+              <div className="auth-divider my-7">atau</div>
 
               <button
-                className="btn btn-outline btn-sm btn-block gap-2 text-gray-700"
+                className="btn btn-outline w-full gap-2 border-stone-300 text-stone-700"
                 onClick={() => router.push("/viewer")}
                 disabled={loading}
               >
@@ -186,176 +207,183 @@ export default function Login() {
               </button>
 
               <button
-                className="btn btn-ghost btn-sm text-gray-600 mt-2"
+                className="mt-7 text-sm text-stone-500 transition hover:text-stone-900"
                 onClick={() => router.push("/signup")}
               >
-                Belum punya akun? Sign Up
+                Belum punya akun? <span className="font-semibold text-stone-900">Sign Up</span>
               </button>
-            </>
+            </div>
           )}
 
           {step === "password" && userData && (
-            <>
-              <div className="badge badge-primary mb-2 gap-1">
-                <User size={12} />
-                User
-              </div>
-              <p className="text-sm text-gray-600 mb-1">
-                Halo, <b className="text-gray-800">{userData.nama || userData.email}</b>!
-              </p>
-              <p className="text-xs text-gray-400 mb-4">
-                Masukkan password akun Anda.
+            <div className="mt-8">
+              <p className="text-sm leading-relaxed text-stone-500">
+                Masukkan password akun Anda untuk melanjutkan.
               </p>
 
-              <div className="relative w-full">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                  <Lock size={16} />
+              <div className="mt-6">
+                <label className="auth-label" htmlFor="login-password">Password</label>
+                <div className="relative w-full">
+                  <span className="auth-ikon-field">
+                    <Lock size={16} />
+                  </span>
+                  <input
+                    id="login-password"
+                    type={lihatPassword ? "text" : "password"}
+                    className="input w-full pl-10 pr-10"
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleVerifyPassword()}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLihatPassword((v) => !v)}
+                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-stone-400 hover:text-stone-800"
+                    title={lihatPassword ? "Sembunyikan password" : "Lihat password"}
+                    aria-label={lihatPassword ? "Sembunyikan password" : "Lihat password"}
+                  >
+                    {lihatPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
-                <input
-                  type={lihatPassword ? "text" : "password"}
-                  className="input input-bordered w-full pl-10 pr-10 text-center text-gray-800 bg-white"
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleVerifyPassword()}
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={() => setLihatPassword((v) => !v)}
-                  className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
-                  title={lihatPassword ? "Sembunyikan password" : "Lihat password"}
-                  aria-label={lihatPassword ? "Sembunyikan password" : "Lihat password"}
-                >
-                  {lihatPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
               </div>
 
               <button
-                className="btn btn-primary btn-block mt-3 gap-2"
+                className="btn btn-primary mt-5 w-full gap-2"
                 onClick={handleVerifyPassword}
                 disabled={loading || !password}
               >
-                {loading ? <span className="loading loading-spinner loading-sm" /> : <ArrowRight size={18} />}
+                {loading ? <span className="loading loading-spinner loading-sm" /> : <ArrowRight size={17} />}
                 {loading ? "Memverifikasi..." : "Masuk"}
               </button>
 
-              <div className="flex justify-between w-full mt-2">
+              <div className="mt-4 flex w-full items-center justify-between text-sm">
                 <button
-                  className="btn btn-ghost btn-xs text-gray-500"
+                  className="text-stone-500 transition hover:text-stone-900"
                   onClick={handleCancel}
                   disabled={loading}
                 >
                   ← Batal
                 </button>
                 <button
-                  className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800 hover:bg-stone-100"
+                  className="text-stone-500 transition hover:text-stone-900"
                   onClick={() => { setStep("reset"); setError(""); }}
                   disabled={loading}
                 >
-                  Lupa Password?
+                  Lupa password?
                 </button>
               </div>
-            </>
+            </div>
           )}
 
           {step === "reset" && userData && (
-            <>
-              <div className="badge badge-warning mb-2 gap-1">
-                <RefreshCw size={12} /> Reset Password
-              </div>
-              <p className="text-sm text-gray-600 mb-1">
-                Bikin password baru buat <b className="text-gray-800">{userData.nama || userData.email}</b>.
-              </p>
-              <p className="text-xs text-gray-400 mb-4">
-                Pastikan password baru Anda diingat.
+            <div className="mt-8">
+              <p className="text-sm leading-relaxed text-stone-500">
+                Bikin password baru untuk <span className="font-semibold text-stone-800">{namaTampil}</span>. Pastikan password baru Anda diingat.
               </p>
 
-              <div className="space-y-2 w-full">
-                <div className="relative w-full">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                    <Lock size={16} />
+              <div className="mt-6 space-y-4">
+                <div>
+                  <label className="auth-label" htmlFor="login-pass-baru">Password baru</label>
+                  <div className="relative w-full">
+                    <span className="auth-ikon-field">
+                      <Lock size={16} />
+                    </span>
+                    <input
+                      id="login-pass-baru"
+                      type={lihatBaru ? "text" : "password"}
+                      className="input w-full pl-10 pr-10"
+                      placeholder="Minimal 6 karakter"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLihatBaru((v) => !v)}
+                      className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-stone-400 hover:text-stone-800"
+                      title={lihatBaru ? "Sembunyikan password" : "Lihat password"}
+                      aria-label={lihatBaru ? "Sembunyikan password" : "Lihat password"}
+                    >
+                      {lihatBaru ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
                   </div>
-                  <input
-                    type={lihatBaru ? "text" : "password"}
-                    className="input input-bordered w-full pl-10 pr-10 text-sm text-gray-800 bg-white"
-                    placeholder="Password Baru (min 6 karakter)"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setLihatBaru((v) => !v)}
-                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
-                    title={lihatBaru ? "Sembunyikan password" : "Lihat password"}
-                    aria-label={lihatBaru ? "Sembunyikan password" : "Lihat password"}
-                  >
-                    {lihatBaru ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
                 </div>
-                <div className="relative w-full">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                    <Lock size={16} />
+                <div>
+                  <label className="auth-label" htmlFor="login-pass-konfirmasi">Konfirmasi password baru</label>
+                  <div className="relative w-full">
+                    <span className="auth-ikon-field">
+                      <Lock size={16} />
+                    </span>
+                    <input
+                      id="login-pass-konfirmasi"
+                      type={lihatKonfirmasi ? "text" : "password"}
+                      className="input w-full pl-10 pr-10"
+                      placeholder="Ulangi password baru"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLihatKonfirmasi((v) => !v)}
+                      className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-stone-400 hover:text-stone-800"
+                      title={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
+                      aria-label={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
+                    >
+                      {lihatKonfirmasi ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
                   </div>
-                  <input
-                    type={lihatKonfirmasi ? "text" : "password"}
-                    className="input input-bordered w-full pl-10 pr-10 text-sm text-gray-800 bg-white"
-                    placeholder="Konfirmasi Password Baru"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setLihatKonfirmasi((v) => !v)}
-                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
-                    title={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
-                    aria-label={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
-                  >
-                    {lihatKonfirmasi ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
                 </div>
               </div>
 
               {resetError && (
-                <div className="alert alert-error mt-3 py-2 text-xs text-left w-full flex items-center gap-1">
+                <div className="alert alert-error mt-4 py-2 text-xs">
                   <AlertTriangle size={14} /> <span>{resetError}</span>
                 </div>
               )}
 
               {resetSuccess && (
-                <div className="alert alert-success mt-3 py-2 text-xs text-left w-full flex items-center gap-1">
+                <div className="alert alert-success mt-4 py-2 text-xs">
                   <CheckCircle2 size={14} /> <span>Password berhasil diubah! Mengalihkan...</span>
                 </div>
               )}
 
               <button
-                className="btn btn-primary btn-block mt-3 gap-2"
+                className="btn btn-primary mt-5 w-full gap-2"
                 onClick={handleResetPassword}
                 disabled={loading || !newPassword || !confirmPassword || resetSuccess}
               >
-                {loading ? <span className="loading loading-spinner loading-sm" /> : <Save size={18} />}
+                {loading ? <span className="loading loading-spinner loading-sm" /> : <Save size={17} />}
                 {loading ? "Menyimpan..." : "Simpan Password Baru"}
               </button>
 
               <button
-                className="btn btn-ghost btn-sm mt-2 text-gray-500 w-full"
+                className="btn btn-ghost mt-2 w-full text-stone-500"
                 onClick={() => { setStep("password"); setNewPassword(""); setConfirmPassword(""); setResetError(""); }}
                 disabled={loading || resetSuccess}
               >
-                ← Batal Reset
+                ← Batal reset
               </button>
-            </>
+            </div>
           )}
 
           {error && (
-            <div className="alert alert-error mt-4 py-2 text-xs text-left w-full">
+            <div className="alert alert-error mt-5 py-2 text-xs">
               <span>{error}</span>
             </div>
           )}
 
+          <div className="mt-8 lg:hidden">
+            <button
+              className="text-sm text-stone-500 transition hover:text-stone-900"
+              onClick={() => router.push("/signup")}
+            >
+              Belum punya akun? <span className="font-semibold text-stone-900">Sign Up</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

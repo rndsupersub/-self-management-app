@@ -15,7 +15,7 @@ import ViewerManager from "@/components/ViewerManager";
 import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS, lengkapiMenus } from "@/lib/defaultData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
-import { Menu, LogOut, CalendarDays } from "lucide-react";
+import { Menu, LogOut } from "lucide-react";
 
 export default function DashboardLayout({ children }) {
   const [user, setUser] = useState(null);
@@ -92,38 +92,39 @@ export default function DashboardLayout({ children }) {
 
   if (loading) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-base-200">
-        <span className="h-8 w-8 animate-spin rounded-full border-2 border-stone-200 border-t-stone-800" />
-        <p className="text-xs font-medium text-stone-500">Memuat workspace...</p>
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-[#f5f4f0]">
+        <span className="text-sm font-semibold tracking-tight text-stone-900">Self Management</span>
+        <span className="h-px w-24 overflow-hidden bg-stone-300">
+          <span className="block h-px w-1/2 animate-pulse bg-stone-800" />
+        </span>
+        <p className="text-xs text-stone-400">Menyiapkan ruang kerja</p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col bg-[#f5f4f0]">
       {/* TOP BAR */}
       <header
-        className="sticky top-0 z-30 border-b border-stone-200/70 bg-white/90 backdrop-blur-md"
+        className="sticky top-0 z-30 border-b border-stone-200/70 bg-[#f5f4f0]/90 backdrop-blur-md"
         data-html2canvas-ignore="true"
       >
-        <div className="flex items-center gap-2 px-3 py-2 md:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="flex h-14 items-center gap-2 px-3 md:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-stone-600 transition hover:bg-stone-100 md:hidden"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-stone-600 transition hover:bg-stone-200/50 md:hidden"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Buka menu"
             >
               <Menu size={19} />
             </button>
 
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-[11px] font-semibold tracking-tight text-white">
-                SM
-              </span>
-              <h1 className="hidden truncate text-sm font-semibold tracking-tight text-stone-900 sm:block md:text-[15px]">
-                Self Management
-              </h1>
-            </div>
+            <button
+              onClick={() => router.push("/dashboard")}
+              className="truncate text-[15px] font-semibold tracking-[-0.02em] text-stone-900"
+            >
+              Self Management
+            </button>
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1">
@@ -139,12 +140,10 @@ export default function DashboardLayout({ children }) {
             <ViewerManager user={user} />
             <TelegramSetting user={user} />
 
-            <div className="hidden items-center gap-1.5 rounded-lg bg-stone-100 px-2.5 py-1.5 text-[11px] font-medium text-stone-500 lg:flex">
-              <CalendarDays size={13} /> {today}
-            </div>
+            <span className="hidden px-2 text-xs text-stone-400 xl:inline">{today}</span>
 
             <button
-              className="grid h-9 w-9 place-items-center rounded-lg text-stone-500 transition hover:bg-rose-50 hover:text-rose-600"
+              className="grid h-9 w-9 place-items-center rounded-lg text-stone-500 transition hover:bg-stone-200/50 hover:text-stone-900"
               onClick={handleLogout}
               title="Logout"
               aria-label="Logout"
@@ -158,13 +157,13 @@ export default function DashboardLayout({ children }) {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* MOBILE SIDEBAR */}
         <div
-          className={`fixed inset-0 z-40 bg-stone-900/40 backdrop-blur-sm transition-opacity md:hidden ${
+          className={`fixed inset-0 z-40 bg-stone-900/30 backdrop-blur-sm transition-opacity md:hidden ${
             mobileSidebarOpen ? "visible opacity-100" : "invisible opacity-0"
           }`}
           onClick={() => setMobileSidebarOpen(false)}
         />
         <div
-          className={`fixed inset-y-0 left-0 z-50 w-72 transform bg-white shadow-2xl transition-transform duration-300 ease-out md:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 w-72 transform bg-[#f5f4f0] shadow-2xl transition-transform duration-300 ease-out md:hidden ${
             mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -178,8 +177,8 @@ export default function DashboardLayout({ children }) {
 
         {/* DESKTOP SIDEBAR */}
         <div
-          className={`hidden shrink-0 border-r border-stone-200/70 bg-white/60 transition-all duration-300 md:block ${
-            sidebarCollapsed ? "w-[74px]" : "w-64"
+          className={`hidden shrink-0 border-r border-stone-200/70 transition-all duration-300 md:block ${
+            sidebarCollapsed ? "w-[68px]" : "w-60"
           }`}
           data-html2canvas-ignore="true"
         >
@@ -190,7 +189,7 @@ export default function DashboardLayout({ children }) {
           />
         </div>
 
-        <main id="export-area" className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-7">
+        <main id="export-area" className="min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 md:px-10 md:py-9">
           {children}
         </main>
       </div>

@@ -575,3 +575,241 @@ select.select:disabled {
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* ===== Arah visual: editorial calm =====
+   Hierarki dibuat lewat tipografi dan ruang kosong. Kotak, garis, dan
+   bayangan dipakai seminimal mungkin. Fungsi dan warna semantik tetap. */
+:root {
+  --warna-latar: #f5f4f0;
+  --warna-kartu: #ffffff;
+  --warna-lembut: #faf9f6;
+  --warna-garis: rgba(28, 25, 23, 0.09);
+  --warna-garis-tegas: rgba(28, 25, 23, 0.18);
+  --warna-teks: #1c1917;
+  --warna-teks-kedua: #57534e;
+  --warna-teks-bantu: #857f77;
+
+  --radius-3: 6px;
+  --radius-4: 10px;
+  --radius-5: 12px;
+  --radius-6: 16px;
+  --radius-kartu: 10px;
+  --radius-tombol: 6px;
+  --radius-input: 8px;
+  --radius-modal: 12px;
+
+  /* Kartu datar; bayangan hanya untuk lapisan mengambang (menu, modal). */
+  --bayangan-1: none;
+  --bayangan-2: none;
+  --bayangan-3: 0 16px 48px rgba(28, 25, 23, 0.14);
+
+  --gradasi-lembut: none;
+  --gradasi-utama: none;
+}
+
+body {
+  background-color: var(--warna-latar);
+  color: var(--warna-teks);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* Skala teks: minimal 12px untuk label, 13px untuk teks bantu, 15px isi. */
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+}
+.text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+.text-sm {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+/* Kartu: bidang tenang tanpa garis keras dan tanpa bayangan. */
+.card {
+  border: 1px solid var(--warna-garis);
+  border-radius: var(--radius-kartu);
+  box-shadow: none;
+}
+.shadow-xs,
+.shadow-sm,
+.shadow,
+.shadow-md,
+.shadow-lg,
+.shadow-xl,
+.shadow-2xl,
+.hover\:shadow-md:hover,
+.hover\:shadow-lg:hover,
+.hover\:shadow-xl:hover,
+.group:hover .group-hover\:shadow-md,
+.group:hover .group-hover\:shadow-lg {
+  box-shadow: none;
+}
+
+/* Garis pemisah dibuat sangat lembut supaya tidak membingkai tiap kotak. */
+.border-stone-100,
+.border-stone-200,
+.border-stone-200\/70,
+.border-stone-200\/80,
+.border-stone-200\/90,
+.border-gray-100,
+.border-gray-200 {
+  border-color: var(--warna-garis);
+}
+.border-stone-300,
+.border-gray-300 {
+  border-color: var(--warna-garis-tegas);
+}
+
+/* Lapisan mengambang tetap punya bayangan agar jelas berada di atas. */
+.modal-box,
+.dropdown-content,
+.menu.bg-white {
+  box-shadow: var(--bayangan-3);
+  border-radius: var(--radius-modal);
+}
+
+/* Tombol: rata, tanpa gradasi. Utama = tinta pekat. */
+.btn {
+  border-radius: var(--radius-tombol);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  box-shadow: none;
+}
+.btn-primary {
+  background-color: var(--warna-teks);
+  background-image: none;
+  border-color: var(--warna-teks);
+  color: #fff;
+}
+.btn-primary:hover {
+  background-color: #33302b;
+  background-image: none;
+  border-color: #33302b;
+}
+.btn-ghost:hover {
+  background-color: rgba(28, 25, 23, 0.05);
+}
+.input,
+.select,
+.textarea {
+  border-radius: var(--radius-input);
+  background-color: #fff;
+  border-color: var(--warna-garis-tegas);
+}
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--warna-teks);
+  box-shadow: none;
+  outline: none;
+}
+
+/* ===== Halaman masuk / daftar ===== */
+.auth-page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--warna-latar);
+}
+@media (min-width: 1024px) {
+  .auth-page {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+}
+.auth-brand {
+  display: none;
+  position: relative;
+  padding: 3.5rem 4rem;
+  background: #1c1917;
+  color: #f5f4f0;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+@media (min-width: 1024px) {
+  .auth-brand {
+    display: flex;
+  }
+}
+.auth-brand-judul {
+  font-size: clamp(2.75rem, 4.5vw, 4.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  max-width: 11ch;
+}
+.auth-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.25rem;
+}
+.auth-form {
+  width: 100%;
+  max-width: 25rem;
+}
+.auth-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--warna-teks-kedua);
+  margin-bottom: 0.4rem;
+}
+.auth-judul {
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  color: var(--warna-teks);
+}
+.auth-ikon-field {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 0.85rem;
+  color: var(--warna-teks-bantu);
+  pointer-events: none;
+}
+
+/* Halaman masuk tanpa kartu: input dan tombol memakai lebar penuh. */
+.auth-form .input {
+  height: 2.9rem;
+  font-size: 0.9375rem;
+}
+.auth-form .btn {
+  height: 2.9rem;
+  font-size: 0.875rem;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  color: var(--warna-teks-bantu);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--warna-garis);
+}
+
+/* ===== Badan halaman ===== */
+.halaman {
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
+}
