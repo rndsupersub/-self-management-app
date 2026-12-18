@@ -7,7 +7,7 @@ import { useRouter, useParams } from "next/navigation";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/lib/defaultData";
+import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS, lengkapiMenus } from "@/lib/defaultData";
 import { Menu, LogOut } from "lucide-react";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
@@ -66,8 +66,13 @@ export default function ActivityPage() {
         await setDoc(docRef, { templateVersion: TEMPLATE_VERSION }, { merge: true });
       }
 
-      if (Array.isArray(data.menus)) setMenus(data.menus);
-      else {
+      if (Array.isArray(data.menus)) {
+        const menusFinal = lengkapiMenus(data.menus, data.menusArsip);
+        setMenus(menusFinal);
+        if (menusFinal !== data.menus) {
+          await setDoc(docRef, { menus: menusFinal }, { merge: true });
+        }
+      } else {
         await setDoc(docRef, { menus: DEFAULT_MENUS }, { merge: true });
         setMenus(DEFAULT_MENUS);
       }
@@ -283,7 +288,7 @@ export default function ActivityPage() {
                 <ul>
                   <li>
                     <a onClick={() => router.push("/dashboard")} className="cursor-pointer">
-                      🏠 Dashboard
+                       Dashboard
                     </a>
                   </li>
                   {parentPath.map((id, idx) => {
@@ -305,7 +310,7 @@ export default function ActivityPage() {
 
               {isBisnisMain && user && (
                 <div>
-                  <h1 className="text-xl md:text-2xl font-bold mb-4 md:mb-6">💼 Kalender Bisnis</h1>
+                  <h1 className="text-xl md:text-2xl font-bold mb-4 md:mb-6"> Kalender Bisnis</h1>
                   <BisnisCalendar
                     user={user}
                     db={db}
@@ -317,14 +322,14 @@ export default function ActivityPage() {
 
               {isHafalanMain && (
                 <div className="space-y-4">
-                  <h1 className="text-xl md:text-2xl font-bold mb-4">📖 Hafalan Qur&apos;an</h1>
+                  <h1 className="text-xl md:text-2xl font-bold mb-4"> Hafalan Qur&apos;an</h1>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <MurajaahTracker progressData={progressData} onUpdate={updateProgress} />
                     <WeeklyTest progressData={progressData} onUpdate={updateProgress} />
                   </div>
                   <HeatmapCalendar progress={progress} activityId="hafalan" />
                   <div className="mt-6">
-                    <h2 className="text-lg font-semibold mb-3">📚 Daftar Juz</h2>
+                    <h2 className="text-lg font-semibold mb-3"> Daftar Juz</h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {selectedActivity?.children?.map((juz) => {
                         const totalSurat = juz.children?.length || 0;
@@ -375,7 +380,7 @@ export default function ActivityPage() {
                             <div className="flex justify-between items-center">
                               <h3 className="card-title text-sm">{surat.label}</h3>
                               <span className={`badge ${selesai ? "badge-success" : "badge-ghost"} badge-sm`}>
-                                {selesai ? "✅" : "⏳"}
+                                {selesai ? "" : "⏳"}
                               </span>
                             </div>
                           </div>
@@ -412,7 +417,7 @@ export default function ActivityPage() {
                     <div className="space-y-4 max-w-2xl">
                       <div className="card bg-base-100 shadow">
                         <div className="card-body p-4">
-                          <h3 className="card-title text-sm">📊 Progress</h3>
+                          <h3 className="card-title text-sm"> Progress</h3>
                           <progress
                             className="progress progress-primary w-full h-3"
                             value={Math.min(100, Math.round(((progressData?.page || 0) / (selectedActivity.target || 1)) * 100))}
@@ -426,7 +431,7 @@ export default function ActivityPage() {
                       </div>
                       <div className="card bg-base-100 shadow">
                         <div className="card-body p-4">
-                          <h3 className="card-title text-sm">✏️ Update Progress</h3>
+                          <h3 className="card-title text-sm"> Update Progress</h3>
                           <div className="flex gap-2 mt-2">
                             <input
                               type="number"
@@ -482,7 +487,6 @@ export default function ActivityPage() {
 
               {!selectedActivity && (
                 <div className="text-center text-base-content/50 mt-20">
-                  <p className="text-2xl mb-2">📋</p>
                   <p>Aktivitas tidak ditemukan</p>
                 </div>
               )}

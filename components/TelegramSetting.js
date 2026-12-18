@@ -56,15 +56,15 @@ export default function TelegramSetting({ user }) {
       const data = await res.json();
       const jumlahOk = (data.bots || []).filter((b) => b.ok).length;
       if (jumlahOk > 0 && (!data.gagal || data.gagal.length === 0)) {
-        setWebhookMsg({ type: "success", msg: `✅ ${jumlahOk} webhook bot aktif dan pakai secret token.` });
+        setWebhookMsg({ type: "success", msg: ` ${jumlahOk} webhook bot aktif dan pakai secret token.` });
       } else if (jumlahOk > 0) {
-        setWebhookMsg({ type: "success", msg: `✅ ${jumlahOk} webhook aktif. Belum aktif: ${(data.gagal || []).join(", ")}.` });
+        setWebhookMsg({ type: "success", msg: ` ${jumlahOk} webhook aktif. Belum aktif: ${(data.gagal || []).join(", ")}.` });
       } else {
-        setWebhookMsg({ type: "error", msg: `❌ ${data.error || data.description || "Gagal daftarin webhook"}` });
+        setWebhookMsg({ type: "error", msg: ` ${data.error || data.description || "Gagal daftarin webhook"}` });
       }
       await cekWebhook();
     } catch (e) {
-      setWebhookMsg({ type: "error", msg: `❌ ${e.message}` });
+      setWebhookMsg({ type: "error", msg: ` ${e.message}` });
     } finally {
       setWebhookBusy(false);
     }
@@ -77,9 +77,9 @@ export default function TelegramSetting({ user }) {
       const headers = await authHeaders();
       const res = await fetch("/api/telegram/generate-code", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ uid: user.uid }) });
       const data = await res.json();
-      if (data.ok) { setCode(data.code); setToast({ type: "success", msg: `✅ Kode: ${data.code}` }); }
-      else setToast({ type: "error", msg: `❌ ${data.error}` });
-    } catch (e) { setToast({ type: "error", msg: `❌ ${e.message}` }); }
+      if (data.ok) { setCode(data.code); setToast({ type: "success", msg: ` Kode: ${data.code}` }); }
+      else setToast({ type: "error", msg: ` ${data.error}` });
+    } catch (e) { setToast({ type: "error", msg: ` ${e.message}` }); }
     finally { setLoading(false); }
   };
 
@@ -88,8 +88,8 @@ export default function TelegramSetting({ user }) {
     try {
       const headers = await authHeaders();
       const res = await fetch("/api/telegram/generate-code", { method: "DELETE", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ uid: user.uid }) });
-      if (res.ok) { setToast({ type: "success", msg: "✅ Telegram di-disconnect." }); setStatus({ linked: false }); }
-    } catch (e) { setToast({ type: "error", msg: `❌ ${e.message}` }); }
+      if (res.ok) { setToast({ type: "success", msg: " Telegram di-disconnect." }); setStatus({ linked: false }); }
+    } catch (e) { setToast({ type: "error", msg: ` ${e.message}` }); }
   };
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 8000); return () => clearTimeout(t); }, [toast]);
@@ -122,7 +122,7 @@ export default function TelegramSetting({ user }) {
 
                 {status?.linked && (
                   <>
-                    <div className="alert alert-success py-2"><span className="text-xs">✅ Telegram udah nyambung</span></div>
+                    <div className="alert alert-success py-2"><span className="text-xs"> Telegram udah nyambung</span></div>
                     <div className="bg-base-200 p-3 rounded text-xs space-y-1">
                       <p><b>Username:</b> @{status.telegramUsername || "(no username)"}</p>
                       <p><b>Chat ID:</b> {status.telegramChatId}</p>
@@ -133,7 +133,7 @@ export default function TelegramSetting({ user }) {
 
                 {status && !status.linked && (
                   <>
-                    <div className="alert alert-warning py-2"><span className="text-xs">⚠️ Belum di-link ke Telegram</span></div>
+                    <div className="alert alert-warning py-2"><span className="text-xs"> Belum di-link ke Telegram</span></div>
                     {!code ? (
                       <>
                         <p className="text-xs text-gray-600">Klik tombol di bawah buat generate code. Code ini <b>sekali pakai</b>.</p>
@@ -149,7 +149,7 @@ export default function TelegramSetting({ user }) {
                           <p className="text-3xl font-mono font-bold text-stone-900 tracking-widest">{code}</p>
                         </div>
                         <div className="bg-base-200 p-3 rounded text-xs space-y-2">
-                          <p className="font-semibold">📖 Cara pakai:</p>
+                          <p className="font-semibold"> Cara pakai:</p>
                           <p>1. Buka Telegram</p>
                           <p>2. Cari <b>@self_manage_alfathan_bot</b></p>
                           <p>3. Kirim pesan:</p>
@@ -163,7 +163,7 @@ export default function TelegramSetting({ user }) {
 
                 {/* DAFTAR BOT: fitur dipisah per bot. */}
                 <div className="border-t border-gray-200 pt-3">
-                  <p className="text-xs font-semibold text-gray-700 mb-1">🤖 Daftar Bot</p>
+                  <p className="text-xs font-semibold text-gray-700 mb-1"> Daftar Bot</p>
                   <p className="text-[10px] text-gray-500 mb-2">
                     Tiap bot punya tugas sendiri. Status di bawah menunjukkan webhook bot sudah aktif atau belum.
                   </p>
@@ -198,7 +198,7 @@ export default function TelegramSetting({ user }) {
                   )}
 
                   <div className="mt-2 bg-base-200 p-2 rounded text-[10px] text-gray-600 space-y-1">
-                    <p className="font-semibold text-gray-700">👥 Pakai di grup</p>
+                    <p className="font-semibold text-gray-700"> Pakai di grup</p>
                     <p>1. BotFather → /setprivacy → pilih bot → <b>Disable</b>, lalu keluarkan &amp; masukkan ulang bot ke grup.</p>
                     <p>2. Tambahkan bot ke grup, lalu panggil: <code>@nama_bot</code> — bot jawab “Iya bos”.</p>
                     <p>3. Tanya bebas: “ada jadwal apa hari ini?”, “ada yang terlewat?”, “pembayaran handgrips berapa hari lagi?”</p>

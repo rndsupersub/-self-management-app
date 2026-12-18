@@ -56,7 +56,7 @@ export default function HeatmapCalendar({ progress, activityId }) {
   return (
     <div className="card bg-base-100 shadow">
       <div className="card-body p-4">
-        <h3 className="card-title text-base">📅 Konsistensi 90 Hari Terakhir</h3>
+        <h3 className="card-title text-base"> Konsistensi 90 Hari Terakhir</h3>
 
         <div className="flex gap-1 overflow-x-auto pb-2">
           {weeks.map((week, wi) => (

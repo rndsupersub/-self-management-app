@@ -41,7 +41,6 @@ export default function MainContent({
       <div className="p-4">
         <Schedule todayProgress={progress?.[today] || {}} onUpdate={updateProgress} />
         <div className="text-center text-base-content/50 mt-20">
-          <p className="text-2xl mb-2">📋</p>
           <p>Pilih aktivitas dari sidebar</p>
         </div>
         <Finance />
@@ -54,7 +53,6 @@ export default function MainContent({
       <div className="p-4">
         <Schedule todayProgress={progress?.[today] || {}} onUpdate={updateProgress} />
         <div className="text-center text-base-content/50 mt-20">
-          <p className="text-2xl mb-2">📋</p>
           <p>Pilih aktivitas dari sidebar</p>
         </div>
         <Finance />
@@ -82,14 +80,14 @@ export default function MainContent({
           <div className="flex items-center gap-2 mb-4">
             <h1 className="text-xl font-bold">{selectedActivity.label}</h1>
             <span className={`badge ${isDone ? 'badge-success' : 'badge-ghost'}`}>
-              {isDone ? '✅ Selesai' : `${pct}%`}
+              {isDone ? ' Selesai' : `${pct}%`}
             </span>
           </div>
 
           <div className="space-y-4">
             <div className="card bg-base-100 shadow">
               <div className="card-body p-4">
-                <h3 className="card-title text-sm">📊 Progress</h3>
+                <h3 className="card-title text-sm"> Progress</h3>
                 <progress className="progress progress-primary w-full h-3" value={pct} max="100" />
                 <div className="flex justify-between text-sm">
                   <span>{value} / {target} {selectedActivity.unit}</span>
@@ -100,7 +98,7 @@ export default function MainContent({
 
             <div className="card bg-base-100 shadow">
               <div className="card-body p-4">
-                <h3 className="card-title text-sm">✏️ Update Progress</h3>
+                <h3 className="card-title text-sm"> Update Progress</h3>
                 <div className="flex gap-2 mt-2">
                   <input
                     type="number"
@@ -171,7 +169,7 @@ export default function MainContent({
                     <div className="flex justify-between items-center">
                       <span className="text-sm">{child.label}</span>
                       <span className={`badge ${isChildDone ? 'badge-success' : 'badge-ghost'} text-xs`}>
-                        {isChildDone ? '✅' : `${childPct}%`}
+                        {isChildDone ? '' : `${childPct}%`}
                       </span>
                     </div>
                   </div>

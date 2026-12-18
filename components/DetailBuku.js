@@ -206,17 +206,17 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <span className="badge badge-primary badge-sm">
-                  {buku.kategoriId === "belajar" ? "📘 Buku Belajar" : "📖 Buku Santai"}
+                  {buku.kategoriId === "belajar" ? " Buku Belajar" : " Buku Santai"}
                 </span>
                 {bukuSelesai && (
-                  <span className="badge badge-success badge-sm">✅ Selesai</span>
+                  <span className="badge badge-success badge-sm"> Selesai</span>
                 )}
               </div>
               <h1 className="text-xl font-bold text-gray-800 mb-1">
                 {buku.judul}
               </h1>
               <p className="text-sm text-gray-600">
-                ✍️ {buku.penulis}
+                 {buku.penulis}
                 {buku.edisi && ` • ${buku.edisi}`}
               </p>
             </div>
@@ -227,7 +227,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                 onClick={() => setConfirmHapus(true)}
                 title="Hapus buku"
               >
-                🗑️
+                
               </button>
             </div>
           </div>
@@ -262,7 +262,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
         {/* Progress */}
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-3">
-            <p className="text-xs text-gray-500 mb-1">📊 Progress</p>
+            <p className="text-xs text-gray-500 mb-1"> Progress</p>
             <p className="text-xl font-bold text-gray-800">{progress}%</p>
             <progress
               className="progress progress-primary w-full h-2 mt-1"
@@ -278,7 +278,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
         {/* Target per Sesi */}
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-3">
-            <p className="text-xs text-gray-500 mb-1">🎯 Target / Sesi</p>
+            <p className="text-xs text-gray-500 mb-1"> Target / Sesi</p>
             {!editTarget ? (
               <div className="flex items-center justify-between">
                 <p className="text-xl font-bold text-gray-800">
@@ -291,7 +291,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                     setEditTarget(true);
                   }}
                 >
-                  ✏️
+                  
                 </button>
               </div>
             ) : (
@@ -325,7 +325,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
         {/* Sisa Halaman */}
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-3">
-            <p className="text-xs text-gray-500 mb-1">📄 Sisa</p>
+            <p className="text-xs text-gray-500 mb-1"> Sisa</p>
             <p className="text-xl font-bold text-gray-800">{sisa}</p>
             <p className="text-xs text-gray-500 mt-1">halaman</p>
           </div>
@@ -334,12 +334,12 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
         {/* Estimasi Selesai */}
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-3">
-            <p className="text-xs text-gray-500 mb-1">🏁 Estimasi Selesai</p>
+            <p className="text-xs text-gray-500 mb-1"> Estimasi Selesai</p>
             <p className="text-sm font-bold text-gray-800">
               {estimasi ? formatTanggal(estimasi, "pendek") : "—"}
             </p>
             <p className="text-xs text-gray-500 mt-1">
-              🔥 Streak: {streak} minggu
+               Streak: {streak} minggu
             </p>
           </div>
         </div>
@@ -349,7 +349,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-base font-bold text-gray-800 mb-3">
-            📚 Progress per Bab
+             Progress per Bab
           </h3>
 
           <div className="space-y-3">
@@ -373,7 +373,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                       <span className="text-xs font-semibold text-gray-700">
                         {babProgress}%
                       </span>
-                      {babSelesai && <span className="text-sm">✅</span>}
+                      {babSelesai && <span className="text-sm"></span>}
                     </div>
                   </div>
                   <progress
@@ -394,14 +394,14 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-base font-bold text-gray-800 mb-3">
-            📄 Peta Halaman
+             Peta Halaman
           </h3>
           <p className="text-xs text-gray-500 mb-3">
-            🟢 Udah dibaca • ⚪ Belum dibaca • Klik halaman untuk toggle
+             Udah dibaca •  Belum dibaca • Klik halaman untuk toggle
           </p>
           {halamanMulai > 1 && (
             <p className="text-xs text-stone-800 mb-3">
-              ℹ️ Halaman 1–{halamanMulai - 1} adalah front matter, tidak dihitung dalam progress.
+              ℹ Halaman 1–{halamanMulai - 1} adalah front matter, tidak dihitung dalam progress.
             </p>
           )}
 
@@ -436,7 +436,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
           <div className="card-body p-4">
             <div className="flex justify-between items-center mb-3">
               <h3 className="text-base font-bold text-green-800">
-                🎓 Kesimpulan Akhir Buku
+                 Kesimpulan Akhir Buku
               </h3>
               {!editKesimpulan && (
                 <button
@@ -446,7 +446,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                     setEditKesimpulan(true);
                   }}
                 >
-                  {buku.kesimpulan ? "✏️ Edit" : "➕ Tambah"}
+                  {buku.kesimpulan ? " Edit" : " Tambah"}
                 </button>
               )}
             </div>
@@ -478,7 +478,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                     className="btn btn-primary btn-sm flex-1"
                     onClick={handleSimpanKesimpulan}
                   >
-                    💾 Simpan
+                     Simpan
                   </button>
                   <button
                     className="btn btn-ghost btn-sm text-gray-700"
@@ -497,12 +497,11 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-base font-bold text-gray-800 mb-3">
-            📅 Riwayat Baca ({riwayatBaca.length} sesi)
+             Riwayat Baca ({riwayatBaca.length} sesi)
           </h3>
 
           {riwayatBaca.length === 0 ? (
             <div className="text-center py-6 text-gray-400">
-              <p className="text-2xl mb-2">📭</p>
               <p className="text-sm">
                 Belum ada riwayat baca. Input dari kalender.
               </p>
@@ -516,7 +515,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                 >
                   <div className="flex justify-between items-start mb-1">
                     <p className="text-sm font-semibold text-gray-800">
-                      📅 {formatTanggal(entry.tanggal, "pendek")}
+                       {formatTanggal(entry.tanggal, "pendek")}
                     </p>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-gray-500">
@@ -528,20 +527,20 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                         onClick={() => handleEditRiwayat(entry)}
                         title="Edit riwayat"
                       >
-                        ✏️
+                        
                       </button>
                       <button
                         className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                         onClick={() => handleHapusRiwayat(entry.tanggal)}
                         title="Hapus riwayat"
                       >
-                        🗑️
+                        
                       </button>
                     </div>
                   </div>
                   {entry.catatan && (
                     <p className="text-xs text-gray-700 whitespace-pre-wrap mt-1 bg-white p-2 rounded border border-gray-200">
-                      📝 {entry.catatan}
+                       {entry.catatan}
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2 mt-1">
@@ -552,7 +551,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                         rel="noopener noreferrer"
                         className="text-xs link link-primary"
                       >
-                        📁 GDrive
+                         GDrive
                       </a>
                     )}
                     {entry.tiktokUrl && (
@@ -562,7 +561,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                         rel="noopener noreferrer"
                         className="text-xs link link-primary"
                       >
-                        🎬 TikTok
+                         TikTok
                       </a>
                     )}
                   </div>
@@ -580,7 +579,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
             <div className="card-body p-4">
               <div className="flex justify-between items-center mb-3">
                 <h3 className="text-base font-bold text-gray-800">
-                  ✏️ Edit Riwayat Baca
+                   Edit Riwayat Baca
                 </h3>
                 <button
                   className="btn btn-ghost btn-sm text-gray-700"
@@ -591,7 +590,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
               </div>
 
               <p className="text-xs text-gray-500 mb-3">
-                📅 {formatTanggal(editingRiwayat, "pendek")}
+                 {formatTanggal(editingRiwayat, "pendek")}
               </p>
 
               <div className="space-y-3">
@@ -658,7 +657,7 @@ export default function DetailBuku({ buku, onUpdateBuku, onDeleteBuku }) {
                   className="btn btn-primary btn-sm flex-1"
                   onClick={handleSimpanEditRiwayat}
                 >
-                  💾 Simpan
+                   Simpan
                 </button>
                 <button
                   className="btn btn-ghost btn-sm text-gray-700"

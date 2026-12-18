@@ -134,7 +134,6 @@ export default function MenuCustomDetail({
     return (
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-8 text-center text-gray-400">
-          <p className="text-3xl mb-2">📭</p>
           <p className="text-sm">Menu custom tidak ditemukan.</p>
         </div>
       </div>
@@ -144,7 +143,7 @@ export default function MenuCustomDetail({
   // ========== RENDER ==========
   const renderBreadcrumb = () => {
     const items = [
-      { nama: "🏠 Dashboard", path: "/dashboard" },
+      { nama: "Dashboard", path: "/dashboard" },
       { nama: customMenu.nama, path: `/dashboard/${customId}` },
     ];
     let currentPath = `/dashboard/${customId}`;
@@ -175,7 +174,6 @@ export default function MenuCustomDetail({
       return (
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-8 text-center text-gray-400">
-            <p className="text-3xl mb-2">📭</p>
             <p className="text-sm">Belum ada item di sini. Klik &quot;+ Tambah&quot; untuk mulai.</p>
           </div>
         </div>
@@ -200,14 +198,14 @@ export default function MenuCustomDetail({
                       onClick={(e) => handleRename(sub.id, sub.nama, e)}
                       title="Rename"
                     >
-                      ✏️
+                      
                     </button>
                     <button
                       className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                       onClick={(e) => handleHapus(sub.id, e)}
                       title="Hapus"
                     >
-                      🗑️
+                      
                     </button>
                   </div>
                 </div>
@@ -243,13 +241,13 @@ export default function MenuCustomDetail({
       return (
         <>
           {renderTabs([
-            { id: "materi", label: "📚 Materi" },
-            { id: "kalender", label: "📅 Kalender" },
+            { id: "materi", label: "Materi" },
+            { id: "kalender", label: "Kalender" },
           ])}
           {activeTab === "materi" && (
             <>
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-bold text-gray-800">📁 Sub-kategori</h2>
+                <h2 className="text-lg font-bold text-gray-800"> Sub-kategori</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
                   + Tambah Sub-kategori
                 </button>
@@ -279,13 +277,13 @@ export default function MenuCustomDetail({
       return (
         <>
           {renderTabs([
-            { id: "materi", label: "📚 Materi" },
-            { id: "kalender", label: "📅 Kalender" },
+            { id: "materi", label: "Materi" },
+            { id: "kalender", label: "Kalender" },
           ])}
           {activeTab === "materi" && (
             <>
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-bold text-gray-800">🛠️ Tools</h2>
+                <h2 className="text-lg font-bold text-gray-800"> Tools</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
                   + Tambah Tool
                 </button>
@@ -317,14 +315,14 @@ export default function MenuCustomDetail({
       return (
         <>
           {renderTabs([
-            { id: "materi", label: "📚 Materi" },
-            { id: "kalender", label: "📅 Kalender" },
+            { id: "materi", label: "Materi" },
+            { id: "kalender", label: "Kalender" },
           ])}
           {activeTab === "materi" && (
             <>
               <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-bold text-gray-800">📚 Fitur</h2>
+                  <h2 className="text-lg font-bold text-gray-800"> Fitur</h2>
                   <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded px-2 py-1">
                     <span className={`w-3 h-3 rounded-full ${style.bg}`} />
                     <span className="text-xs text-gray-500">Warna bar</span>
@@ -332,7 +330,7 @@ export default function MenuCustomDetail({
                       className="btn btn-ghost btn-xs text-gray-600"
                       onClick={() => setShowColorPicker(!showColorPicker)}
                     >
-                      🎨
+                      
                     </button>
                   </div>
                 </div>
@@ -344,7 +342,7 @@ export default function MenuCustomDetail({
                 <div className="card bg-white shadow border border-stone-300 mb-4">
                   <div className="card-body p-4">
                     <p className="text-xs font-semibold text-stone-700 mb-2">
-                      🎨 Pilih Warna untuk Tool &quot;{item.nama}&quot;
+                       Pilih Warna untuk Tool &quot;{item.nama}&quot;
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {WARNA_OPTIONS.map((w) => (
@@ -400,13 +398,13 @@ export default function MenuCustomDetail({
       return (
         <>
           {renderTabs([
-            { id: "materi", label: "📚 Materi" },
-            { id: "kalender", label: "📅 Kalender" },
+            { id: "materi", label: "Materi" },
+            { id: "kalender", label: "Kalender" },
           ])}
           {activeTab === "materi" && (
             <>
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-bold text-gray-800">{isParts ? "📹 Part" : "📚 Fitur"}</h2>
+                <h2 className="text-lg font-bold text-gray-800">{isParts ? " Part" : " Fitur"}</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => setShowForm(!showForm)}>
                   {isParts ? "+ Tambah Part" : "+ Tambah Fitur"}
                 </button>
@@ -436,15 +434,15 @@ export default function MenuCustomDetail({
       <>
         <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
           <p className="text-xs text-gray-500 italic">
-            📂 Ini halaman leaf. Mau tambah sub-fitur di sini?
+             Ini halaman leaf. Mau tambah sub-fitur di sini?
           </p>
           <button className="btn btn-outline btn-xs" onClick={() => setShowForm(!showForm)}>
             + Tambah Fitur
           </button>
         </div>
         {renderTabs([
-          { id: "hasil-belajar", label: "📝 Hasil Belajar" },
-          { id: "kalender", label: "📅 Kalender" },
+          { id: "hasil-belajar", label: "Hasil Belajar" },
+          { id: "kalender", label: "Kalender" },
         ])}
         {activeTab === "hasil-belajar" && (
           <BelajarUpload
@@ -485,7 +483,7 @@ export default function MenuCustomDetail({
       {showForm && (
         <div className="card bg-white shadow border border-gray-200 mb-4">
           <div className="card-body p-4">
-            <p className="text-xs font-semibold text-stone-700 mb-2">✏️ Tambah item baru</p>
+            <p className="text-xs font-semibold text-stone-700 mb-2"> Tambah item baru</p>
             <input
               type="text"
               className="input input-bordered w-full text-gray-800 bg-white"
@@ -496,7 +494,7 @@ export default function MenuCustomDetail({
             />
             <div className="flex gap-2 mt-3">
               <button className="btn btn-primary btn-sm flex-1" onClick={handleTambah}>
-                ➕ Tambah
+                 Tambah
               </button>
               <button
                 className="btn btn-ghost btn-sm text-gray-700"

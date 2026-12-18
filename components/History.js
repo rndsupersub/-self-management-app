@@ -14,9 +14,8 @@ export default function History({ progress }) {
     return (
       <div className="card bg-base-100 shadow mt-4">
         <div className="card-body p-4">
-          <h2 className="card-title text-base">📆 History</h2>
+          <h2 className="card-title text-base"> History</h2>
           <div className="text-center py-6 text-base-content/50">
-            <p className="text-2xl mb-2">📭</p>
             <p>Belum ada data history.</p>
             <p className="text-sm">Mulai catat progress hari ini!</p>
           </div>
@@ -29,7 +28,7 @@ export default function History({ progress }) {
     <div className="card bg-base-100 shadow mt-4">
       <div className="card-body p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="card-title text-base">📆 History</h2>
+          <h2 className="card-title text-base"> History</h2>
           <select 
             className="select select-bordered select-sm"
             value={selectedDate}
@@ -45,7 +44,7 @@ export default function History({ progress }) {
             {Object.entries(historyData).map(([key, value]) => {
               if (key === "catatan" || key === "skorEnergi") return null;
               const label = key.charAt(0).toUpperCase() + key.slice(1);
-              const val = value?.page || value?.progress || value?.jarak || value?.lesson || (value?.selesai ? "✅" : "❌");
+              const val = value?.page || value?.progress || value?.jarak || value?.lesson || (value?.selesai ? "" : "");
               return (
                 <div key={key} className="bg-base-200 p-2 rounded">
                   <span className="text-xs text-base-content/50">{label}</span>
@@ -54,11 +53,11 @@ export default function History({ progress }) {
               );
             })}
             <div className="bg-base-200 p-2 rounded col-span-2">
-              <span className="text-xs text-base-content/50">💪 Skor Energi</span>
+              <span className="text-xs text-base-content/50"> Skor Energi</span>
               <div className="font-medium">{historyData.skorEnergi || '-'}/10</div>
             </div>
             <div className="bg-base-200 p-2 rounded col-span-2">
-              <span className="text-xs text-base-content/50">📝 Catatan</span>
+              <span className="text-xs text-base-content/50"> Catatan</span>
               <div className="font-medium text-sm">{historyData.catatan || '-'}</div>
             </div>
           </div>

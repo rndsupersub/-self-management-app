@@ -102,7 +102,7 @@ export default function BisnisPage() {
 
       {migrasiNotif && (
         <div className="alert alert-success mb-4 text-sm" data-html2canvas-ignore="true">
-          <span>✅ Migrasi berhasil! Data bisnis lama lo udah dipindah ke brand &quot;Level Up&quot;.</span>
+          <span> Migrasi berhasil! Data bisnis lama lo udah dipindah ke brand &quot;Level Up&quot;.</span>
         </div>
       )}
 

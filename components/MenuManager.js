@@ -38,7 +38,7 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
   const [arsip, setArsip] = useState([]);
   const [toast, setToast] = useState(null);
   const [customName, setCustomName] = useState("");
-  const [customIcon, setCustomIcon] = useState("📌");
+  const [customIcon, setCustomIcon] = useState("");
   const [customWarna, setCustomWarna] = useState("gray");
   const [customKaryaMingguan, setCustomKaryaMingguan] = useState(false);
 
@@ -143,12 +143,12 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
   const handleAddCustom = () => {
     if (!customName.trim()) return;
     const id = `custom_${Date.now()}`;
-    const label = `${customIcon} ${customName.trim()}`;
+    const label = customIcon.trim() ? `${customIcon.trim()} ${customName.trim()}` : customName.trim();
     const newMenu = { id, label, type: "custom", required: false, visible: true, order: localMenus.length, warna: customWarna, fiturKaryaMingguan: customKaryaMingguan };
     const updated = [...localMenus, newMenu];
     setLocalMenus(updated); onUpdate(updated, arsip);
     saveMenusCustom({ ...menusCustom, [id]: { id, nama: label, warna: customWarna, subKategori: [], fiturKaryaMingguan: customKaryaMingguan, createdAt: new Date().toISOString() } });
-    setCustomName(""); setCustomIcon("📌"); setCustomWarna("gray"); setCustomKaryaMingguan(false);
+    setCustomName(""); setCustomIcon(""); setCustomWarna("gray"); setCustomKaryaMingguan(false);
     setToast({ msg: `Menu ditambahkan` });
   };
 
@@ -199,7 +199,7 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
                       <p className="text-xs font-semibold mb-2 flex items-center gap-1"><Plus size={14}/> Tambah Menu Custom</p>
                       <div className="space-y-2">
                         <div className="flex gap-1">
-                          <input type="text" className="input input-bordered input-sm w-14" value={customIcon} onChange={(e) => setCustomIcon(e.target.value)} placeholder="📌" />
+                          <input type="text" className="input input-bordered input-sm w-14" value={customIcon} onChange={(e) => setCustomIcon(e.target.value)} placeholder="Ikon" />
                           <input type="text" className="input input-bordered input-sm flex-1" value={customName} onChange={(e) => setCustomName(e.target.value)} placeholder="Nama menu..." />
                         </div>
                         <div>

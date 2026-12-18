@@ -237,11 +237,11 @@ export default function PortofolioPage() {
 
               <div className="mt-3 space-y-1 border-t border-stone-100 pt-2 text-[11px]">
                 <p className={b.bentrok > 0 ? "font-semibold text-amber-700" : "text-stone-500"}>
-                  {b.bentrok > 0 ? `⚠️ ${b.bentrok} kegiatan bentrok jadwal` : "✓ Tidak ada jadwal bentrok"}
+                  {b.bentrok > 0 ? ` ${b.bentrok} kegiatan bentrok jadwal` : "✓ Tidak ada jadwal bentrok"}
                 </p>
                 {b.jumlahBelumLunas > 0 ? (
                   <p className="text-stone-600">
-                    💳 {b.jumlahBelumLunas} pembayaran belum lunas · <strong>{formatRupiah(b.totalBelumLunas)}</strong>
+                     {b.jumlahBelumLunas} pembayaran belum lunas · <strong>{formatRupiah(b.totalBelumLunas)}</strong>
                   </p>
                 ) : (
                   <p className="text-stone-500">✓ Tidak ada pembayaran vendor yang belum lunas</p>

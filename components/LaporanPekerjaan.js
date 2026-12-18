@@ -176,7 +176,7 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
       if (narasi) {
         newReports.push({
           id: `rep_ringkasan_${start}`,
-          judul: `📊 Ringkasan ${activeTab === "mingguan" ? "Minggu" : "Bulan"} ini${brandNama ? ` — ${brandNama}` : ""}`,
+          judul: ` Ringkasan ${activeTab === "mingguan" ? "Minggu" : "Bulan"} ini${brandNama ? ` — ${brandNama}` : ""}`,
           fields: isiFieldsLaporan({ ringkasan: narasi }),
           gdriveUrl: "",
         });
@@ -188,7 +188,7 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
       const narasi = narasiKegiatan(k, { acuan, ptNama, brandNama, prioritasList, sumberList, kategoriList });
       newReports.push({
         id: `rep_keg_${k.id}`,
-        judul: `📋 ${k.judul}${brandNama ? ` — ${brandNama}` : ""}`,
+        judul: ` ${k.judul}${brandNama ? ` — ${brandNama}` : ""}`,
         fields: isiFieldsLaporan(narasi),
         gdriveUrl: "",
       });
@@ -204,7 +204,7 @@ export default function LaporanPekerjaan({ kegiatanList = [], vendorList = [], l
       const narasi = narasiKunjunganVendor(vendor, logs);
       newReports.push({
         id: `rep_vend_${vendor.id}`,
-        judul: `🏭 Vendor: ${vendor.nama} (${logs.length} kunjungan)`,
+        judul: ` Vendor: ${vendor.nama} (${logs.length} kunjungan)`,
         fields: isiFieldsLaporan(narasi),
         gdriveUrl: "",
       });

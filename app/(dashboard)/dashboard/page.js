@@ -95,7 +95,7 @@ export default function Dashboard() {
               ? {
                   ...item,
                   id: "bedah-buku",
-                  label: "📚 Bedah Buku",
+                  label: "Bedah Buku",
                   unit: "10 halaman/sesi",
                 }
               : item

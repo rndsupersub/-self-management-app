@@ -38,9 +38,9 @@ function labelPt(nama) {
 
 const BAGIAN = [
   { id: "berjalan", judul: "Sedang Berjalan", emoji: "⏳", warna: "text-emerald-700 bg-emerald-50 border-emerald-200" },
-  { id: "telat", judul: "Telat", emoji: "⚠️", warna: "text-red-700 bg-red-50 border-red-200" },
-  { id: "besok", judul: "Mulai Besok", emoji: "🕓", warna: "text-amber-700 bg-amber-50 border-amber-200" },
-  { id: "selesai", judul: "Baru Selesai", emoji: "✅", warna: "text-stone-600 bg-stone-100 border-stone-200" },
+  { id: "telat", judul: "Telat", emoji: "", warna: "text-red-700 bg-red-50 border-red-200" },
+  { id: "besok", judul: "Mulai Besok", emoji: "", warna: "text-amber-700 bg-amber-50 border-amber-200" },
+  { id: "selesai", judul: "Baru Selesai", emoji: "", warna: "text-stone-600 bg-stone-100 border-stone-200" },
 ];
 
 const AWAL = { jalur: "pekerjaan", ptId: null, brandId: null };
@@ -221,8 +221,8 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
 
       {/* Tingkat 1: Pekerjaan atau Bisnis. */}
       <div className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto pb-1" data-html2canvas-ignore="true">
-        {tombolLingkup(jalur === "pekerjaan", "🏢 Pekerjaan", () => pilihJalur("pekerjaan"), "Jadwal PT dan brand pekerjaan")}
-        {tombolLingkup(jalur === "bisnis", "💼 Bisnis", () => pilihJalur("bisnis"), "Jadwal brand bisnis")}
+        {tombolLingkup(jalur === "pekerjaan", " Pekerjaan", () => pilihJalur("pekerjaan"), "Jadwal PT dan brand pekerjaan")}
+        {tombolLingkup(jalur === "bisnis", " Bisnis", () => pilihJalur("bisnis"), "Jadwal brand bisnis")}
       </div>
 
       {/* Tingkat 2: PT di dalam Pekerjaan. */}

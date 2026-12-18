@@ -124,7 +124,7 @@ export default function TalaqyMilestone({
       {/* REMINDER */}
       <div className="alert alert-info py-2 text-xs">
         <span>
-          📌 Talaqy = setoran ke guru, terpisah dari progress surat. Rekaman
+           Talaqy = setoran ke guru, terpisah dari progress surat. Rekaman
           voice note Telegram masuk ke <b>Rekaman Hafalan</b> per surat, bukan
           otomatis ke talaqy. Isi talaqy di sini setelah benar-benar setoran.
         </span>
@@ -135,7 +135,7 @@ export default function TalaqyMilestone({
         <div className="card-body p-4">
           <div className="flex justify-between items-center mb-2">
             <h3 className="text-sm font-bold text-gray-800">
-              🎯 Progress Talaqy
+               Progress Talaqy
             </h3>
             <span className="badge badge-primary badge-sm font-bold">
               {persenTalaqy}%
@@ -176,11 +176,11 @@ export default function TalaqyMilestone({
               <div className="card-body p-4">
                 <div className="flex justify-between items-start mb-2">
                   <h4 className="text-sm font-bold text-gray-800">
-                    🎯 {m.label}
+                     {m.label}
                   </h4>
                   {sudahDiisi ? (
                     <span className="text-xs badge badge-success badge-sm">
-                      ✅ Sudah talaqy
+                       Sudah talaqy
                     </span>
                   ) : m.tercapai ? (
                     <span className="text-xs badge badge-warning badge-sm">
@@ -195,11 +195,11 @@ export default function TalaqyMilestone({
                 {sudahDiisi ? (
                   <div className="space-y-1">
                     <p className="text-xs text-gray-600">
-                      📅 {formatTanggalPendek(talaqyEntry.tanggal)}
+                       {formatTanggalPendek(talaqyEntry.tanggal)}
                     </p>
                     {talaqyEntry.totalKesalahan > 0 && (
                       <p className="text-xs text-error">
-                        ⚠️ Total: {talaqyEntry.totalKesalahan} kesalahan
+                         Total: {talaqyEntry.totalKesalahan} kesalahan
                       </p>
                     )}
                     {talaqyEntry.voiceNoteUrl && (
@@ -209,7 +209,7 @@ export default function TalaqyMilestone({
                         rel="noopener noreferrer"
                         className="text-xs link link-primary inline-block"
                       >
-                        🎙️ Rekaman talaqy
+                         Rekaman talaqy
                       </a>
                     )}
                     <div className="flex gap-1 mt-2">
@@ -217,13 +217,13 @@ export default function TalaqyMilestone({
                         className="btn btn-ghost btn-xs flex-1"
                         onClick={() => handleBukaForm(m.id)}
                       >
-                        ✏️ Edit
+                         Edit
                       </button>
                       <button
                         className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                         onClick={() => handleHapus(m.id)}
                       >
-                        🗑️
+                        
                       </button>
                     </div>
                   </div>
@@ -238,7 +238,7 @@ export default function TalaqyMilestone({
                         : "Isi talaqy"
                     }
                   >
-                    {m.tercapai ? "➕ Isi Talaqy" : "🔒 Belum siap"}
+                    {m.tercapai ? " Isi Talaqy" : " Belum siap"}
                   </button>
                 )}
               </div>
@@ -253,7 +253,7 @@ export default function TalaqyMilestone({
           <div className="card-body p-4 space-y-3">
             <div className="flex justify-between items-center">
               <h3 className="text-base font-bold text-gray-800">
-                ✏️ Talaqy — {getMilestoneLabel(activeMilestone)}
+                 Talaqy — {getMilestoneLabel(activeMilestone)}
               </h3>
               <button
                 className="btn btn-ghost btn-xs text-gray-500"
@@ -269,7 +269,7 @@ export default function TalaqyMilestone({
             {/* Tanggal */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                📅 Tanggal
+                 Tanggal
               </label>
               <input
                 type="date"
@@ -284,7 +284,7 @@ export default function TalaqyMilestone({
             {/* Voice Note URL */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                🎙️ Link rekaman talaqy (opsional)
+                 Link rekaman talaqy (opsional)
               </label>
               <input
                 type="url"
@@ -305,7 +305,7 @@ export default function TalaqyMilestone({
             {/* Kesalahan */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                ⚠️ Kesalahan (isi berapa kali)
+                 Kesalahan (isi berapa kali)
               </label>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                 {jenisKesalahanList.map((jk) => (
@@ -336,7 +336,7 @@ export default function TalaqyMilestone({
             {/* Catatan */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                📝 Catatan
+                 Catatan
               </label>
               <textarea
                 className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white"
@@ -352,7 +352,7 @@ export default function TalaqyMilestone({
             {/* Error */}
             {errorMsg && (
               <div className="alert alert-error py-2 text-xs">
-                <span>⚠️ {errorMsg}</span>
+                <span> {errorMsg}</span>
               </div>
             )}
 
@@ -362,7 +362,7 @@ export default function TalaqyMilestone({
                 className="btn btn-primary btn-sm flex-1"
                 onClick={handleSimpan}
               >
-                💾 Simpan
+                 Simpan
               </button>
               <button
                 className="btn btn-ghost btn-sm text-gray-700"
@@ -383,7 +383,7 @@ export default function TalaqyMilestone({
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-4">
             <h3 className="text-sm font-bold text-gray-800 mb-3">
-              📚 History Talaqy ({Object.keys(talaqyJuz).length})
+               History Talaqy ({Object.keys(talaqyJuz).length})
             </h3>
             <div className="space-y-2">
               {Object.entries(talaqyJuz).map(([milestoneId, entry]) => (
@@ -394,20 +394,20 @@ export default function TalaqyMilestone({
                   <div className="flex justify-between items-start mb-1">
                     <div className="flex-1">
                       <p className="text-sm font-semibold text-gray-800">
-                        🎯 {getMilestoneLabel(milestoneId)}
+                         {getMilestoneLabel(milestoneId)}
                       </p>
                       <p className="text-xs text-gray-600 mt-0.5">
-                        📅 {formatTanggal(entry.tanggal)}
+                         {formatTanggal(entry.tanggal)}
                       </p>
                       {entry.totalKesalahan > 0 && (
                         <p className="text-xs text-error mt-1">
-                          ⚠️ {entry.totalKesalahan} kesalahan —{" "}
+                           {entry.totalKesalahan} kesalahan —{" "}
                           {formatKesalahan(entry.kesalahan)}
                         </p>
                       )}
                       {entry.catatan && (
                         <p className="text-xs text-gray-600 mt-1 whitespace-pre-wrap">
-                          📝 {entry.catatan}
+                           {entry.catatan}
                         </p>
                       )}
                       {entry.voiceNoteUrl && (
@@ -417,7 +417,7 @@ export default function TalaqyMilestone({
                           rel="noopener noreferrer"
                           className="text-xs link link-primary mt-1 inline-block"
                         >
-                          🎙️ Rekaman talaqy
+                           Rekaman talaqy
                         </a>
                       )}
                     </div>

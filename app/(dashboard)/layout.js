@@ -12,7 +12,7 @@ import MenuManager from "@/components/MenuManager";
 import SyncSheetsButton from "@/components/SyncSheetsButton";
 import TelegramSetting from "@/components/TelegramSetting";
 import ViewerManager from "@/components/ViewerManager";
-import { DEFAULT_ACTIVITIES, DEFAULT_MENUS } from "@/lib/defaultData";
+import { DEFAULT_ACTIVITIES, DEFAULT_MENUS, lengkapiMenus } from "@/lib/defaultData";
 import { Menu, LogOut, CalendarDays } from "lucide-react";
 
 export default function DashboardLayout({ children }) {
@@ -48,7 +48,13 @@ export default function DashboardLayout({ children }) {
 
       const data = docSnap.data();
       if (Array.isArray(data.activities)) setActivities(data.activities);
-      if (Array.isArray(data.menus)) setMenus(data.menus);
+      if (Array.isArray(data.menus)) {
+        const menusFinal = lengkapiMenus(data.menus, data.menusArsip);
+        setMenus(menusFinal);
+        if (menusFinal !== data.menus) {
+          setDoc(docRef, { menus: menusFinal }, { merge: true });
+        }
+      }
       setMenusCustom(data.menusCustom || {});
       setLoading(false);
     });

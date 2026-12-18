@@ -249,7 +249,7 @@ export default function MurajaahMingguan({
       {/* REMINDER */}
       <div className="alert alert-warning py-2 text-xs">
         <span>
-          📌 Murajaah dicatat mingguan, terpisah dari progress surat dan talaqy.
+           Murajaah dicatat mingguan, terpisah dari progress surat dan talaqy.
           Isi jumlah halaman/bagian yang diulang, kesalahan, dan catatan.
         </span>
       </div>
@@ -288,7 +288,7 @@ export default function MurajaahMingguan({
                 className="btn btn-outline btn-xs text-gray-700"
                 onClick={handleMingguIni}
               >
-                📅 Minggu Ini
+                 Minggu Ini
               </button>
             </div>
           </div>
@@ -299,7 +299,7 @@ export default function MurajaahMingguan({
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-sm font-bold text-gray-800 mb-3">
-            📊 Statistik Minggu Ini
+             Statistik Minggu Ini
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             <div className="bg-stone-100 rounded p-2 border border-stone-200">
@@ -371,7 +371,7 @@ export default function MurajaahMingguan({
           <div className="card-body p-4 space-y-3">
             <div className="flex justify-between items-center">
               <h3 className="text-base font-bold text-gray-800">
-                {editingKey ? "✏️ Edit Murajaah" : "➕ Tambah Murajaah"}
+                {editingKey ? " Edit Murajaah" : " Tambah Murajaah"}
               </h3>
               <button
                 className="btn btn-ghost btn-xs text-gray-500"
@@ -387,7 +387,7 @@ export default function MurajaahMingguan({
             {/* Tanggal */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                📅 Tanggal
+                 Tanggal
               </label>
               <input
                 type="date"
@@ -402,7 +402,7 @@ export default function MurajaahMingguan({
             {/* Juz */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                📚 Juz
+                 Juz
               </label>
               <select
                 className="select select-bordered select-sm w-full text-gray-800 bg-white"
@@ -426,7 +426,7 @@ export default function MurajaahMingguan({
             {/* Surat */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                📖 Surat / Bagian
+                 Surat / Bagian
               </label>
               <select
                 className="select select-bordered select-sm w-full text-gray-800 bg-white"
@@ -447,7 +447,7 @@ export default function MurajaahMingguan({
             {/* Halaman */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                📄 Halaman (Range)
+                 Halaman (Range)
               </label>
               <div className="flex gap-2 items-center">
                 <input
@@ -483,7 +483,7 @@ export default function MurajaahMingguan({
             {/* Kesalahan */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                ⚠️ Kesalahan (isi berapa kali)
+                 Kesalahan (isi berapa kali)
               </label>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                 {jenisKesalahanList.map((jk) => (
@@ -509,7 +509,7 @@ export default function MurajaahMingguan({
             {/* Catatan */}
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">
-                📝 Catatan
+                 Catatan
               </label>
               <textarea
                 className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white"
@@ -525,7 +525,7 @@ export default function MurajaahMingguan({
             {/* Error */}
             {errorMsg && (
               <div className="alert alert-error py-2 text-xs">
-                <span>⚠️ {errorMsg}</span>
+                <span> {errorMsg}</span>
               </div>
             )}
 
@@ -535,7 +535,7 @@ export default function MurajaahMingguan({
                 className="btn btn-primary btn-sm flex-1"
                 onClick={handleSimpan}
               >
-                💾 Simpan
+                 Simpan
               </button>
               <button
                 className="btn btn-ghost btn-sm text-gray-700"
@@ -555,7 +555,7 @@ export default function MurajaahMingguan({
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-sm font-bold text-gray-800 mb-3">
-            📋 Murajaah Minggu Ini ({entriesMingguIni.length})
+             Murajaah Minggu Ini ({entriesMingguIni.length})
           </h3>
           {entriesMingguIni.length === 0 ? (
             <p className="text-sm text-gray-400 italic text-center py-6">
@@ -571,20 +571,20 @@ export default function MurajaahMingguan({
                   <div className="flex justify-between items-start mb-1">
                     <div className="flex-1">
                       <p className="text-sm font-semibold text-gray-800">
-                        📅 {formatTanggalPendek(entry.tanggal)}
+                         {formatTanggalPendek(entry.tanggal)}
                       </p>
                       <p className="text-xs text-gray-600 mt-0.5">
-                        📖 {getSuratLabel(entry.suratId)} • 📄{" "}
+                         {getSuratLabel(entry.suratId)} • {" "}
                         {entry.halamanMulai}--{entry.halamanSelesai}
                       </p>
                       {getTotalKesalahan(entry.kesalahan) > 0 && (
                         <p className="text-xs text-error mt-1">
-                          ⚠️ {formatKesalahan(entry.kesalahan)}
+                           {formatKesalahan(entry.kesalahan)}
                         </p>
                       )}
                       {entry.catatan && (
                         <p className="text-xs text-gray-600 mt-1 whitespace-pre-wrap">
-                          📝 {entry.catatan}
+                           {entry.catatan}
                         </p>
                       )}
                       {entry.voiceNoteUrl && (
@@ -594,7 +594,7 @@ export default function MurajaahMingguan({
                           rel="noopener noreferrer"
                           className="text-xs link link-primary mt-1 inline-block"
                         >
-                          🎙️ Rekaman murajaah (lama)
+                           Rekaman murajaah (lama)
                         </a>
                       )}
                     </div>
@@ -604,14 +604,14 @@ export default function MurajaahMingguan({
                         onClick={() => handleBukaEdit(entry)}
                         title="Edit"
                       >
-                        ✏️
+                        
                       </button>
                       <button
                         className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                         onClick={() => handleHapus(entry)}
                         title="Hapus"
                       >
-                        🗑️
+                        
                       </button>
                     </div>
                   </div>
@@ -627,7 +627,7 @@ export default function MurajaahMingguan({
         <div className="card-body p-4">
           <div className="flex justify-between items-center mb-3">
             <h3 className="text-sm font-bold text-gray-800">
-              📚 History Mingguan ({historyMinggu.length})
+               History Mingguan ({historyMinggu.length})
             </h3>
             <button
               className="btn btn-ghost btn-xs text-gray-600"
@@ -650,7 +650,7 @@ export default function MurajaahMingguan({
                       className="border border-gray-200 rounded p-2 bg-gray-50"
                     >
                       <summary className="text-sm font-semibold text-gray-800 cursor-pointer">
-                        📅 {mg.label} ({mg.entries.length} entry)
+                         {mg.label} ({mg.entries.length} entry)
                       </summary>
                       <div className="mt-2 space-y-1">
                         {mg.entries.map((e) => (
@@ -665,7 +665,7 @@ export default function MurajaahMingguan({
                             </p>
                             {getTotalKesalahan(e.kesalahan) > 0 && (
                               <p className="text-error">
-                                ⚠️ {formatKesalahan(e.kesalahan)}
+                                 {formatKesalahan(e.kesalahan)}
                               </p>
                             )}
                           </div>

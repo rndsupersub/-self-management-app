@@ -103,7 +103,7 @@ export default function HafalanPage() {
             {!editTarget ? (
               <>
                 <span className="text-sm font-bold text-stone-800">{targetMingguan} bagian</span>
-                <button className="btn btn-ghost btn-xs text-stone-500" onClick={() => { setTargetInput(targetMingguan); setEditTarget(true); }}>✏️</button>
+                <button className="btn btn-ghost btn-xs text-stone-500" onClick={() => { setTargetInput(targetMingguan); setEditTarget(true); }}></button>
               </>
             ) : (
               <>
@@ -120,13 +120,13 @@ export default function HafalanPage() {
         <div className="card-body p-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
             <span>
-              📅 Minggu ini: <strong>{mingguIni.jumlah}</strong> / {targetMingguan} bagian
+               Minggu ini: <strong>{mingguIni.jumlah}</strong> / {targetMingguan} bagian
             </span>
             <span className="badge badge-ghost badge-sm">
               {mingguIni.tanggalMulai} – {mingguIni.tanggalSelesai}
             </span>
             <span className="flex items-center gap-1 font-semibold text-orange-600">
-              🔥 Streak: {streakMinggu} minggu
+               Streak: {streakMinggu} minggu
             </span>
           </div>
           <progress className="progress progress-primary w-full h-2 mt-2" value={persenMinggu} max="100" />

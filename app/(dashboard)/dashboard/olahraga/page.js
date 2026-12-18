@@ -9,6 +9,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderOlahraga from "@/components/KalenderOlahraga";
 import EvaluasiMingguan from "@/components/EvaluasiMingguan";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_JENIS_OLAHRAGA, normalisasiJenis } from "@/lib/olahragaData";
+import { rapikanLabelList } from "@/lib/teks";
 import PageHeader from "@/components/PageHeader";
 import { Activity, Home, Calendar } from "lucide-react";
 
@@ -41,7 +42,7 @@ export default function OlahragaPage() {
             harian: data.olahraga.harian || {},
             fieldEvaluasi:
               Array.isArray(data.olahraga.fieldEvaluasi) && data.olahraga.fieldEvaluasi.length > 0
-                ? data.olahraga.fieldEvaluasi
+                ? rapikanLabelList(data.olahraga.fieldEvaluasi)
                 : DEFAULT_FIELD_EVALUASI,
             jenisOlahraga: normalisasiJenis(data.olahraga.jenisOlahraga),
           });

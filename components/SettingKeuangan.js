@@ -21,10 +21,10 @@ const HARI_OPTIONS = [1, 2, 3, 4, 5, 6];
 
 // ========== JENIS TRANSAKSI ==========
 const JENIS_LIST = [
-  { id: "masuk", label: "💰 Masuk" },
-  { id: "keluar", label: "📤 Keluar" },
-  { id: "tabungan", label: "🏦 Tabungan" },
-  { id: "sedekah", label: "🤲 Sedekah" },
+  { id: "masuk", label: "Masuk" },
+  { id: "keluar", label: "Keluar" },
+  { id: "tabungan", label: "Tabungan" },
+  { id: "sedekah", label: "Sedekah" },
 ];
 
 export default function SettingKeuangan({
@@ -248,7 +248,7 @@ export default function SettingKeuangan({
       {/* INFO */}
       <div className="alert alert-info py-2 text-xs">
         <span>
-          ⚙️ Atur warning/danger budget, sumber pemasukan, dan kategori
+           Atur warning/danger budget, sumber pemasukan, dan kategori
           transaksi. Semua <strong>editable</strong>.
         </span>
       </div>
@@ -257,7 +257,7 @@ export default function SettingKeuangan({
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-sm font-bold text-gray-800 mb-3">
-            ⚠️ Warning & Danger Budget
+             Warning & Danger Budget
           </h3>
 
           <div className="grid grid-cols-2 gap-3">
@@ -303,13 +303,13 @@ export default function SettingKeuangan({
               className="btn btn-primary btn-sm flex-1"
               onClick={handleSimpanSetting}
             >
-              💾 Simpan Setting
+               Simpan Setting
             </button>
           </div>
 
           {savedNotif === "setting" && (
             <div className="alert alert-success py-2 mt-2 text-xs">
-              <span>✅ Setting berhasil disimpan!</span>
+              <span> Setting berhasil disimpan!</span>
             </div>
           )}
         </div>
@@ -320,7 +320,7 @@ export default function SettingKeuangan({
         <div className="card-body p-4">
           <div className="flex justify-between items-center mb-3">
             <h3 className="text-sm font-bold text-gray-800">
-              💵 Sumber Pemasukan ({sumberPemasukanList.length})
+               Sumber Pemasukan ({sumberPemasukanList.length})
             </h3>
             <button
               className="btn btn-primary btn-xs"
@@ -334,7 +334,7 @@ export default function SettingKeuangan({
           {showFormSumber && (
             <div className="bg-stone-100 rounded p-3 mb-3 space-y-2 border border-stone-200">
               <p className="text-xs font-semibold text-stone-700">
-                {editingSumberId ? "✏️ Edit Sumber" : "➕ Tambah Sumber"}
+                {editingSumberId ? " Edit Sumber" : " Tambah Sumber"}
               </p>
 
               <input
@@ -481,7 +481,7 @@ export default function SettingKeuangan({
                   onClick={handleSimpanSumber}
                   disabled={!formSumber.nama.trim()}
                 >
-                  {editingSumberId ? "💾 Simpan" : "➕ Tambah"}
+                  {editingSumberId ? " Simpan" : " Tambah"}
                 </button>
                 <button
                   className="btn btn-ghost btn-sm text-gray-700"
@@ -526,14 +526,14 @@ export default function SettingKeuangan({
                       onClick={() => handleBukaEditSumber(s)}
                       title="Edit"
                     >
-                      ✏️
+                      
                     </button>
                     <button
                       className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                       onClick={() => handleHapusSumber(s.id)}
                       title="Hapus"
                     >
-                      🗑️
+                      
                     </button>
                   </div>
                 </div>
@@ -542,7 +542,7 @@ export default function SettingKeuangan({
           </div>
 
           <p className="text-[10px] text-gray-500 mt-3">
-            💡 Kalau gaji naik atau bisnis jalan, tinggal <strong>tambah</strong>{" "}
+             Kalau gaji naik atau bisnis jalan, tinggal <strong>tambah</strong>{" "}
             atau <strong>edit</strong> sumber pemasukan di sini. Transaksi masuk
             dibuat otomatis tiap Senin/Sabtu/tanggal 25 (sesuai jadwal) dan
             masuk ke dompet pemasukan yang dipilih.
@@ -554,7 +554,7 @@ export default function SettingKeuangan({
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
           <h3 className="text-sm font-bold text-gray-800 mb-3">
-            🏷️ Kategori Transaksi
+             Kategori Transaksi
           </h3>
 
           {/* TAB JENIS KATEGORI */}
@@ -594,7 +594,7 @@ export default function SettingKeuangan({
               onClick={handleTambahKategori}
               disabled={!newKategoriNama.trim()}
             >
-              ➕ Tambah
+               Tambah
             </button>
           </div>
 
@@ -651,14 +651,14 @@ export default function SettingKeuangan({
                           onClick={() => handleBukaEditKategori(k)}
                           title="Edit"
                         >
-                          ✏️
+                          
                         </button>
                         <button
                           className="btn btn-ghost btn-xs text-stone-400 hover:text-error"
                           onClick={() => handleHapusKategori(k.id)}
                           title="Hapus"
                         >
-                          🗑️
+                          
                         </button>
                       </div>
                     </>
@@ -669,7 +669,7 @@ export default function SettingKeuangan({
           </div>
 
           <p className="text-[10px] text-gray-500 mt-3">
-            💡 Kategori yang udah dipakai di transaksi <strong>tidak akan hilang</strong>{" "}
+             Kategori yang udah dipakai di transaksi <strong>tidak akan hilang</strong>{" "}
             walau dihapus di sini. Transaksi lama tetap tersimpan.
           </p>
         </div>

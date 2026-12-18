@@ -747,7 +747,7 @@ export default function EvaluasiPekerjaan({
                           <div className="animate-fade-in space-y-3">
                             <div>
                               <label className="text-xs font-semibold text-gray-600 mb-1 block">Judul Kotak</label>
-                              <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis. 📋 Perbaikan Mesin Press" value={report.judul || ""} onChange={(e) => handleUpdateReport(index, 'judul', e.target.value)} />
+                              <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis.  Perbaikan Mesin Press" value={report.judul || ""} onChange={(e) => handleUpdateReport(index, 'judul', e.target.value)} />
                             </div>
                             <div>
                               <label className="text-xs font-semibold text-gray-600 mb-1 block">Ringkasan Pekerjaan</label>

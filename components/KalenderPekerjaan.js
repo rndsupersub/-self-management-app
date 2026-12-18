@@ -55,10 +55,10 @@ export default function KalenderPekerjaan({
   // Geser tanggal langsung dari Gantt atau panel bentrok.
   onGeserKegiatan = null,
 }) {
-  // Kategori selalu dirapikan: Down payment/Pelunasan lama jadi "💳 Pembayaran".
+  // Kategori selalu dirapikan: Down payment/Pelunasan lama jadi " Pembayaran".
   kategoriList = normalisasiKategoriKegiatanList(kategoriList);
 
-  // Rentang tampil kegiatan: untuk kegiatan pembayaran (💳), tanggal mulai–selesai
+  // Rentang tampil kegiatan: untuk kegiatan pembayaran (), tanggal mulai–selesai
   // mengikuti Tanggal Rencana DP dan Pelunasan.
   const rentangTampilKegiatan = (k) => {
     const r = rentangJadwalPembayaran(k);
@@ -148,7 +148,7 @@ export default function KalenderPekerjaan({
   });
 
   // Pengaturan Pembayaran Vendor di form Tambah Kegiatan (muncul saat kategori
-  // "💳 Pembayaran" dipilih).
+  // " Pembayaran" dipilih).
   const [formBayar, setFormBayar] = useState({ ...BAYAR_KOSONG });
   const kategoriBayarDipilih = normalisasiKategoriKegiatanId(formData.kategori) === "pembayaran";
   const totalBayarDraft = Number(String(formBayar.total).replace(/[^\d]/g, "")) || 0;
@@ -392,7 +392,7 @@ export default function KalenderPekerjaan({
       if (!keg.vendorId) return null;
       return (
         <span className={`${kelas} text-amber-700 border-amber-300 bg-amber-50`} title="Vendor yang dulu ditautkan sudah tidak ada di daftar brand ini. Buka detail kegiatan buat memilih ulang.">
-          🏭 Vendor tidak ditemukan
+           Vendor tidak ditemukan
         </span>
       );
     }
@@ -402,36 +402,36 @@ export default function KalenderPekerjaan({
     if (onBukaVendor) {
       return (
         <button type="button" className={`${kelas} hover:bg-stone-200`} title={`${judul} Klik buat buka vendor.`} onClick={(e) => { e.stopPropagation(); onBukaVendor(vendor.id); }}>
-          <span className="shrink-0">{otomatis ? "🤖" : "✍️"}</span>
-          <span className="truncate">🏭 {vendor.nama}</span>
+          <span className="shrink-0">{otomatis ? "" : ""}</span>
+          <span className="truncate"> {vendor.nama}</span>
           <span className="shrink-0 text-gray-500">{info.label}</span>
         </button>
       );
     }
     return (
       <span className={kelas} title={judul}>
-        <span className="shrink-0">{otomatis ? "🤖" : "✍️"}</span>
-        <span className="truncate">🏭 {vendor.nama}</span>
+        <span className="shrink-0">{otomatis ? "" : ""}</span>
+        <span className="truncate"> {vendor.nama}</span>
         <span className="shrink-0 text-gray-500">{info.label}</span>
       </span>
     );
   };
 
   // Penanda penting untuk kegiatan pembayaran vendor. Kegiatan tetap tampil
-  // seperti kegiatan lain, hanya diberi chip 💳 dan rincian nominal.
+  // seperti kegiatan lain, hanya diberi chip  dan rincian nominal.
   const badgePembayaran = (keg) => {
     if (!adalahKegiatanPembayaran(keg)) return null;
     const ringkas = ringkasPembayaran(keg);
     const jadwal = jadwalPembayaran(keg);
     const infoJadwal = jadwal
-      .map((j) => `${j.label} ${formatRentang(j.tanggal, j.tanggal, "pendek")}${j.lunas ? " ✅" : ""}`)
+      .map((j) => `${j.label} ${formatRentang(j.tanggal, j.tanggal, "pendek")}${j.lunas ? " " : ""}`)
       .join(" · ");
     return (
       <span
         className="inline-flex items-center gap-1 max-w-full rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800"
         title={`Kegiatan pembayaran${ringkas ? `: ${ringkas}` : ""}${infoJadwal ? ` — ${infoJadwal}` : ""}`}
       >
-        💳 <span className="truncate">{ringkas || "Pembayaran"}</span>
+         <span className="truncate">{ringkas || "Pembayaran"}</span>
         {infoJadwal && <span className="truncate text-amber-700">· {infoJadwal}</span>}
       </span>
     );
@@ -613,7 +613,7 @@ export default function KalenderPekerjaan({
               label="Kategori"
               labelSemua="Semua Kategori"
               pilihan={[
-                { id: "__pembayaran__", label: "💳 Pembayaran" },
+                { id: "__pembayaran__", label: "Pembayaran" },
                 ...kategoriList.map((k) => ({ id: k.id, label: k.label })),
               ]}
               nilai={filterKategori}
@@ -651,7 +651,7 @@ export default function KalenderPekerjaan({
             )}
             {(daftarPilihan(filterPrioritas).length > 0 || daftarPilihan(filterSumber).length > 0 || daftarPilihan(filterKategori).length > 0 || daftarPilihan(filterVendor).length > 0) && (
               <button className="btn btn-ghost btn-xs text-gray-600" onClick={simpanFilterSekarang} title="Simpan kombinasi filter ini">
-                💾 Simpan filter
+                 Simpan filter
               </button>
             )}
             {filterTersimpan.map((f) => (
@@ -689,7 +689,7 @@ export default function KalenderPekerjaan({
           <Info size={14} className="shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">
-              ⚠️ {bentrokMap.size} kegiatan bentrok jadwal (brand atau PIC sama di tanggal yang sama).
+               {bentrokMap.size} kegiatan bentrok jadwal (brand atau PIC sama di tanggal yang sama).
             </p>
             <ul className="mt-1 space-y-0.5">
               {[...bentrokMap.entries()].slice(0, 5).map(([id, daftar]) => {
@@ -807,15 +807,15 @@ export default function KalenderPekerjaan({
                           const style = getKategoriStyle(kategoriData);
                           const barClass = style.isCustom ? `text-[10px] px-1 py-0.5 truncate text-white ${isStart && isEnd ? "rounded" : isStart ? "rounded-l" : isEnd ? "rounded-r" : ""}` : `${style.bg} ${style.text} text-[10px] px-1 py-0.5 truncate ${isStart && isEnd ? "rounded" : isStart ? "rounded-l" : isEnd ? "rounded-r" : ""}`;
                           const teksBayar = bayarHariIni
-                            .map((j) => `${j.lunas ? "✅" : "💳"} ${j.singkat}`)
+                            .map((j) => `${j.lunas ? "" : ""} ${j.singkat}`)
                             .join(" / ");
                           const teksBar = bayarHariIni.length > 0
                             ? `${teksBayar}${k.judul ? ` · ${k.judul}` : ""}`
                             : isStart
-                              ? `${adalahKegiatanPembayaran(k) ? "💳 " : ""}${k.judul}`
+                              ? `${adalahKegiatanPembayaran(k) ? " " : ""}${k.judul}`
                               : "\u00A0";
                           const judulBar = bayarHariIni.length > 0
-                            ? bayarHariIni.map((j) => `${j.label}${k.judul ? ` — ${k.judul}` : ""} (${j.tanggal})${j.lunas ? " ✅" : ""}`).join(" · ")
+                            ? bayarHariIni.map((j) => `${j.label}${k.judul ? ` — ${k.judul}` : ""} (${j.tanggal})${j.lunas ? " " : ""}`).join(" · ")
                             : k.judul;
                           return (
                             <div key={k.id} className={barClass} style={style.isCustom ? style.inlineStyle : {}} onClick={(e) => { e.stopPropagation(); onClickKegiatan(k.id); }} title={judulBar}>
@@ -866,7 +866,7 @@ export default function KalenderPekerjaan({
                       <div className="flex items-start justify-between gap-2">
                         <p className={`text-sm font-semibold ${k.status === "selesai" ? "line-through text-gray-400" : "text-gray-800"}`}>
                           {k.judul}
-                          {bentrokMap.has(k.id) && <span className="ml-1 text-amber-600">⚠️</span>}
+                          {bentrokMap.has(k.id) && <span className="ml-1 text-amber-600"></span>}
                         </p>
                         {canEdit && (
                           <button
@@ -882,7 +882,7 @@ export default function KalenderPekerjaan({
                         {formatTanggalRange(rentangTampilKegiatan(k).mulai, rentangTampilKegiatan(k).selesai)}
                       </p>
                       <p className="mt-0.5 text-[11px] text-gray-500">
-                        👤 {vendor?.nama || (info ? `${info.emoji} ${info.label}` : "Belum ada PIC")}
+                         {vendor?.nama || (info ? `${info.emoji} ${info.label}` : "Belum ada PIC")}
                       </p>
                       {adalahKegiatanPembayaran(k) && <div className="mt-1">{badgePembayaran(k)}</div>}
                     </div>
@@ -935,7 +935,7 @@ export default function KalenderPekerjaan({
                                    style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
                                  >
                                    {k.judul}
-                                   {bentrokMap.has(k.id) && <span className="text-amber-600"> ⚠️</span>}
+                                   {bentrokMap.has(k.id) && <span className="text-amber-600"> </span>}
                                  </span>
                                  {chipVendor(k) && <div className="mt-0.5">{chipVendor(k)}</div>}
                                  {adalahKegiatanPembayaran(k) && <div className="mt-0.5">{badgePembayaran(k)}</div>}
@@ -947,7 +947,7 @@ export default function KalenderPekerjaan({
                                        title={`${saran.alasan}${saranList.length > 1 ? ` Vendor lain: ${saranList.slice(1).map((s) => s.vendor.nama).join(", ")}.` : ""} Klik buat cek & hubungkan.`}
                                        onClick={(e) => { e.stopPropagation(); onClickKegiatan(k.id); }}
                                      >
-                                       🔗 Saran: <span className="truncate">{saran.vendor.nama}</span>
+                                        Saran: <span className="truncate">{saran.vendor.nama}</span>
                                        {saranList.length > 1 && <span className="shrink-0">+{saranList.length - 1}</span>}
                                      </button>
                                    </div>
@@ -1008,7 +1008,7 @@ export default function KalenderPekerjaan({
                                 if (hari !== 0) onGeserKegiatan(k.id, hari);
                               }}
                             >
-                              {penandaList.length === 0 ? <>{kegiatanBayar ? "💳 " : ""}{k.judul}</> : null}
+                              {penandaList.length === 0 ? <>{kegiatanBayar ? " " : ""}{k.judul}</> : null}
                             </div>
                             )}
                             {penandaList.map((j, idx) => {
@@ -1035,7 +1035,7 @@ export default function KalenderPekerjaan({
 
                 {bebanPIC.length > 0 && (
                   <div className="mt-6 rounded border border-gray-200 bg-white p-3">
-                    <h4 className="text-xs font-bold text-gray-700 mb-2">👥 Beban Kerja per PIC</h4>
+                    <h4 className="text-xs font-bold text-gray-700 mb-2"> Beban Kerja per PIC</h4>
                     <div className="space-y-1.5">
                       {bebanPIC.map((pic) => {
                         const maks = bebanPIC[0]?.aktif || 1;
@@ -1046,8 +1046,8 @@ export default function KalenderPekerjaan({
                               <div className="h-full rounded bg-stone-500" style={{ width: `${Math.max(8, (pic.aktif / maks) * 100)}%` }} />
                             </div>
                             <span className="shrink-0 text-gray-600">{pic.aktif} aktif</span>
-                            {pic.telat > 0 && <span className="shrink-0 text-red-600">⚠️ {pic.telat} telat</span>}
-                            {pic.selesai > 0 && <span className="shrink-0 text-green-700">✅ {pic.selesai}</span>}
+                            {pic.telat > 0 && <span className="shrink-0 text-red-600"> {pic.telat} telat</span>}
+                            {pic.selesai > 0 && <span className="shrink-0 text-green-700"> {pic.selesai}</span>}
                           </div>
                         );
                       })}
@@ -1087,7 +1087,7 @@ export default function KalenderPekerjaan({
                             <p className={`text-sm font-semibold text-gray-800 ${k.status === "selesai" ? "line-through opacity-60" : ""}`}>
                               {k.judul}
                               {bentrokMap.has(k.id) && (
-                                <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(k.id))}>⚠️ bentrok</span>
+                                <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(k.id))}> bentrok</span>
                               )}
                             </p>
                             <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(rentangTampilKegiatan(k).mulai, rentangTampilKegiatan(k).selesai)}</p>
@@ -1100,7 +1100,7 @@ export default function KalenderPekerjaan({
                                 title={`${saran.alasan}${saranList.length > 1 ? ` Vendor lain: ${saranList.slice(1).map((s) => s.vendor.nama).join(", ")}.` : ""} Klik buat cek & hubungkan.`}
                                 onClick={() => onClickKegiatan(k.id)}
                               >
-                                🔗 Saran: <span className="truncate">{saran.vendor.nama}</span>
+                                 Saran: <span className="truncate">{saran.vendor.nama}</span>
                                 {saranList.length > 1 && <span className="shrink-0">+{saranList.length - 1}</span>}
                               </button>
                             )}
@@ -1133,7 +1133,7 @@ export default function KalenderPekerjaan({
             </div>
             {bentrokForm.length > 0 && (
               <div className="alert alert-warning py-2 text-xs mb-3">
-                ⚠️ <strong>Bentrok jadwal</strong> dengan: {pesanBentrok(bentrokForm)}
+                 <strong>Bentrok jadwal</strong> dengan: {pesanBentrok(bentrokForm)}
                 <br />
                 PIC atau brand sama di tanggal yang tumpang tindih.
               </div>
@@ -1170,7 +1170,7 @@ export default function KalenderPekerjaan({
               </div>
               {kategoriBayarDipilih && (
                 <div className="rounded border border-stone-200 bg-stone-50 p-3 space-y-2">
-                  <p className="text-xs font-bold text-gray-800">💳 Pembayaran Vendor</p>
+                  <p className="text-xs font-bold text-gray-800"> Pembayaran Vendor</p>
                   <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1 block">Total Pembayaran (Rp)</label>
                     <input type="number" min="0" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis. 10000000" value={formBayar.total} onChange={(e) => setFormBayar({ ...formBayar, total: e.target.value })} />
@@ -1199,7 +1199,7 @@ export default function KalenderPekerjaan({
                     </div>
                   </div>
                   <div className="rounded border border-stone-200 bg-white p-2 space-y-2">
-                    <p className="text-xs font-semibold text-gray-700">🏦 Rekening Pembayaran Vendor</p>
+                    <p className="text-xs font-semibold text-gray-700"> Rekening Pembayaran Vendor</p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <label className="text-[11px] font-semibold text-gray-600 mb-1 block">Jenis Rekening</label>
@@ -1248,7 +1248,7 @@ export default function KalenderPekerjaan({
                     }
                   }}
                 >
-                  <option value="otomatis">🤖 Otomatis — cocokkan dari nama &amp; log kunjungan</option>
+                  <option value="otomatis"> Otomatis — cocokkan dari nama &amp; log kunjungan</option>
                   {MODE_PIC_TANPA_VENDOR.map((id) => (
                     <option key={id} value={id}>
                       {PIC_TANPA_VENDOR[id].emoji} {PIC_TANPA_VENDOR[id].label}
@@ -1309,13 +1309,13 @@ export default function KalenderPekerjaan({
                           <p className={`text-sm font-semibold text-gray-800 ${keg.status === "selesai" ? "line-through opacity-60" : ""}`}>
                             {keg.judul}
                             {bentrokMap.has(keg.id) && (
-                              <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(keg.id))}>⚠️ bentrok</span>
+                              <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(keg.id))}> bentrok</span>
                             )}
                           </p>
                           <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(mulai, selesai)}</p>
                           <div className="flex flex-wrap gap-1 mt-1">
                             <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(kategoriData?.warna || "gray")}`}>{kategoriData?.label || keg.kategori}</span>
-                            {adalahKegiatanPembayaran(keg) && <span className="text-xs px-2 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-300">💳 {ringkasPembayaran(keg) || "Pembayaran"}</span>}
+                            {adalahKegiatanPembayaran(keg) && <span className="text-xs px-2 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-300"> {ringkasPembayaran(keg) || "Pembayaran"}</span>}
                             {getPrioritasData(keg.prioritas) && <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(getPrioritasData(keg.prioritas)?.warna)}`}>{getPrioritasData(keg.prioritas)?.label}</span>}
                             {getSumberData(keg.sumber) && <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(getSumberData(keg.sumber)?.warna)}`}>{getSumberData(keg.sumber)?.label}</span>}
                             {keg.status === "selesai" && <span className="text-xs px-2 py-0.5 rounded border bg-green-100 text-green-700 border-green-300 flex items-center gap-1"><CheckCircle2 size={12}/> Selesai</span>}

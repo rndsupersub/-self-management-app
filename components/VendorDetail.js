@@ -379,8 +379,8 @@ export default function VendorDetail({
               </div>
               {canEdit && (
                 <div className="flex gap-1">
-                  <button className={`btn btn-xs ${statusInfo.mode === "otomatis" ? "btn-primary" : "btn-outline"}`} onClick={() => handleUbahModeStatus("otomatis")}>🤖 Otomatis</button>
-                  <button className={`btn btn-xs ${statusInfo.mode === "manual" ? "btn-primary" : "btn-outline"}`} onClick={() => handleUbahModeStatus("manual")}>✍️ Manual</button>
+                  <button className={`btn btn-xs ${statusInfo.mode === "otomatis" ? "btn-primary" : "btn-outline"}`} onClick={() => handleUbahModeStatus("otomatis")}> Otomatis</button>
+                  <button className={`btn btn-xs ${statusInfo.mode === "manual" ? "btn-primary" : "btn-outline"}`} onClick={() => handleUbahModeStatus("manual")}> Manual</button>
                 </div>
               )}
             </div>

@@ -124,7 +124,7 @@ export default function HafalanJuzPage() {
                 <div className="card-body p-3">
                   <div className="flex justify-between items-center">
                     <h3 className="text-sm font-semibold text-gray-800 truncate flex-1">{surat.label}</h3>
-                    <span className={`badge badge-sm flex-shrink-0 ${sudah ? "badge-success" : "badge-ghost"}`}>{sudah ? "✅" : "⏳"}</span>
+                    <span className={`badge badge-sm flex-shrink-0 ${sudah ? "badge-success" : "badge-ghost"}`}>{sudah ? "" : "⏳"}</span>
                   </div>
                 </div>
               </div>

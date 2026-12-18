@@ -125,7 +125,7 @@ export default function DetailKegiatan({
   // Saran vendor yang sudah ditolak user (per sesi), biar nggak nagih.
   const [saranDiabaikan, setSaranDiabaikan] = useState([]);
 
-  // Kotak pembayaran vendor. Kegiatan kategori "💳 Pembayaran" yang belum punya
+  // Kotak pembayaran vendor. Kegiatan kategori " Pembayaran" yang belum punya
   // rencana bayar langsung dibuka formnya supaya bisa diatur.
   const [editBayar, setEditBayar] = useState(() => {
     return (
@@ -144,14 +144,13 @@ export default function DetailKegiatan({
     return (
       <div className="card bg-white shadow border border-gray-200">
         <div className="card-body p-8 text-center text-gray-400">
-          <p className="text-3xl mb-2">📋</p>
           <p className="text-sm">Kegiatan tidak ditemukan.</p>
         </div>
       </div>
     );
   }
 
-  // Kegiatan pembayaran (💳): tanggal mulai–selesai mengikuti tanggal rencana
+  // Kegiatan pembayaran (): tanggal mulai–selesai mengikuti tanggal rencana
   // DP & pelunasan.
   const rentangBayarKegiatan = rentangJadwalPembayaran(kegiatan);
   const { mulai, selesai } = rentangBayarKegiatan || rentangKegiatan(kegiatan);
@@ -257,7 +256,7 @@ export default function DetailKegiatan({
     if (bentrok.length > 0 && !konfirmasiBentrok) {
       setKonfirmasiBentrok(true);
       setError(
-        `⚠️ Bentrok jadwal dengan: ${pesanBentrok(bentrok)}. Tekan Simpan sekali lagi kalau tetap mau disimpan.`
+        ` Bentrok jadwal dengan: ${pesanBentrok(bentrok)}. Tekan Simpan sekali lagi kalau tetap mau disimpan.`
       );
       return;
     }
@@ -470,7 +469,7 @@ export default function DetailKegiatan({
             /* ---------- FORM EDIT ---------- */
             <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <h2 className="text-base font-bold text-gray-800">✏️ Edit Kegiatan</h2>
+                <h2 className="text-base font-bold text-gray-800"> Edit Kegiatan</h2>
                 <span className="text-xs text-gray-400">
                   Perubahan langsung tersimpan
                 </span>
@@ -576,7 +575,7 @@ export default function DetailKegiatan({
                     }
                   }}
                 >
-                  <option value="otomatis">🤖 Otomatis — pilih dari bukti kunjungan/nama</option>
+                  <option value="otomatis"> Otomatis — pilih dari bukti kunjungan/nama</option>
                   {MODE_PIC_TANPA_VENDOR.map((id) => (
                     <option key={id} value={id}>
                       {PIC_TANPA_VENDOR[id].emoji} {PIC_TANPA_VENDOR[id].label}
@@ -607,7 +606,7 @@ export default function DetailKegiatan({
 
               {pakaiTanggalPembayaran ? (
                 <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  💳 Tanggal mulai–selesai mengikuti <strong>Tanggal Rencana DP</strong>{" "}
+                   Tanggal mulai–selesai mengikuti <strong>Tanggal Rencana DP</strong>{" "}
                   dan <strong>Tanggal Rencana Pelunasan</strong> di kotak Pembayaran
                   Vendor. Ubah tanggalnya di sana.
                 </div>
@@ -748,16 +747,16 @@ export default function DetailKegiatan({
                         : "bg-gray-100 text-gray-700 border-gray-300"
                     }`}
                   >
-                    {isSelesai ? "✅ Selesai" : "⏳ Belum Selesai"}
+                    {isSelesai ? " Selesai" : "⏳ Belum Selesai"}
                   </span>
                 </div>
                 {vendorTerkait && (
                   <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
-                    <span className="px-2 py-1 rounded border border-stone-300 bg-stone-100 text-stone-700">🏭 {vendorTerkait.nama}</span>
+                    <span className="px-2 py-1 rounded border border-stone-300 bg-stone-100 text-stone-700"> {vendorTerkait.nama}</span>
                     <span className={`px-2 py-1 rounded border ${badgeClass(statusVendorTerkait.warna)}`}>{statusVendorTerkait.label}</span>
                     <span className="text-gray-500">{vendorTerkait.logKunjungan?.length || 0} kunjungan</span>
                     <span className={`px-1.5 py-0.5 rounded border text-[10px] ${relasiVendor.mode === "otomatis" ? "border-amber-300 bg-amber-50 text-amber-800" : "border-stone-300 bg-white text-stone-600"}`}>
-                      {relasiVendor.mode === "otomatis" ? "🤖 otomatis" : "✍️ manual"}
+                      {relasiVendor.mode === "otomatis" ? " otomatis" : " manual"}
                     </span>
                     {relasiVendor.mode === "otomatis" && relasiVendor.sumber === "manual-lama" && (
                       <span className="text-[10px] text-gray-500">belum ada bukti otomatis yang kuat</span>
@@ -775,7 +774,7 @@ export default function DetailKegiatan({
                 {tampilkanSaran && (
                   <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-stone-700" data-html2canvas-ignore="true">
                     <p className="font-semibold flex items-center gap-1">
-                      {vendorTerkait ? "🔁 Bukan vendor ini? Vendor lain yang mungkin" : "🔗 Mungkin terkait"}
+                      {vendorTerkait ? " Bukan vendor ini? Vendor lain yang mungkin" : " Mungkin terkait"}
                     </p>
                     <ul className="mt-1 space-y-1.5">
                       {kandidatVendor.map((saran) => (
@@ -819,11 +818,11 @@ export default function DetailKegiatan({
                   </div>
                 )}
                 <p className="text-sm text-gray-500 flex items-center gap-1 mt-2">
-                  📅 {formatRentang(mulai, selesai, "panjang")}
+                   {formatRentang(mulai, selesai, "panjang")}
                 </p>
                 {kegiatan.catatan && (
                   <p className="text-sm text-gray-600 mt-2 italic whitespace-pre-wrap">
-                    💬 {kegiatan.catatan}
+                     {kegiatan.catatan}
                   </p>
                 )}
               </div>
@@ -837,7 +836,7 @@ export default function DetailKegiatan({
                     }`}
                     onClick={() => onToggleStatus(kegiatan.id)}
                   >
-                    {isSelesai ? "↩️ Batalkan Selesai" : "✓ Tandai Selesai"}
+                    {isSelesai ? "↩ Batalkan Selesai" : "✓ Tandai Selesai"}
                   </button>
                   <div className="flex gap-2">
                     <button
@@ -893,7 +892,7 @@ export default function DetailKegiatan({
             <div className="flex flex-wrap justify-between items-start gap-2">
               <div>
                 <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
-                  💳 Pembayaran Vendor
+                   Pembayaran Vendor
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
                   {pembayaran ? (
@@ -1047,7 +1046,7 @@ export default function DetailKegiatan({
                   Tanggal mulai–selesai kegiatan mengikuti Tanggal Rencana DP dan Pelunasan.
                 </p>
                 <div className="rounded border border-stone-200 bg-stone-50 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-gray-700">🏦 Rekening Pembayaran Vendor</p>
+                  <p className="text-xs font-semibold text-gray-700"> Rekening Pembayaran Vendor</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
                       <label className="text-[11px] font-semibold text-gray-600 mb-1 block">
@@ -1351,7 +1350,7 @@ export default function DetailKegiatan({
                       <input
                         type="text"
                         className="input input-bordered input-sm flex-1 text-gray-800 bg-white"
-                        placeholder="Nama section (misal: 📦 Produksi)"
+                        placeholder="Nama section (misal:  Produksi)"
                         value={s.label}
                         onChange={(e) =>
                           ubahDraftSection(s.id, "label", e.target.value)

@@ -491,7 +491,7 @@ export default function Schedule({
 
       {bentrokHariIni.length > 0 && (
         <div className="border-t border-rose-200 bg-rose-50/60 px-4 py-2.5 text-[11px] leading-relaxed text-rose-700">
-          <p className="font-semibold">⚠️ Ada jadwal yang tabrakan hari ini:</p>
+          <p className="font-semibold"> Ada jadwal yang tabrakan hari ini:</p>
           <ul className="mt-1 space-y-0.5">
             {bentrokHariIni.slice(0, 5).map((pasangan, i) => (
               <li key={i}>
@@ -829,7 +829,7 @@ export default function Schedule({
 
               {bentrokEditor.length > 0 && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-[11px] leading-relaxed text-rose-700">
-                  <p className="font-semibold">⚠️ Jadwal bertabrakan:</p>
+                  <p className="font-semibold"> Jadwal bertabrakan:</p>
                   <ul className="mt-1 space-y-0.5">
                     {bentrokEditor.slice(0, 6).map((pasangan, i) => (
                       <li key={i}>

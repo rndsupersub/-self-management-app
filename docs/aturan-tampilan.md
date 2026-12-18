@@ -68,3 +68,6 @@ Jarak baris 1.5 untuk isi, 1.2 untuk judul. Teks penting tidak dipotong "..." .
 
 Setiap efek harus punya alasan. Satu aksi utama per tampilan. Ikon satu gaya
 (lucide), ukuran 14–18, warna mengikuti teks. Animasi 120–160 ms.
+
+Emoji tidak dipakai di tombol dan judul. Label data lama yang masih memuat
+emoji dirapikan otomatis saat tampil (`lib/teks.js`).

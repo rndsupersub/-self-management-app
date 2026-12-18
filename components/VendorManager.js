@@ -491,7 +491,7 @@ export default function VendorManager({
                 <div>
                   <label className="text-xs text-gray-600 mb-1 block">Status Awal</label>
                   <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })}>
-                    <option value="otomatis">🤖 Otomatis</option>
+                    <option value="otomatis"> Otomatis</option>
                     {STATUS_VENDOR.map((s) => <option key={s.id} value={s.id}>{s.label} (manual)</option>)}
                   </select>
                   <p className="text-[10px] text-gray-500 mt-1">Otomatis dihitung dari pertanyaan &amp; kunjungan.</p>

@@ -8,7 +8,8 @@ import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import KalenderBedahBuku from "@/components/KalenderBedahBuku";
 import { DEFAULT_BEDAH_BUKU, DEFAULT_BEDAH_BUKU_BARU, DEFAULT_KATEGORI, generateId, getProgressBuku, getStreak, getTotalHalamanBuku, cekBukuSelesai } from "@/lib/bedahBukuData";
-import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import PageHeader from "@/components/PageHeader";
 import { BookOpen, Library, Home, Pencil, Trash2, Calendar, Plus, FileText, Target, Flame, CheckCircle2, User, X, Save } from "lucide-react";
@@ -44,18 +45,14 @@ export default function BedahBukuPage() {
       }
 
       const data = docSnap.data();
-      const akunBaru = isAkunBaru(data);
-      const bukuLama = Array.isArray(data.bedahBuku?.buku)
-        && data.bedahBuku.buku.some((buku) => buku?.id === "pdma");
-
-      let bedahSekarang;
-      if (!data.bedahBuku) {
-        bedahSekarang = akunBaru ? DEFAULT_BEDAH_BUKU_BARU : DEFAULT_BEDAH_BUKU;
-      } else if (akunBaru && bukuLama) {
-        bedahSekarang = DEFAULT_BEDAH_BUKU_BARU;
-      } else {
-        bedahSekarang = data.bedahBuku;
-      }
+      // Data buku yang sudah ada selalu dipertahankan. Template kosong hanya
+      // dipakai kalau data bedahBuku belum ada sama sekali.
+      const bedahSekarang = pakaiTemplate(
+        data,
+        data.bedahBuku,
+        DEFAULT_BEDAH_BUKU,
+        DEFAULT_BEDAH_BUKU_BARU
+      );
 
       const bedahFinal = {
         kategori: bedahSekarang.kategori || DEFAULT_KATEGORI,
@@ -63,7 +60,7 @@ export default function BedahBukuPage() {
       };
       setBedahBuku(bedahFinal);
 
-      if (!data.bedahBuku || (akunBaru && bukuLama)) {
+      if (perluTulisTemplate(data, data.bedahBuku, DEFAULT_BEDAH_BUKU)) {
         await setDoc(docRef, {
           bedahBuku: bedahFinal,
           templateVersion: TEMPLATE_VERSION,

@@ -17,13 +17,13 @@ export default function WeeklyTest({ progressData, onUpdate }) {
   return (
     <div className="card bg-base-100 shadow">
       <div className="card-body p-4">
-        <h3 className="card-title text-base">📝 Tes Murajaah Mingguan</h3>
+        <h3 className="card-title text-base"> Tes Murajaah Mingguan</h3>
 
         {status ? (
           <div className="space-y-2">
             <div className={`alert ${status === "lulus" ? "alert-success" : "alert-warning"}`}>
               <span>
-                {status === "lulus" ? "✅ Lulus" : "⚠️ Perlu Ulang"} — {tanggal}
+                {status === "lulus" ? " Lulus" : " Perlu Ulang"} — {tanggal}
               </span>
             </div>
             <button
@@ -43,13 +43,13 @@ export default function WeeklyTest({ progressData, onUpdate }) {
                 className="btn btn-success btn-sm flex-1"
                 onClick={() => handleTest("lulus")}
               >
-                ✅ Lulus
+                 Lulus
               </button>
               <button
                 className="btn btn-warning btn-sm flex-1"
                 onClick={() => handleTest("perlu_ulang")}
               >
-                🔄 Perlu Ulang
+                 Perlu Ulang
               </button>
             </div>
           </div>

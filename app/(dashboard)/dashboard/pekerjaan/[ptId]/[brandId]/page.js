@@ -22,6 +22,7 @@ import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList, normalisasiKategoriPekerjaan } from "@/lib/pekerjaanData";
 import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, SATUAN_MOQ } from "@/lib/vendorData";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
+import { rapikanLabelList } from "@/lib/teks";
 import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Plus, Lightbulb, BookOpen } from "lucide-react";
 
 export default function BrandPage() {
@@ -83,16 +84,16 @@ export default function BrandPage() {
       if (docSnap.exists()) {
         const data = docSnap.data();
         setPekerjaan(Array.isArray(data.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
-        if (data.prioritasList) setPrioritasList(data.prioritasList);
-        if (data.sumberList) setSumberList(data.sumberList);
-        if (data.kategoriPekerjaanList || data.kategoriKegiatanList) setKategoriPekerjaanList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList));
-        if (data.vendorKategoriList) setVendorKategoriList(data.vendorKategoriList);
-        if (data.vendorPertanyaanList) setVendorPertanyaanList(data.vendorPertanyaanList);
-        if (data.vendorTujuanList) setVendorTujuanList(data.vendorTujuanList);
-        if (data.vendorSatuanMoqList) setVendorSatuanMoqList(data.vendorSatuanMoqList);
-        if (data.fieldEvaluasiPekerjaanList) setFieldEvaluasiPekerjaanList(data.fieldEvaluasiPekerjaanList);
-        if (data.fieldEvaluasiVendorList) setFieldEvaluasiVendorList(data.fieldEvaluasiVendorList);
-        if (data.periodeEvaluasiPekerjaanList) setPeriodeEvaluasiPekerjaanList(data.periodeEvaluasiPekerjaanList);
+        if (data.prioritasList) setPrioritasList(rapikanLabelList(data.prioritasList));
+        if (data.sumberList) setSumberList(rapikanLabelList(data.sumberList));
+        if (data.kategoriPekerjaanList || data.kategoriKegiatanList) setKategoriPekerjaanList(rapikanLabelList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList)));
+        if (data.vendorKategoriList) setVendorKategoriList(rapikanLabelList(data.vendorKategoriList));
+        if (data.vendorPertanyaanList) setVendorPertanyaanList(rapikanLabelList(data.vendorPertanyaanList));
+        if (data.vendorTujuanList) setVendorTujuanList(rapikanLabelList(data.vendorTujuanList));
+        if (data.vendorSatuanMoqList) setVendorSatuanMoqList(rapikanLabelList(data.vendorSatuanMoqList));
+        if (data.fieldEvaluasiPekerjaanList) setFieldEvaluasiPekerjaanList(rapikanLabelList(data.fieldEvaluasiPekerjaanList));
+        if (data.fieldEvaluasiVendorList) setFieldEvaluasiVendorList(rapikanLabelList(data.fieldEvaluasiVendorList));
+        if (data.periodeEvaluasiPekerjaanList) setPeriodeEvaluasiPekerjaanList(rapikanLabelList(data.periodeEvaluasiPekerjaanList));
         setTemplateProyek(Array.isArray(data.templateProyek) ? data.templateProyek : []);
       } else {
         setPekerjaan([]);
@@ -544,7 +545,7 @@ export default function BrandPage() {
         <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full border border-stone-700 bg-stone-900 px-4 py-2 text-xs text-white shadow-lg" data-html2canvas-ignore="true">
           {undoInfo.label}
           <button className="ml-3 font-semibold text-amber-300 hover:underline" onClick={batalkanPerubahan}>
-            ↩️ Urungkan
+            ↩ Urungkan
           </button>
           <button className="ml-2 text-stone-400 hover:text-white" onClick={() => setUndoInfo(null)} title="Tutup">
             ×

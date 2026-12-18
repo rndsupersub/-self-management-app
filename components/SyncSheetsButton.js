@@ -32,11 +32,11 @@ export default function SyncSheetsButton({ user }) {
       const totalRows = berhasil.reduce((acc, r) => acc + (r.rows || 0), 0);
       setToast({
         type: "success",
-        msg: `✅ Sync berhasil — ${totalRows} baris.`,
+        msg: ` Sync berhasil — ${totalRows} baris.`,
         url: data.spreadsheetUrl,
       });
     } catch (err) {
-      setToast({ type: "error", msg: `❌ Sync gagal: ${err.message}` });
+      setToast({ type: "error", msg: ` Sync gagal: ${err.message}` });
     } finally {
       setIsSyncing(false);
       setTimeout(() => setToast(null), 12000);

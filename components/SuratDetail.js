@@ -12,9 +12,9 @@ export default function SuratDetail({ surat, progressData, onUpdate }) {
       <div className="card bg-base-100 shadow">
         <div className="card-body p-4">
           <div className="flex justify-between items-center">
-            <h3 className="card-title text-sm">📖 Status Hafalan</h3>
+            <h3 className="card-title text-sm"> Status Hafalan</h3>
             <span className={`badge ${selesai ? "badge-success" : "badge-ghost"}`}>
-              {selesai ? "✅ Sudah Hafal" : "⏳ Belum"}
+              {selesai ? " Sudah Hafal" : "⏳ Belum"}
             </span>
           </div>
           <button
@@ -29,7 +29,7 @@ export default function SuratDetail({ surat, progressData, onUpdate }) {
       {/* Murajaah per Surat */}
       <div className="card bg-base-100 shadow">
         <div className="card-body p-4">
-          <h3 className="card-title text-sm">🔄 Murajaah Surat Ini</h3>
+          <h3 className="card-title text-sm"> Murajaah Surat Ini</h3>
           <div className="flex gap-2 items-center mt-2">
             <button
               className="btn btn-sm"
@@ -55,7 +55,7 @@ export default function SuratDetail({ surat, progressData, onUpdate }) {
       {/* Catatan */}
       <div className="card bg-base-100 shadow">
         <div className="card-body p-4">
-          <h3 className="card-title text-sm">📝 Catatan</h3>
+          <h3 className="card-title text-sm"> Catatan</h3>
           <textarea
             className="textarea textarea-bordered w-full text-sm"
             rows="3"
@@ -69,7 +69,7 @@ export default function SuratDetail({ surat, progressData, onUpdate }) {
       {/* Voice Note Placeholder (nanti diisi fitur Telegram) */}
       <div className="card bg-base-100 shadow border-dashed border-2 border-base-300">
         <div className="card-body p-4 text-center">
-          <h3 className="card-title text-sm justify-center">🎙️ Rekaman Hafalan (Telegram)</h3>
+          <h3 className="card-title text-sm justify-center"> Rekaman Hafalan (Telegram)</h3>
           <p className="text-xs text-base-content/50">
             Kirim voice note hafalan lewat Telegram Bot, nanti otomatis muncul di sini.
           </p>

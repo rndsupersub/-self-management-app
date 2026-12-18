@@ -386,6 +386,15 @@ progress {
   background-image: var(--gradasi-utama);
 }
 
+/* Tombol utama: gradasi halus. Aturan ini sengaja tanpa layer supaya
+   menang atas latar bawaan daisyUI. */
+.btn-primary {
+  background-image: var(--gradasi-utama);
+}
+.btn-primary:hover {
+  background-image: linear-gradient(135deg, #3a3634 0%, #292524 100%);
+}
+
 /* Menu dan panel mengambang selalu di lapisan paling atas. */
 .dropdown-content,
 .menu.bg-white {

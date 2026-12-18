@@ -17,6 +17,7 @@ import PageHeader from "@/components/PageHeader";
 import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU, DEFAULT_BISNIS_PRIORITAS, DEFAULT_BISNIS_SUMBER, DEFAULT_BISNIS_SECTIONS, DEFAULT_BISNIS_KATEGORI, DEFAULT_BISNIS_VENDOR_KATEGORI, DEFAULT_BISNIS_VENDOR_PERTANYAAN, DEFAULT_BISNIS_VENDOR_TUJUAN, DEFAULT_BISNIS_VENDOR_SATUAN_MOQ, DEFAULT_BISNIS_FIELD_EVALUASI, DEFAULT_BISNIS_FIELD_EVALUASI_VENDOR, DEFAULT_BISNIS_PERIODE_EVALUASI } from "@/lib/bisnisData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
+import { rapikanLabelList } from "@/lib/teks";
 import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Lightbulb } from "lucide-react";
 
 export default function BisnisBrandPage() {
@@ -65,16 +66,16 @@ export default function BisnisBrandPage() {
             templateVersion: TEMPLATE_VERSION,
           }, { merge: true });
         }
-        if (data.bisnisPrioritasList) setPrioritasList(data.bisnisPrioritasList);
-        if (data.bisnisSumberList) setSumberList(data.bisnisSumberList);
-        if (data.bisnisKategoriList) setKategoriList(data.bisnisKategoriList);
-        if (data.bisnisVendorKategoriList) setVendorKategoriList(data.bisnisVendorKategoriList);
-        if (data.bisnisVendorPertanyaanList) setVendorPertanyaanList(data.bisnisVendorPertanyaanList);
-        if (data.bisnisVendorTujuanList) setVendorTujuanList(data.bisnisVendorTujuanList);
-        if (data.bisnisVendorSatuanMoqList) setVendorSatuanMoqList(data.bisnisVendorSatuanMoqList);
-        if (data.bisnisFieldEvaluasiList) setFieldEvaluasiList(data.bisnisFieldEvaluasiList);
-        if (data.bisnisFieldEvaluasiVendorList) setFieldEvaluasiVendorList(data.bisnisFieldEvaluasiVendorList);
-        if (data.bisnisPeriodeEvaluasiList) setPeriodeEvaluasiList(data.bisnisPeriodeEvaluasiList);
+        if (data.bisnisPrioritasList) setPrioritasList(rapikanLabelList(data.bisnisPrioritasList));
+        if (data.bisnisSumberList) setSumberList(rapikanLabelList(data.bisnisSumberList));
+        if (data.bisnisKategoriList) setKategoriList(rapikanLabelList(data.bisnisKategoriList));
+        if (data.bisnisVendorKategoriList) setVendorKategoriList(rapikanLabelList(data.bisnisVendorKategoriList));
+        if (data.bisnisVendorPertanyaanList) setVendorPertanyaanList(rapikanLabelList(data.bisnisVendorPertanyaanList));
+        if (data.bisnisVendorTujuanList) setVendorTujuanList(rapikanLabelList(data.bisnisVendorTujuanList));
+        if (data.bisnisVendorSatuanMoqList) setVendorSatuanMoqList(rapikanLabelList(data.bisnisVendorSatuanMoqList));
+        if (data.bisnisFieldEvaluasiList) setFieldEvaluasiList(rapikanLabelList(data.bisnisFieldEvaluasiList));
+        if (data.bisnisFieldEvaluasiVendorList) setFieldEvaluasiVendorList(rapikanLabelList(data.bisnisFieldEvaluasiVendorList));
+        if (data.bisnisPeriodeEvaluasiList) setPeriodeEvaluasiList(rapikanLabelList(data.bisnisPeriodeEvaluasiList));
       } else {
         setBrands(DEFAULT_BISNIS_BRANDS_BARU);
       }
@@ -317,7 +318,7 @@ export default function BisnisBrandPage() {
         <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full border border-stone-700 bg-stone-900 px-4 py-2 text-xs text-white shadow-lg" data-html2canvas-ignore="true">
           {undoInfo.label}
           <button className="ml-3 font-semibold text-amber-300 hover:underline" onClick={batalkanPerubahan}>
-            ↩️ Urungkan
+            ↩ Urungkan
           </button>
           <button className="ml-2 text-stone-400 hover:text-white" onClick={() => setUndoInfo(null)} title="Tutup">
             ×

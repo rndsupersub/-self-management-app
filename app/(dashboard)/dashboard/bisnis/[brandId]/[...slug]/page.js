@@ -183,7 +183,6 @@ export default function BisnisDetailKegiatanPage() {
       <div className="p-6 text-center">
         <div className="card bg-white shadow border border-gray-200 max-w-md mx-auto">
           <div className="card-body p-8 text-center text-gray-400">
-            <p className="text-3xl mb-2">📋</p>
             <p className="text-sm mb-4">Kegiatan tidak ditemukan.</p>
             <button
               className="btn btn-primary btn-sm"

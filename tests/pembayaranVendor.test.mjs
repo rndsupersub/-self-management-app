@@ -77,13 +77,13 @@ test("kategori Down payment dan Pelunasan diganti jadi satu Pembayaran", () => {
     { id: "lama_pelunasan", label: "🤝 Pelunasan" },
   ]);
   assert.equal(daftar.filter((k) => k.id === "pembayaran").length, 1);
-  assert.equal(daftar.find((k) => k.id === "pembayaran").label, "💳 Pembayaran");
+  assert.equal(daftar.find((k) => k.id === "pembayaran").label, "Pembayaran");
   assert.equal(daftar.some((k) => /down payment|pelunasan/i.test(k.label)), false);
 });
 
 test("daftar kategori tanpa Pembayaran tetap dapat kategori Pembayaran", () => {
   const daftar = normalisasiKategoriKegiatanList([{ id: "analisis", label: "📊 Analisis" }]);
-  assert.ok(daftar.some((k) => k.id === "pembayaran" && k.label === "💳 Pembayaran"));
+  assert.ok(daftar.some((k) => k.id === "pembayaran" && k.label === "Pembayaran"));
 });
 
 test("kategori lama di kegiatan ikut pindah ke pembayaran", () => {

@@ -11,9 +11,9 @@ export default function MurajaahTracker({ progressData, onUpdate }) {
     <div className="card bg-base-100 shadow">
       <div className="card-body p-4">
         <div className="flex justify-between items-center">
-          <h3 className="card-title text-base">🔄 Murajaah Hari Ini</h3>
+          <h3 className="card-title text-base"> Murajaah Hari Ini</h3>
           <span className={`badge ${selesai ? "badge-success" : "badge-ghost"}`}>
-            {selesai ? "✅ Selesai" : `${lembar}/${target} lembar`}
+            {selesai ? " Selesai" : `${lembar}/${target} lembar`}
           </span>
         </div>
 
