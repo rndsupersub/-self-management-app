@@ -186,7 +186,7 @@ export default function KeuanganPage() {
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [router, jalankanRutin]);
+  }, [router, jalankanRutin, today]);
 
   const simpanKeuangan = async (updates) => {
     if (!user) return;

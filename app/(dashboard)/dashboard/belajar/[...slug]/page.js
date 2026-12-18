@@ -31,6 +31,7 @@ export default function BelajarDetailPage() {
   const params = useParams();
   const slug = params?.slug || [];
   const path = Array.isArray(slug) ? slug : [];
+  const kunciPath = path.join("/");
 
   // Pengaman: biar tab nggak mental ke materi pas nambah catatan
   const prevPathRef = useRef("");
@@ -81,7 +82,7 @@ export default function BelajarDetailPage() {
   // memang butuh effect, bukan nilai turunan.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    const currentPath = path.join("/");
+    const currentPath = kunciPath;
     // Cuma reset tab kalau URL berubah (pindah halaman), bukan pas data kategori berubah
     if (prevPathRef.current !== currentPath) {
       const result = findItem(kategori, path);
@@ -100,7 +101,9 @@ export default function BelajarDetailPage() {
       setShowForm(false);
       prevPathRef.current = currentPath;
     }
-  }, [path.join("/"), kategori]);
+    // path dipakai untuk level; kunciPath mewakili isi path yang sama.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kunciPath, kategori]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const simpanKategori = async (newKategori) => {

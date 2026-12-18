@@ -394,7 +394,7 @@ export default function Schedule({
                     <span
                       className={`relative mt-1.5 h-2.5 w-2.5 rounded-full ring-4 ${
                         isSelesai
-                          ? "bg-emerald-500 ring-emerald-100"
+                          ? "bg-green-500 ring-emerald-100"
                           : sedangBerlangsung
                             ? "bg-stone-700 ring-stone-200"
                             : "bg-stone-300 ring-stone-200"

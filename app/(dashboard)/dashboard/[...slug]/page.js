@@ -90,7 +90,7 @@ export default function ActivityPage() {
       setLoading(false);
     });
     return () => unsubscribe();
-  }, []);
+  }, [router]);
 
   const findItem = (items, path) => {
     if (!path || path.length === 0) return null;

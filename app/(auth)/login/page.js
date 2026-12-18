@@ -7,7 +7,7 @@ import { auth, provider, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { verifyPassword, hashPassword } from "@/lib/authdata";
-import { User, Eye, EyeOff, Lock, ArrowRight, RefreshCw, Save, CheckCircle2, AlertTriangle } from "lucide-react";
+import { User, Eye, EyeOff, Lock, ArrowRight, Save, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
@@ -159,12 +159,12 @@ export default function Login() {
           Self Management
         </span>
         <div>
-          <p className="auth-brand-judul">Ruang kerja yang tenang untuk hari yang sibuk.</p>
+          <p className="auth-brand-judul">Jadwal, pekerjaan, dan keuangan.</p>
           <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/60">
-            Jadwal, pekerjaan, keuangan, dan kebiasaan dalam satu tempat.
+            Semua tercatat di satu tempat.
           </p>
         </div>
-        <span className="text-xs text-white/35">Sistem pengelolaan diri</span>
+        <span className="text-xs text-white/35">Self Management</span>
       </aside>
 
       <main className="auth-panel">
@@ -181,7 +181,7 @@ export default function Login() {
           {step === "choose" && (
             <div className="mt-8">
               <p className="text-sm leading-relaxed text-stone-500">
-                Masuk untuk mengelola ruang kerja Anda.
+                Masuk untuk membuka data Anda.
               </p>
 
               <button
@@ -373,15 +373,6 @@ export default function Login() {
               <span>{error}</span>
             </div>
           )}
-
-          <div className="mt-8 lg:hidden">
-            <button
-              className="text-sm text-stone-500 transition hover:text-stone-900"
-              onClick={() => router.push("/signup")}
-            >
-              Belum punya akun? <span className="font-semibold text-stone-900">Sign Up</span>
-            </button>
-          </div>
         </div>
       </main>
     </div>

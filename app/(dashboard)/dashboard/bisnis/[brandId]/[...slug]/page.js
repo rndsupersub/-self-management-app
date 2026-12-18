@@ -98,7 +98,7 @@ export default function BisnisDetailKegiatanPage() {
       setLoading(false);
     });
     return () => unsubscribe();
-  }, []);
+  }, [router]);
 
   // Cari brand & kegiatan dari URL
   const brand = brands.find((b) => b.id === brandId);

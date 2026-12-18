@@ -70,6 +70,15 @@ export default function DashboardLayout({ children }) {
     return () => unsubscribe();
   }, [router]);
 
+  // PilihPeran mengirim menu baru supaya sidebar langsung ikut berubah.
+  useEffect(() => {
+    const onMenusDiperbarui = (e) => {
+      if (Array.isArray(e?.detail?.menus)) setMenus(e.detail.menus);
+    };
+    window.addEventListener("menusDiperbarui", onMenusDiperbarui);
+    return () => window.removeEventListener("menusDiperbarui", onMenusDiperbarui);
+  }, []);
+
   const handleUpdateMenus = async (newMenus, newArsip) => {
     setMenus(newMenus);
     if (!user) return;

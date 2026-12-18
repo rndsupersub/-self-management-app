@@ -1,0 +1,106 @@
+// components/PilihPeran.js
+// Langkah singkat untuk pengguna yang belum punya peran. Setelah dipilih,
+// menu bawaan disesuaikan. Pilihan ini tidak menghapus data apa pun.
+
+"use client";
+
+import { useState } from "react";
+import { doc, setDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { PERAN_PENGGUNA, terapkanPeranKeMenus } from "@/lib/peranPengguna";
+import { Check } from "lucide-react";
+
+export default function PilihPeran({ uid, menus, onSelesai }) {
+  const [pilihan, setPilihan] = useState("");
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [error, setError] = useState("");
+
+  const simpan = async () => {
+    if (!pilihan || !uid || menyimpan) return;
+    setMenyimpan(true);
+    setError("");
+
+    const menusBaru = terapkanPeranKeMenus(menus, pilihan);
+    try {
+      await setDoc(
+        doc(db, "users", uid),
+        { peran: pilihan, peranDipilih: true, menus: menusBaru },
+        { merge: true }
+      );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("menusDiperbarui", { detail: { menus: menusBaru } })
+        );
+      }
+      onSelesai?.(pilihan, menusBaru);
+    } catch (err) {
+      console.error("[peran] Gagal menyimpan pilihan:", err);
+      setError("Gagal menyimpan pilihan. Coba lagi.");
+      setMenyimpan(false);
+    }
+  };
+
+  return (
+    <section className="rounded-xl border border-stone-200 bg-white p-5 sm:p-6">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-400">
+        Langkah awal
+      </p>
+      <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-stone-900">
+        Pilih peran Anda
+      </h2>
+      <p className="mt-1 max-w-2xl text-sm text-stone-500">
+        Menu awal akan disesuaikan dengan pekerjaan Anda. Semua menu tetap
+        bisa diubah kapan saja lewat Kelola Menu.
+      </p>
+
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {PERAN_PENGGUNA.map((peran) => {
+          const aktif = pilihan === peran.id;
+          return (
+            <button
+              key={peran.id}
+              type="button"
+              aria-pressed={aktif}
+              onClick={() => setPilihan(peran.id)}
+              className={`relative rounded-lg border px-3.5 py-3 text-left transition ${
+                aktif
+                  ? "border-stone-900 bg-stone-900 text-white"
+                  : "border-stone-200 bg-white text-stone-900 hover:border-stone-400"
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+                {peran.label}
+                {aktif && <Check size={15} />}
+              </span>
+              <span
+                className={`mt-0.5 block text-xs ${
+                  aktif ? "text-white/70" : "text-stone-500"
+                }`}
+              >
+                {peran.deskripsi}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {error && (
+        <p className="mt-3 text-xs font-medium text-red-700">{error}</p>
+      )}
+
+      <div className="mt-4 flex items-center gap-3">
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={simpan}
+          disabled={!pilihan || menyimpan}
+        >
+          {menyimpan ? "Menyimpan..." : "Lanjut"}
+        </button>
+        <span className="text-xs text-stone-500">
+          Bisa diganti nanti di Kelola Menu.
+        </span>
+      </div>
+    </section>
+  );
+}

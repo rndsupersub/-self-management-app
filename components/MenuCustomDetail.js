@@ -23,6 +23,7 @@ export default function MenuCustomDetail({
   const params = useParams();
   const slug = params.slug || [];
   const path = slug; // [customId, ...rest]
+  const kunciPath = path.join("/");
 
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ nama: "" });
@@ -51,7 +52,9 @@ export default function MenuCustomDetail({
     else setActiveTab("materi");
     setShowColorPicker(false);
     setShowForm(false);
-  }, [path.join("/"), customMenu]);
+    // Data turunan (kategoriArr, fullPath, subPath) dibuat ulang tiap render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kunciPath, customMenu]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Ambil current item

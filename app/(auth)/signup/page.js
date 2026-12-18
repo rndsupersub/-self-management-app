@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { signInWithPopup } from "firebase/auth";
+import { signInWithPopup, signOut } from "firebase/auth";
 import { auth, provider, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -82,13 +82,13 @@ export default function Signup() {
       const userSnap = await getDoc(userRef);
 
       if (userSnap.exists()) {
+        // Jangan timpa role akun yang sudah ada (mis. akun Viewer lama).
         await setDoc(userRef, {
           email: googleUser.email,
           nama: nama || googleUser.displayName,
           photoURL: googleUser.photoURL,
           passwordHash,
           templateVersion: TEMPLATE_VERSION,
-          role: "owner",
           updatedAt: nowISO(),
         }, { merge: true });
       } else {
@@ -103,6 +103,11 @@ export default function Signup() {
           updatedAt: nowISO(),
         });
       }
+
+      // Lepas sesi Google supaya halaman login dimulai dari awal.
+      try {
+        await signOut(auth);
+      } catch (err) {}
 
       setStep("success");
       setLoading(false);
@@ -129,12 +134,12 @@ export default function Signup() {
           Self Management
         </span>
         <div>
-          <p className="auth-brand-judul">Mulai dari satu ruang kerja yang rapi.</p>
+          <p className="auth-brand-judul">Buat akun.</p>
           <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/60">
-            Buat akun, lalu susun jadwal, pekerjaan, dan keuangan Anda dengan tenang.
+            Anda mulai dari halaman kosong. Isi sesuai pekerjaan Anda.
           </p>
         </div>
-        <span className="text-xs text-white/35">Sistem pengelolaan diri</span>
+        <span className="text-xs text-white/35">Self Management</span>
       </aside>
 
       <main className="auth-panel">
@@ -143,7 +148,7 @@ export default function Signup() {
             Daftar akun
           </p>
           <h1 className="auth-judul mt-2">
-            {step === "choose" && "Buat ruang kerja Anda."}
+            {step === "choose" && "Buat akun."}
             {step === "form" && "Lengkapi akun Anda."}
             {step === "success" && "Pendaftaran selesai."}
           </h1>
@@ -151,7 +156,7 @@ export default function Signup() {
           {step === "choose" && (
             <div className="mt-8">
               <p className="text-sm leading-relaxed text-stone-500">
-                Buat akun untuk mengelola ruang kerja Anda.
+                Daftar dengan akun Google, lalu buat password.
               </p>
 
               <button
@@ -189,6 +194,7 @@ export default function Signup() {
             <div className="mt-8">
               <div className="flex items-center gap-3">
                 {googleUser.photoURL && (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={googleUser.photoURL} alt="avatar" className="h-10 w-10 rounded-full" />
                 )}
                 <div className="min-w-0 text-left">
@@ -301,15 +307,6 @@ export default function Signup() {
               <span>{error}</span>
             </div>
           )}
-
-          <div className="mt-8 lg:hidden">
-            <button
-              className="text-sm text-stone-500 transition hover:text-stone-900"
-              onClick={() => router.push("/login")}
-            >
-              Sudah punya akun? <span className="font-semibold text-stone-900">Login</span>
-            </button>
-          </div>
         </div>
       </main>
     </div>

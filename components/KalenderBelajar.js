@@ -35,7 +35,7 @@ export default function KalenderBelajar({
   const [errorMsg, setErrorMsg] = useState("");
 
   const kategoriObj = useMemo(() => (kategoriData || []).find((k) => k.id === kategoriId), [kategoriData, kategoriId]);
-  const subKategoriList = kategoriObj?.subKategori || [];
+  const subKategoriList = useMemo(() => kategoriObj?.subKategori || [], [kategoriObj]);
 
   const defaultTarget = getDefaultTargetByKategori(kategoriId);
   const currentTarget = targetHarian[kategoriId] || defaultTarget;

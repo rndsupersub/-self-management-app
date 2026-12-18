@@ -10,6 +10,7 @@ import Schedule from "@/components/Schedule";
 import RingkasanKeuangan from "@/components/RingkasanKeuangan";
 import FokusProyek from "@/components/FokusProyek";
 import PanduanAwal from "@/components/PanduanAwal";
+import PilihPeran from "@/components/PilihPeran";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/lib/defaultData";
 import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } from "@/lib/jadwalData";
@@ -36,6 +37,7 @@ export default function Dashboard() {
   const [progress, setProgress] = useState({});
   const [activities, setActivities] = useState(DEFAULT_ACTIVITIES_BARU);
   const [menus, setMenus] = useState(DEFAULT_MENUS);
+  const [peranBelumDipilih, setPeranBelumDipilih] = useState(false);
   const [menusCustom, setMenusCustom] = useState({});
   const [menusCustomLogHarian, setMenusCustomLogHarian] = useState({});
   const [menusCustomTargetHarian, setMenusCustomTargetHarian] = useState({});
@@ -184,6 +186,11 @@ export default function Dashboard() {
       const data = { ...docSnap.data(), _uid: user.uid };
       const akunBaru = isAkunBaru(data);
 
+      // Pengguna selain pemilik memilih peran sekali di awal.
+      setPeranBelumDipilih(
+        !adalahPemilik(user.uid) && !data.peran && !data.peranDipilih
+      );
+
       // Pilih template per field. Data yang sudah diubah user tidak disentuh.
       const activitiesSekarang = Array.isArray(data.activities)
         ? pakaiTemplate(data, data.activities, DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU)
@@ -324,6 +331,8 @@ export default function Dashboard() {
       setLoading(false);
     });
     return () => unsubscribe();
+    // runMigrasi sengaja tidak masuk daftar: fungsi itu dibuat ulang tiap render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const updateProgress = async (date, field, value) => {
@@ -456,6 +465,20 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+
+      {peranBelumDipilih && (
+        <PilihPeran
+          uid={user?.uid}
+          menus={menus}
+          onSelesai={(peran, menusBaru) => {
+            setPeranBelumDipilih(false);
+            setMenus(menusBaru);
+            setUserData((prev) =>
+              prev ? { ...prev, peran, peranDipilih: true } : prev
+            );
+          }}
+        />
+      )}
 
       <PanduanAwal userData={userData} />
 

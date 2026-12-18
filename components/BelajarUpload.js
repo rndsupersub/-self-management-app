@@ -11,7 +11,10 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
   // Kunci path dipakai sebagai dependency (join di dalam array deps bikin
   // ESLint menganggapnya nilai baru tiap render).
   const kunciPath = safePath.join("/");
-  const safeKategoriData = Array.isArray(kategoriData) ? kategoriData : [];
+  const safeKategoriData = useMemo(
+    () => (Array.isArray(kategoriData) ? kategoriData : []),
+    [kategoriData]
+  );
   const safeLogHarian = (logHarian && typeof logHarian === "object") ? logHarian : {};
 
   // Draft materi & status edit dikunci per item, jadi pindah item otomatis
@@ -64,6 +67,8 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
     if (matched && matched.catatan && !formData.catatan) {
       setFormData((prev) => ({ ...prev, catatan: matched.catatan, gdriveUrl: matched.gdriveUrl || "" }));
     }
+    // formData dan safePath sengaja dibaca sebagai kondisi awal saja.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [safeLogHarian, today, kunciPath, isMateriMode]);
 
   useEffect(() => {
@@ -72,6 +77,8 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
     setEditingLogId(null);
     setEditingTanggal(null);
     setErrorMsg("");
+    // prefillFromPath membaca safePath yang sama dengan kunciPath.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kunciPath]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -91,6 +98,8 @@ export default function BelajarUpload({ item, onUpdate, path = [], kategoriId, k
       });
     });
     return result.sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || ""));
+    // kunciPath mewakili isi safePath yang sama.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [safeLogHarian, kategoriId, kunciPath]);
 
   const subKategoriTerpilih = subKategoriList.find((s) => s && s.id === formData.subKategoriId);

@@ -37,10 +37,10 @@ function labelPt(nama) {
 }
 
 const BAGIAN = [
-  { id: "berjalan", judul: "Sedang Berjalan", emoji: "⏳", warna: "text-emerald-700 bg-emerald-50 border-emerald-200" },
-  { id: "telat", judul: "Telat", emoji: "", warna: "text-red-700 bg-red-50 border-red-200" },
-  { id: "besok", judul: "Mulai Besok", emoji: "", warna: "text-amber-700 bg-amber-50 border-amber-200" },
-  { id: "selesai", judul: "Baru Selesai", emoji: "", warna: "text-stone-600 bg-stone-100 border-stone-200" },
+  { id: "berjalan", judul: "Sedang Berjalan", warna: "status-berhasil" },
+  { id: "telat", judul: "Telat", warna: "status-bahaya" },
+  { id: "besok", judul: "Mulai Besok", warna: "status-peringatan" },
+  { id: "selesai", judul: "Baru Selesai", warna: "status-netral" },
 ];
 
 const AWAL = { jalur: "pekerjaan", ptId: null, brandId: null };
@@ -264,8 +264,8 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
           return (
             <div key={bagian.id} className={`rounded-xl border p-3 ${bagian.warna}`}>
               <p className="flex items-center justify-between text-xs font-bold">
-                <span>{bagian.emoji} {bagian.judul}</span>
-                <span className="rounded-full bg-white/70 px-2 py-0.5 text-[11px]">{daftar.length}</span>
+                <span>{bagian.judul}</span>
+                <span className="rounded-full bg-white px-2 py-0.5 text-[11px]">{daftar.length}</span>
               </p>
               {daftar.length === 0 ? (
                 <p className="mt-2 text-[11px] opacity-70">Tidak ada.</p>

@@ -67,13 +67,14 @@ export default function PanduanAwal({ userData }) {
   const [disembunyikan, setDisembunyikan] = useState(false);
   const [menyimpan, setMenyimpan] = useState(false);
 
+  const peranDipilih = !!userData?.peran || !!userData?.peranDipilih;
   const terhubung = !!userData?.telegramChatId;
   const adaJadwal = jumlahKegiatan(userData) > 0;
   const reminderDiatur =
     Object.keys(userData?.reminderSettings || {}).length > 0 ||
     !!userData?.reminderProyekSettings;
 
-  const jumlahSelesai = [terhubung, adaJadwal, reminderDiatur].filter(Boolean).length;
+  const jumlahSelesai = [peranDipilih, adaJadwal, reminderDiatur].filter(Boolean).length;
 
   // Sudah ditutup, semua beres, atau data belum siap: jangan tampilkan.
   if (disembunyikan || !userData || userData.panduanAwalSelesai || jumlahSelesai === 3) {
@@ -106,7 +107,7 @@ export default function PanduanAwal({ userData }) {
           </p>
           <h2 className="mt-1 text-lg font-bold text-stone-900">Mulai dari sini</h2>
           <p className="mt-1 text-xs text-stone-600">
-            Tiga langkah supaya jadwal dan reminder jalan otomatis.
+            Tiga langkah singkat supaya data Anda siap dipakai.
           </p>
         </div>
         <button
@@ -122,36 +123,25 @@ export default function PanduanAwal({ userData }) {
       <ol className="space-y-2 p-3 sm:p-4">
         <Langkah
           nomor={1}
-          selesai={terhubung}
-          aktif={!terhubung}
-          judul="Hubungkan Telegram"
+          selesai={peranDipilih}
+          aktif={!peranDipilih}
+          judul="Pilih peran"
           isi={
-            terhubung
-              ? "Akun ini sudah terhubung ke bot."
-              : "Buat kode di menu Telegram (kanan atas), lalu kirim /link KODE ke bot utama."
+            peranDipilih
+              ? "Peran sudah dipilih. Menu bisa diubah di Kelola Menu."
+              : "Pilih peran di bagian atas supaya menu awal sesuai pekerjaan Anda."
           }
-        >
-          {!terhubung && (
-            <a
-              href={`https://t.me/${BOT_UTAMA}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-sm mt-2 gap-1.5 border-stone-300 bg-white text-stone-800 hover:bg-stone-100"
-            >
-              <Send size={14} /> Buka bot utama
-            </a>
-          )}
-        </Langkah>
+        />
 
         <Langkah
           nomor={2}
           selesai={adaJadwal}
-          aktif={terhubung && !adaJadwal}
-          judul="Isi Time Schedule pertama"
+          aktif={peranDipilih && !adaJadwal}
+          judul="Isi kegiatan pertama"
           isi={
             adaJadwal
-              ? "Time Schedule sudah berisi kegiatan."
-              : "Buka Pekerjaan, pilih brand, lalu tambah satu kegiatan beserta tanggalnya."
+              ? "Data pekerjaan atau bisnis sudah berisi kegiatan."
+              : "Buka Pekerjaan atau Bisnis, lalu tambah satu kegiatan beserta tanggalnya."
           }
         >
           {!adaJadwal && (
@@ -159,7 +149,7 @@ export default function PanduanAwal({ userData }) {
               href="/dashboard/pekerjaan"
               className="btn btn-sm mt-2 gap-1.5 border-stone-300 bg-white text-stone-800 hover:bg-stone-100"
             >
-              <CalendarPlus size={14} /> Isi Time Schedule
+              <CalendarPlus size={14} /> Buka Pekerjaan
             </Link>
           )}
         </Langkah>
@@ -167,22 +157,25 @@ export default function PanduanAwal({ userData }) {
         <Langkah
           nomor={3}
           selesai={reminderDiatur}
-          aktif={terhubung && adaJadwal && !reminderDiatur}
-          judul="Atur reminder"
+          aktif={!reminderDiatur}
+          judul="Atur pengingat (opsional)"
           isi={
             reminderDiatur
-              ? "Reminder sudah diatur."
-              : "Buka bot reminder, kirim /reminder, lalu nyalakan pengingat yang kamu mau."
+              ? "Pengingat sudah diatur."
+              : terhubung
+                ? "Pengingat belum diatur. Buka bot reminder, kirim /reminder, lalu pilih pengingat yang Anda mau."
+                : "Telegram opsional. Buat kode di menu Telegram (kanan atas), lalu kirim /link KODE ke bot utama."
           }
         >
           {!reminderDiatur && (
             <a
-              href={`https://t.me/${BOT_REMINDER}`}
+              href={`https://t.me/${terhubung ? BOT_REMINDER : BOT_UTAMA}`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-sm mt-2 gap-1.5 border-stone-300 bg-white text-stone-800 hover:bg-stone-100"
             >
-              <BellRing size={14} /> Buka bot reminder
+              {terhubung ? <BellRing size={14} /> : <Send size={14} />}
+              {terhubung ? "Buka bot reminder" : "Buka bot utama"}
             </a>
           )}
         </Langkah>
