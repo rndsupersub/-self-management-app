@@ -7,18 +7,21 @@ import { auth, provider, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { verifyPassword, hashPassword } from "@/lib/authdata"; // Tambah hashPassword
-import { User, Eye, Lock, ArrowRight, Brain, RefreshCw, Save, CheckCircle2, AlertTriangle } from "lucide-react";
+import { User, Eye, EyeOff, Lock, ArrowRight, Brain, RefreshCw, Save, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState("choose"); // "choose" | "password" | "reset"
   const [password, setPassword] = useState("");
+  const [lihatPassword, setLihatPassword] = useState(false);
   const [userData, setUserData] = useState(null);
   const [error, setError] = useState("");
 
   // State buat Lupa Password
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [lihatBaru, setLihatBaru] = useState(false);
+  const [lihatKonfirmasi, setLihatKonfirmasi] = useState(false);
   const [resetError, setResetError] = useState("");
   const [resetSuccess, setResetSuccess] = useState(false);
 
@@ -136,9 +139,11 @@ export default function Login() {
 
   const handleCancel = async () => {
     await signOut(auth);
-    setMode(null);
     setStep("choose");
     setPassword("");
+    setLihatPassword(false);
+    setLihatBaru(false);
+    setLihatKonfirmasi(false);
     setUserData(null);
     setError("");
     setResetError("");
@@ -207,14 +212,23 @@ export default function Login() {
                   <Lock size={16} />
                 </div>
                 <input
-                  type="password"
-                  className="input input-bordered w-full pl-10 text-center"
+                  type={lihatPassword ? "text" : "password"}
+                  className="input input-bordered w-full pl-10 pr-10 text-center text-gray-800 bg-white"
                   placeholder="Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleVerifyPassword()}
                   autoFocus
                 />
+                <button
+                  type="button"
+                  onClick={() => setLihatPassword((v) => !v)}
+                  className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
+                  title={lihatPassword ? "Sembunyikan password" : "Lihat password"}
+                  aria-label={lihatPassword ? "Sembunyikan password" : "Lihat password"}
+                >
+                  {lihatPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
 
               <button
@@ -263,25 +277,43 @@ export default function Login() {
                     <Lock size={16} />
                   </div>
                   <input
-                    type="password"
-                    className="input input-bordered w-full pl-10 text-sm"
+                    type={lihatBaru ? "text" : "password"}
+                    className="input input-bordered w-full pl-10 pr-10 text-sm text-gray-800 bg-white"
                     placeholder="Password Baru (min 6 karakter)"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     autoFocus
                   />
+                  <button
+                    type="button"
+                    onClick={() => setLihatBaru((v) => !v)}
+                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
+                    title={lihatBaru ? "Sembunyikan password" : "Lihat password"}
+                    aria-label={lihatBaru ? "Sembunyikan password" : "Lihat password"}
+                  >
+                    {lihatBaru ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
                 <div className="relative w-full">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                     <Lock size={16} />
                   </div>
                   <input
-                    type="password"
-                    className="input input-bordered w-full pl-10 text-sm"
+                    type={lihatKonfirmasi ? "text" : "password"}
+                    className="input input-bordered w-full pl-10 pr-10 text-sm text-gray-800 bg-white"
                     placeholder="Konfirmasi Password Baru"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setLihatKonfirmasi((v) => !v)}
+                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
+                    title={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
+                    aria-label={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
+                  >
+                    {lihatKonfirmasi ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
               </div>
 

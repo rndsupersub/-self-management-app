@@ -131,10 +131,36 @@
     width: 100% !important;
     border: 0 !important;
     border-radius: 0 !important;
+    overflow: hidden !important;
     break-after: page !important;
     page-break-after: always !important;
     break-inside: avoid !important;
     page: slide;
+  }
+
+  /* Saat mencetak slide, hanya tampilan baca slide yang ikut ke kertas. */
+  body.cetak-slide *:not(#slide-baca):not(#slide-baca *):not(:has(#slide-baca)) {
+    display: none !important;
+  }
+  body.cetak-slide .cetak-slide-induk {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  body.cetak-slide #slide-baca {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body.cetak-slide #slide-baca > *,
+  body.cetak-slide #slide-baca > * > * {
+    margin: 0 !important;
   }
   [data-halaman-slide]:last-child {
     break-after: auto !important;

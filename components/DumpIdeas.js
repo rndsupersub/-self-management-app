@@ -8,9 +8,8 @@ import {
   Search, Calendar, ArrowLeft, Bold, Italic, Underline, List, ListOrdered,
   AlignLeft, AlignCenter, AlignRight, RemoveFormatting, StickyNote, Type,
   Square, Circle, Minus, Move, Shapes, FileDown, Copy, ArrowUp,
-  ArrowDown, ChevronUp, ChevronDown,
+  ArrowDown, ChevronUp, ChevronDown, Link2, Unlink, ExternalLink, AlertCircle, Check,
 } from "lucide-react";
-import { eksporSlideKePdf } from "@/lib/exportPdf";
 import {
   TIPE_IDE, normalisasiIde, mindmapKosong, slideKosong, susunMindmap,
   tambahAnak, ubahTeksNode, hapusNode, labelTipe, ringkasIde, idBaru,
@@ -1561,8 +1560,9 @@ function SlideEditor({ value, onChange }) {
 }
 
 // ======================= TAMPILAN BACA (BUKAN EDIT) =======================
-// Tombol export slide: satu slide = satu halaman A4 landscape (297 x 210 mm),
-// ukuran halaman di PDF sama dengan pratinjau di website.
+// Tombol export slide: memakai dialog cetak browser + print CSS, jadi PDF
+// berisi teks asli (tajam, bisa dicari) dan satu slide = satu halaman A4
+// landscape, sama seperti pratinjau di website.
 function TombolExportSlide({ ide }) {
   const [sibuk, setSibuk] = useState(false);
   const [pesan, setPesan] = useState("");
@@ -1573,22 +1573,32 @@ function TombolExportSlide({ ide }) {
     setPesan("");
     try {
       const wadah = document.getElementById("slide-baca");
-      const halaman = wadah ? Array.from(wadah.querySelectorAll("[data-halaman-slide]")) : [];
-      const namaAman =
-        String(ide?.judul || "Slide")
-          .replace(/[^\w\d\- ]+/g, "")
-          .trim()
-          .replace(/\s+/g, "_")
-          .slice(0, 70) || "Slide";
-      const hasil = await eksporSlideKePdf({
-        halaman,
-        namaFile: `Slide_${namaAman}.pdf`,
-        judul: ide?.judul || "Slide",
-      });
-      setPesan(`PDF ${hasil.halaman} halaman A4 landscape.`);
-      setTimeout(() => setPesan(""), 6000);
+      if (!wadah) throw new Error("Tampilan slide tidak ditemukan");
+      // Tandai wadah pembungkus supaya padding/margin layar ikut hilang saat cetak.
+      const leluhur = [];
+      let induk = wadah.parentElement;
+      while (induk && induk !== document.body) {
+        induk.classList.add("cetak-slide-induk");
+        leluhur.push(induk);
+        induk = induk.parentElement;
+      }
+      document.body.classList.add("cetak-slide");
+      const bersihkan = () => {
+        document.body.classList.remove("cetak-slide");
+        leluhur.forEach((el) => el.classList.remove("cetak-slide-induk"));
+      };
+      window.addEventListener("afterprint", bersihkan, { once: true });
+      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      window.print();
+      setPesan("Siap. Di dialog cetak pilih Tujuan: Simpan sebagai PDF (A4 landscape, 1 slide = 1 halaman).");
+      setTimeout(() => {
+        bersihkan();
+        setPesan("");
+      }, 15000);
     } catch (err) {
       console.error("[export-slide]", err);
+      document.body.classList.remove("cetak-slide");
+      document.querySelectorAll(".cetak-slide-induk").forEach((el) => el.classList.remove("cetak-slide-induk"));
       setPesan(`Gagal: ${err?.message || "tidak diketahui"}.`);
       setTimeout(() => setPesan(""), 8000);
     } finally {
@@ -1603,7 +1613,7 @@ function TombolExportSlide({ ide }) {
         onClick={ekspor}
         disabled={sibuk}
         className="btn btn-outline btn-sm text-gray-700 gap-1"
-        title="Export slide ke PDF A4 landscape — satu slide satu halaman"
+        title="Export slide ke PDF A4 landscape — satu slide satu halaman, teks asli"
       >
         {sibuk ? <span className="loading loading-spinner loading-xs" /> : <FileDown size={14} />}
         {sibuk ? "Menyiapkan..." : "Export PDF"}
@@ -1644,7 +1654,218 @@ function SlideBaca({ isi }) {
   );
 }
 
-function LihatIde({ ide, onKembali, onEdit, onSembunyikan, onHapus, canEdit = true }) {
+// ======================= LINK ANTAR IDE =======================
+const JENIS_TAUTAN = [
+  { id: "slide", label: "Slide" },
+  { id: "catatan", label: "Note" },
+  { id: "gambar", label: "Papan Tulis" },
+  { id: "mindmap", label: "Mindmap" },
+];
+
+function ModalLink({ ide, semua, onPilih, onBuatBaru, onLepas, onTutup }) {
+  const [tipe, setTipe] = useState(ide.tautan?.tipe || "slide");
+  const [mode, setMode] = useState("ada");
+  const [cari, setCari] = useState("");
+  const [judulBaru, setJudulBaru] = useState("");
+
+  const daftar = semua
+    .filter((x) => x.tipe === tipe && x.id !== ide.id)
+    .filter((x) => {
+      if (!cari.trim()) return true;
+      return `${x.judul} ${ringkasIde(x)}`.toLowerCase().includes(cari.toLowerCase());
+    });
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-3"
+      data-html2canvas-ignore="true"
+      onClick={onTutup}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-2 text-base font-bold text-gray-800">
+              <Link2 size={17} /> Link ide
+            </h3>
+            <p className="mt-0.5 truncate text-xs text-gray-500">Dari: {ide.judul}</p>
+          </div>
+          <button className="btn btn-ghost btn-sm px-2 text-gray-600" onClick={onTutup} title="Tutup">
+            <X size={18} />
+          </button>
+        </div>
+
+        <p className="mt-3 text-[11px] font-semibold text-gray-600">Jenis tujuan</p>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {JENIS_TAUTAN.map((j) => {
+            const Ikon = IKON_TIPE[j.id] || Lightbulb;
+            return (
+              <button
+                key={j.id}
+                type="button"
+                onClick={() => { setTipe(j.id); setCari(""); }}
+                className={`btn btn-xs gap-1 ${tipe === j.id ? "btn-primary" : "btn-outline text-gray-700"}`}
+              >
+                <Ikon size={12} /> {j.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 flex gap-1 rounded-lg bg-gray-100 p-1">
+          <button
+            type="button"
+            className={`btn btn-xs flex-1 ${mode === "ada" ? "btn-primary" : "btn-ghost text-gray-600"}`}
+            onClick={() => setMode("ada")}
+          >
+            Yang sudah ada
+          </button>
+          <button
+            type="button"
+            className={`btn btn-xs flex-1 ${mode === "baru" ? "btn-primary" : "btn-ghost text-gray-600"}`}
+            onClick={() => setMode("baru")}
+          >
+            Buat baru
+          </button>
+        </div>
+
+        {mode === "ada" ? (
+          <div className="mt-2 space-y-2">
+            <label className="input input-bordered input-sm flex items-center gap-2 bg-white">
+              <Search size={14} className="text-gray-400" />
+              <input
+                className="grow text-gray-800"
+                placeholder={`Cari ${labelTipe(tipe)}...`}
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+              />
+            </label>
+            <div className="max-h-64 space-y-1 overflow-y-auto pr-1">
+              {daftar.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-gray-200 px-3 py-6 text-center text-xs text-gray-400">
+                  Belum ada {labelTipe(tipe)}. Pilih &quot;Buat baru&quot; untuk membuat dan langsung menghubungkan.
+                </p>
+              ) : (
+                daftar.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    onClick={() => onPilih(x)}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2 text-left hover:border-stone-400 hover:bg-stone-50"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-gray-800">{x.judul}</span>
+                      <span className="block text-[11px] text-gray-500">
+                        {labelTipe(x.tipe)} · {ringkasIde(x)}
+                      </span>
+                    </span>
+                    <Check size={14} className="shrink-0 text-stone-400" />
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-2 space-y-2">
+            <label className="text-[11px] text-gray-600">
+              Judul {labelTipe(tipe)} baru
+              <input
+                className="input input-bordered input-sm mt-1 w-full text-gray-800 bg-white"
+                placeholder={`${labelTipe(tipe)} Baru`}
+                value={judulBaru}
+                onChange={(e) => setJudulBaru(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") onBuatBaru(tipe, judulBaru); }}
+                autoFocus
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm w-full gap-1"
+              onClick={() => onBuatBaru(tipe, judulBaru)}
+            >
+              <Plus size={14} /> Buat &amp; Hubungkan
+            </button>
+            <p className="text-[11px] text-gray-400">
+              Item baru langsung disimpan dan tautan dipasang otomatis.
+            </p>
+          </div>
+        )}
+
+        {ide.tautan && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs mt-3 text-stone-400 hover:text-error"
+            onClick={onLepas}
+          >
+            <Unlink size={12} /> Lepas link
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InfoLink({ tautan, target, bisaUbah, onGanti, onLepas, onBukaTarget }) {
+  if (!tautan) return null;
+  if (!target) {
+    return (
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-xs text-stone-600"
+        data-html2canvas-ignore="true"
+      >
+        <span className="flex items-center gap-1.5">
+          <AlertCircle size={14} /> Tujuan sudah dihapus.
+        </span>
+        {bisaUbah && (
+          <span className="flex gap-1">
+            <button className="btn btn-outline btn-xs text-gray-700" onClick={onGanti}>Ganti link</button>
+            <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={onLepas}>Lepas</button>
+          </span>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 shadow-sm"
+      data-html2canvas-ignore="true"
+    >
+      <button
+        type="button"
+        onClick={onBukaTarget}
+        className="flex min-w-0 items-center gap-2 text-left text-xs text-stone-700 hover:text-stone-900"
+        title="Buka ide yang terhubung"
+      >
+        <Link2 size={14} className="shrink-0" />
+        <span className="min-w-0">
+          <span className="block text-[10px] uppercase tracking-wide text-stone-400">
+            Terhubung ke {labelTipe(target.tipe)}
+          </span>
+          <span className="block truncate font-semibold">{target.judul}</span>
+        </span>
+        <ExternalLink size={12} className="shrink-0 text-stone-400" />
+      </button>
+      {bisaUbah && (
+        <button className="btn btn-ghost btn-xs text-stone-500" onClick={onGanti}>Ganti</button>
+      )}
+    </div>
+  );
+}
+
+function LihatIde({
+  ide,
+  onKembali,
+  onEdit,
+  onSembunyikan,
+  onHapus,
+  canEdit = true,
+  tautanTarget = null,
+  onBukaTarget,
+  onAturLink,
+  onLepasLink,
+}) {
   return (
     <div className="space-y-3">
       {/* Header ini hanya untuk layar. Saat export PDF, judul ide tidak ikut
@@ -1679,6 +1900,13 @@ function LihatIde({ ide, onKembali, onEdit, onSembunyikan, onHapus, canEdit = tr
           {ide.tipe === "slide" && <TombolExportSlide ide={ide} />}
           {canEdit && (
             <>
+              <button
+                className="btn btn-outline btn-sm gap-1 text-stone-700"
+                onClick={onAturLink}
+                title="Link ke ide lain"
+              >
+                <Link2 size={14} /> Link
+              </button>
               <button className="btn btn-ghost btn-sm text-stone-600" onClick={onSembunyikan}>
                 {ide.disembunyikan ? <><Eye size={14} /> Tampilkan</> : <><EyeOff size={14} /> Sembunyikan</>}
               </button>
@@ -1688,6 +1916,17 @@ function LihatIde({ ide, onKembali, onEdit, onSembunyikan, onHapus, canEdit = tr
           )}
         </div>
       </div>
+
+      {ide.tautan && (
+        <InfoLink
+          tautan={ide.tautan}
+          target={tautanTarget}
+          bisaUbah={canEdit}
+          onGanti={onAturLink}
+          onLepas={onLepasLink}
+          onBukaTarget={() => tautanTarget && onBukaTarget?.(tautanTarget.id)}
+        />
+      )}
 
       {ide.tipe === "mindmap" && <MindmapKanvas root={ide.isi.root} />}
 
@@ -1781,7 +2020,7 @@ function EditorIde({ awal, onSimpan, onBatal }) {
 }
 
 // ======================= KARTU IDE =======================
-function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus, canEdit = true }) {
+function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus, canEdit = true, linkInfo = null }) {
   const Ikon = IKON_TIPE[ide.tipe] || Lightbulb;
   return (
     <div className={`rounded-xl border bg-white p-3.5 transition hover:border-stone-300 hover:shadow-sm ${ide.disembunyikan ? "border-dashed border-gray-300 opacity-70" : "border-gray-200"}`}>
@@ -1791,6 +2030,11 @@ function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus, canEdit = true 
           <div className="min-w-0">
             <p className={`text-sm font-semibold text-gray-800 truncate ${ide.disembunyikan ? "line-through" : ""}`}>{ide.judul}</p>
             <p className="text-[11px] text-gray-500 mt-0.5">{labelTipe(ide.tipe)} · {ringkasIde(ide)}</p>
+            {linkInfo && (
+              <p className={`text-[10px] mt-0.5 flex items-center gap-1 ${linkInfo.hilang ? "text-stone-400" : "text-stone-600"}`}>
+                <Link2 size={10} /> {linkInfo.hilang ? "Tujuan link sudah dihapus" : `Terhubung: ${linkInfo.judul}`}
+              </p>
+            )}
             <p className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5"><Calendar size={10} /> {formatTanggal(ide.updatedAt)}</p>
           </div>
         </button>
@@ -1815,6 +2059,7 @@ function KartuIde({ ide, onBuka, onEdit, onSembunyikan, onHapus, canEdit = true 
 export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "", canEdit = true }) {
   const [editor, setEditor] = useState(null);
   const [dilihatId, setDilihatId] = useState(null);
+  const [linkId, setLinkId] = useState(null);
   const [cari, setCari] = useState("");
   const [tampilTersembunyi, setTampilTersembunyi] = useState(false);
 
@@ -1860,17 +2105,79 @@ export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "", canE
 
   const sembunyikan = (ide) => onUpdate(data.map((d) => (d.id === ide.id ? { ...d, disembunyikan: !d.disembunyikan } : d)));
 
+  // ===== Link antar ide =====
+  const aturTautan = (ideId, tautan) => {
+    const ide = data.find((d) => d.id === ideId);
+    if (!ide) return;
+    onUpdate(
+      data.map((d) =>
+        d.id === ideId ? { ...d, tautan, updatedAt: new Date().toISOString() } : d
+      )
+    );
+  };
+
+  const pilihTautan = (ideId, target) => {
+    aturTautan(ideId, { tipe: target.tipe, id: target.id });
+    setLinkId(null);
+  };
+
+  const buatTautanBaru = (ideId, tipe, judul) => {
+    const ide = data.find((d) => d.id === ideId);
+    if (!ide) return;
+    const nama = (judul || "").trim() || `${labelTipe(tipe)} Baru`;
+    const isi = tipe === "mindmap"
+      ? mindmapKosong(nama)
+      : tipe === "gambar"
+      ? {}
+      : tipe === "catatan"
+      ? { catatan: [catatanBaru()] }
+      : slideKosong();
+    const baru = normalisasiIde({ judul: nama, tipe, isi });
+    const sekarang = new Date().toISOString();
+    onUpdate([
+      ...data.map((d) =>
+        d.id === ideId ? { ...d, tautan: { tipe: baru.tipe, id: baru.id }, updatedAt: sekarang } : d
+      ),
+      baru,
+    ]);
+    setLinkId(null);
+  };
+
+  const infoLink = (ide) => {
+    if (!ide.tautan) return null;
+    const target = data.find((d) => d.id === ide.tautan.id);
+    return target ? { judul: target.judul, hilang: false } : { hilang: true };
+  };
+
   if (dilihat) {
+    const targetTautan = dilihat.tautan
+      ? data.find((i) => i.id === dilihat.tautan.id) || null
+      : null;
+    const ideLink = linkId ? data.find((i) => i.id === linkId) || null : null;
     return (
       <>
         <LihatIde
           ide={dilihat}
           canEdit={canEdit}
+          tautanTarget={targetTautan}
+          onBukaTarget={(id) => setDilihatId(id)}
+          onAturLink={() => setLinkId(dilihat.id)}
+          onLepasLink={() => aturTautan(dilihat.id, null)}
           onKembali={() => setDilihatId(null)}
           onEdit={() => setEditor({ mode: "edit", ide: dilihat })}
           onSembunyikan={() => sembunyikan(dilihat)}
           onHapus={() => hapus(dilihat)}
         />
+        {canEdit && ideLink && (
+          <ModalLink
+            ide={ideLink}
+            semua={data}
+            onPilih={(x) => pilihTautan(ideLink.id, x)}
+            onBuatBaru={(tipe, judul) => buatTautanBaru(ideLink.id, tipe, judul)}
+            onLepas={() => { aturTautan(ideLink.id, null); setLinkId(null); }}
+            onTutup={() => setLinkId(null)}
+          />
+        )}
         {canEdit && editor && <EditorIde awal={editor.ide} onSimpan={simpan} onBatal={() => setEditor(null)} />}
       </>
     );
@@ -1927,6 +2234,7 @@ export default function DumpIdeas({ ideList = [], onUpdate, brandNama = "", canE
                   key={ide.id}
                   ide={ide}
                   canEdit={canEdit}
+                  linkInfo={infoLink(ide)}
                   onBuka={() => setDilihatId(ide.id)}
                   onEdit={() => setEditor({ mode: "edit", ide })}
                   onSembunyikan={() => sembunyikan(ide)}

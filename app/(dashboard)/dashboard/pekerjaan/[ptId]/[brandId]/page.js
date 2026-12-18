@@ -175,34 +175,6 @@ export default function BrandPage() {
     tampilkanUndo(`Tanggal kegiatan digeser ${hari > 0 ? "+" : ""}${hari} hari.`, sebelum);
   };
 
-  // Ubah tanggal mulai/selesai langsung dari Time Schedule (tarik batang).
-  const handleUbahTanggalKegiatan = async (kegId, { tanggalMulai, tanggalSelesai }) => {
-    if (!tanggalMulai || !tanggalSelesai) return;
-    const sebelum = pekerjaan;
-    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, kegiatan: (b.kegiatan || []).map((k) => {
-      if (k.id !== kegId) return k;
-      const ubah = { ...k, tanggalMulai, tanggalSelesai, tanggal: tanggalMulai, updatedAt: new Date().toISOString() };
-      if (k.pembayaran && typeof k.pembayaran === "object") {
-        ubah.pembayaran = { ...k.pembayaran };
-        if (k.pembayaran.tanggalDp) ubah.pembayaran.tanggalDp = tanggalMulai;
-        if (k.pembayaran.tanggalPelunasan) ubah.pembayaran.tanggalPelunasan = tanggalSelesai;
-      }
-      return ubah;
-    }) } : b) } : p);
-    await simpanKeFirestore(updated);
-    tampilkanUndo(`Tanggal kegiatan diubah ke ${rentangPendek(tanggalMulai, tanggalSelesai)}.`, sebelum);
-  };
-
-  const rentangPendek = (mulai, selesai) => {
-    const fmt = (t) => {
-      if (!t) return "-";
-      const d = new Date(`${t}T00:00:00`);
-      if (Number.isNaN(d.getTime())) return t;
-      return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-    };
-    return mulai === selesai ? fmt(mulai) : `${fmt(mulai)} – ${fmt(selesai)}`;
-  };
-
   const handleSimpanTemplate = async () => {
     if (!namaTemplate.trim()) {
       setPesanTemplate("Nama template wajib diisi.");
@@ -514,7 +486,6 @@ export default function BrandPage() {
             onDeleteKegiatan={handleHapusKegiatan}
             onToggleStatusKegiatan={handleToggleStatusKegiatan}
             onGeserKegiatan={handleGeserKegiatan}
-            onUbahTanggalKegiatan={handleUbahTanggalKegiatan}
             vendorList={vendorList}
             onBukaVendor={(id) => { setActiveTab("vendor"); setSelectedVendorId(id); }}
             prioritasList={prioritasList} 

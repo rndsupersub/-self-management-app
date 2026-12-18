@@ -4,7 +4,7 @@
 import { useState, useMemo } from "react";
 import { HOLIDAYS } from "@/lib/holidays";
 import { generateId, DEFAULT_KATEGORI_KEGIATAN, WARNA_OPTIONS, getKategoriStyle, formatRentang, normalisasiKategoriKegiatanList, normalisasiKategoriKegiatanId } from "@/lib/pekerjaanData";
-import { Settings, X, Calendar, Info, Pencil, Plus, CheckCircle2, Trash2, ArrowRight, FileText, Save, List, Circle, Eye, EyeOff, CheckSquare, Square } from "lucide-react";
+import { Settings, X, Calendar, Info, Pencil, Plus, CheckCircle2, Trash2, ArrowRight, FileText, Save, List, Circle, Eye, EyeOff } from "lucide-react";
 import KelolaLabelKegiatan from "@/components/KelolaLabelKegiatan";
 import FilterMulti from "@/components/FilterMulti";
 import { cocokPilihan, daftarPilihan } from "@/lib/filterMulti";
@@ -54,8 +54,6 @@ export default function KalenderPekerjaan({
   brandNama = "",
   // Geser tanggal langsung dari Gantt atau panel bentrok.
   onGeserKegiatan = null,
-  // Ubah tanggal mulai/selesai langsung dari Gantt (tarik batang / ujung batang).
-  onUbahTanggalKegiatan = null,
 }) {
   // Kategori selalu dirapikan: Down payment/Pelunasan lama jadi "💳 Pembayaran".
   kategoriList = normalisasiKategoriKegiatanList(kategoriList);
@@ -102,10 +100,6 @@ export default function KalenderPekerjaan({
     }
   });
   const [dragInfo, setDragInfo] = useState(null);
-  // Pratinjau tarik batang di Time Schedule: { id, mode: "geser"|"selesai", hari }.
-  const [dragPreview, setDragPreview] = useState(null);
-  // Kegiatan yang dikeluarkan dari PDF (default: semua masuk PDF).
-  const [pdfDikecualikan, setPdfDikecualikan] = useState(() => new Set());
 
   const simpanFilterSekarang = () => {
     const nama = window.prompt("Nama tampilan filter:", `Filter ${filterTersimpan.length + 1}`);
@@ -537,7 +531,7 @@ export default function KalenderPekerjaan({
         return { ...j, leftPct: ((hari + 0.5) / totalDays) * 100 };
       });
 
-      return { ...k, leftPct, widthPct, punyaBar, penanda, tanggalMulaiAsli: kStart || "", tanggalSelesaiAsli: kEnd || kStart || "" };
+      return { ...k, leftPct, widthPct, punyaBar, penanda };
     });
 
     const columns = [];
@@ -565,26 +559,7 @@ export default function KalenderPekerjaan({
       }
     }
 
-    const hariAwal = parseTanggalLokal(startDateStr);
-    const selisihHari = (a, b) => Math.round((parseTanggalLokal(a) - parseTanggalLokal(b)) / (1000 * 60 * 60 * 24));
-    // Pembatas minggu (putus-putus) dan bulan (tegas) untuk rentang panjang.
-    const pembatas = [];
-    if (totalDays > 31) {
-      for (let i = 1; i < totalDays; i += 1) {
-        const d = new Date(hariAwal.getFullYear(), hariAwal.getMonth(), hariAwal.getDate() + i);
-        const batasBulan = d.getDate() === 1;
-        const batasMinggu = d.getDay() === 1;
-        if (batasBulan || batasMinggu) pembatas.push({ leftPct: (i / totalDays) * 100, bulan: batasBulan });
-      }
-    }
-    // Garis "hari ini" kalau hari ini ada di periode yang ditampilkan.
-    const hariIniLokal = getTanggalHariIniLokal();
-    let todayPct = null;
-    if (hariIniLokal >= startDateStr && hariIniLokal <= endDateStr) {
-      todayPct = ((selisihHari(hariIniLokal, startDateStr) + 0.5) / totalDays) * 100;
-    }
-
-    return { bars, columns, totalDays, pembatas, todayPct, startDateStr, endDateStr };
+    return { bars, columns, totalDays };
   }, [currentMonth, timeRange, filteredKegiatan, viewMode]);
 
   // Beban kerja per PIC di periode yang sedang dilihat.
@@ -628,121 +603,8 @@ export default function KalenderPekerjaan({
   // Jangan pakai toISOString: di WIB (UTC+7) tanggalnya bisa mundur sehari.
   const todayStr = getTanggalHariIniLokal();
 
-  const keTanggalStr = (d) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-  const geserHariTanggal = (tanggal, hari) => {
-    const d = parseTanggalLokal(tanggal);
-    if (!d || !Number.isFinite(hari)) return tanggal;
-    d.setDate(d.getDate() + hari);
-    return keTanggalStr(d);
-  };
-
-  // Tarik batang (geser tanggal) atau ujung batang (ubah tanggal selesai).
-  // Selama ditarik, posisi batang dan tanggal di atasnya ikut berubah.
-  const mulaiDragGantt = (e, k, mode) => {
-    if (!canEdit) return;
-    if (!onUbahTanggalKegiatan && !onGeserKegiatan) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const jalurEl = e.currentTarget.closest("[data-jalur-gantt]");
-    const lebar = jalurEl?.getBoundingClientRect().width || 1;
-    const perHari = lebar / Math.max(1, timeScheduleData.totalDays);
-    const xAwal = e.clientX;
-    const pointerId = e.pointerId;
-    const mulaiAsal = k.tanggalMulaiAsli || rentangTampilKegiatan(k).mulai;
-    const selesaiAsal = k.tanggalSelesaiAsli || rentangTampilKegiatan(k).selesai || mulaiAsal;
-    const durasiHari = Math.max(
-      0,
-      Math.round((parseTanggalLokal(selesaiAsal) - parseTanggalLokal(mulaiAsal)) / (1000 * 60 * 60 * 24)) || 0
-    );
-    let hariTerakhir = 0;
-
-    const hitungHari = (ev) => {
-      let hari = Math.round((ev.clientX - xAwal) / perHari);
-      if (mode === "selesai" && hari < -durasiHari) hari = -durasiHari;
-      return hari;
-    };
-    const gerak = (ev) => {
-      if (ev.pointerId !== pointerId) return;
-      const hari = hitungHari(ev);
-      if (hari === hariTerakhir) return;
-      hariTerakhir = hari;
-      setDragPreview({ id: k.id, mode, hari, mulaiAsal, selesaiAsal });
-    };
-    const selesai = (ev) => {
-      if (ev.pointerId !== pointerId) return;
-      window.removeEventListener("pointermove", gerak);
-      window.removeEventListener("pointerup", selesai);
-      window.removeEventListener("pointercancel", selesai);
-      setDragPreview(null);
-      const hari = hitungHari(ev);
-      if (hari === 0) return;
-      if (mode === "selesai") {
-        if (onUbahTanggalKegiatan) {
-          onUbahTanggalKegiatan(k.id, { tanggalMulai: mulaiAsal, tanggalSelesai: geserHariTanggal(selesaiAsal, hari) });
-        } else if (onGeserKegiatan) {
-          onGeserKegiatan(k.id, hari);
-        }
-        return;
-      }
-      if (onUbahTanggalKegiatan) {
-        onUbahTanggalKegiatan(k.id, {
-          tanggalMulai: geserHariTanggal(mulaiAsal, hari),
-          tanggalSelesai: geserHariTanggal(selesaiAsal, hari),
-        });
-      } else if (onGeserKegiatan) {
-        onGeserKegiatan(k.id, hari);
-      }
-    };
-    window.addEventListener("pointermove", gerak);
-    window.addEventListener("pointerup", selesai);
-    window.addEventListener("pointercancel", selesai);
-  };
-
-  // Pilihan kegiatan yang masuk PDF (default semua).
-  const masukPdf = (id) => !pdfDikecualikan.has(id);
-  const togglePdf = (id) =>
-    setPdfDikecualikan((prev) => {
-      const baru = new Set(prev);
-      if (baru.has(id)) baru.delete(id);
-      else baru.add(id);
-      return baru;
-    });
-  const aturSemuaPdf = (masuk) =>
-    setPdfDikecualikan(masuk ? new Set() : new Set(timeScheduleData.bars.map((k) => k.id)));
-  const jumlahMasukPdf = timeScheduleData.bars.filter((k) => masukPdf(k.id)).length;
-  const labelPeriode = timeScheduleData.startDateStr
-    ? formatTanggalRange(timeScheduleData.startDateStr, timeScheduleData.endDateStr)
-    : "";
-  const ringkasanFilter = (() => {
-    const bagian = [];
-    const kat = daftarPilihan(filterKategori);
-    if (kat.length) {
-      bagian.push(`Kategori: ${kat.map((id) => (id === "__pembayaran__" ? "Pembayaran" : kategoriList.find((k) => k.id === id)?.label || id)).join(", ")}`);
-    }
-    const pri = daftarPilihan(filterPrioritas);
-    if (pri.length) bagian.push(`Prioritas: ${pri.map((id) => prioritasList.find((p) => p.id === id)?.label || id).join(", ")}`);
-    const sum = daftarPilihan(filterSumber);
-    if (sum.length) bagian.push(`Sumber: ${sum.map((id) => sumberList.find((s) => s.id === id)?.label || id).join(", ")}`);
-    const ven = daftarPilihan(filterVendor);
-    if (ven.length) {
-      bagian.push(
-        `PIC/Vendor: ${ven.map((id) => {
-          if (String(id).startsWith(PIC_FILTER_PREFIX)) {
-            const mode = String(id).slice(PIC_FILTER_PREFIX.length);
-            return PIC_TANPA_VENDOR[mode]?.label || mode;
-          }
-          return vendorList.find((v) => v.id === id)?.nama || id;
-        }).join(", ")}`
-      );
-    }
-    return bagian.join(" · ");
-  })();
-
   return (
-    <div className="space-y-4" data-butuh-lanskap={viewMode === "timeschedule" ? "true" : undefined}>
+    <div className="space-y-4">
       <div className="card bg-white shadow border border-gray-200" data-html2canvas-ignore="true">
         <div className="card-body p-3">
           <div className="flex flex-wrap gap-2 items-center">
@@ -987,28 +849,17 @@ export default function KalenderPekerjaan({
           )}
 
           {viewMode === 'timeschedule' && (
-            <div className="md:hidden pdf-timeschedule-mobile space-y-2 pb-4 animate-fade-in">
+            <div className="md:hidden space-y-2 pb-4 animate-fade-in">
               <p className="text-[11px] text-gray-500">Tampilan kartu untuk layar kecil.</p>
-              {timeScheduleData.bars.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[11px] text-gray-600">
-                  <span>{jumlahMasukPdf} dari {timeScheduleData.bars.length} kegiatan masuk PDF</span>
-                  <span className="flex gap-1">
-                    <button type="button" className="btn btn-ghost btn-xs text-gray-600" onClick={() => aturSemuaPdf(true)}>Pilih semua</button>
-                    <button type="button" className="btn btn-ghost btn-xs text-gray-600" onClick={() => aturSemuaPdf(false)}>Kosongkan</button>
-                  </span>
-                </div>
-              )}
               {timeScheduleData.bars.length === 0 ? (
                 <p className="text-sm text-center py-6 text-gray-500 italic">Tidak ada kegiatan di periode ini.</p>
               ) : (
                 timeScheduleData.bars.map((k) => {
                   const info = infoPIC(relasiVendorMap.get(k.id)?.mode);
                   const vendor = relasiVendorMap.get(k.id)?.vendor;
-                  const terpilihPdf = masukPdf(k.id);
                   return (
                     <div
                       key={k.id}
-                      data-html2canvas-ignore={terpilihPdf ? undefined : "true"}
                       className="rounded border border-gray-200 bg-white p-3"
                       onClick={() => onClickKegiatan(k.id)}
                     >
@@ -1017,25 +868,15 @@ export default function KalenderPekerjaan({
                           {k.judul}
                           {bentrokMap.has(k.id) && <span className="ml-1 text-amber-600">⚠️</span>}
                         </p>
-                        <span className="flex shrink-0 items-center gap-1">
+                        {canEdit && (
                           <button
-                            type="button"
-                            className={`shrink-0 p-0.5 ${terpilihPdf ? "text-stone-700" : "text-stone-300"}`}
-                            onClick={(e) => { e.stopPropagation(); togglePdf(k.id); }}
-                            title={terpilihPdf ? "Masuk PDF (klik untuk keluarkan)" : "Tidak masuk PDF (klik untuk masukkan)"}
+                            className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center ${k.status === "selesai" ? "bg-green-500 text-white" : "bg-gray-200 text-gray-600"}`}
+                            onClick={(e) => { e.stopPropagation(); onToggleStatusKegiatan(k.id); }}
+                            title={k.status === "selesai" ? "Tandai belum selesai" : "Tandai selesai"}
                           >
-                            {terpilihPdf ? <CheckSquare size={14} /> : <Square size={14} />}
+                            {k.status === "selesai" ? <CheckCircle2 size={13} /> : <Circle size={13} />}
                           </button>
-                          {canEdit && (
-                            <button
-                              className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center ${k.status === "selesai" ? "bg-green-500 text-white" : "bg-gray-200 text-gray-600"}`}
-                              onClick={(e) => { e.stopPropagation(); onToggleStatusKegiatan(k.id); }}
-                              title={k.status === "selesai" ? "Tandai belum selesai" : "Tandai selesai"}
-                            >
-                              {k.status === "selesai" ? <CheckCircle2 size={13} /> : <Circle size={13} />}
-                            </button>
-                          )}
-                        </span>
+                        )}
                       </div>
                       <p className="mt-1 text-[11px] text-gray-500">
                         {formatTanggalRange(rentangTampilKegiatan(k).mulai, rentangTampilKegiatan(k).selesai)}
@@ -1052,39 +893,16 @@ export default function KalenderPekerjaan({
           )}
 
           {viewMode === 'timeschedule' && (
-            <div className="hidden md:block pdf-timeschedule-desktop overflow-x-auto pb-4 animate-fade-in">
-              <div className="ts-min-lebar min-w-[1000px]">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[11px] text-gray-600" data-html2canvas-ignore="true">
-                  <div>
-                    <span className="font-semibold text-gray-700">Periode: {labelPeriode}</span>
-                    {ringkasanFilter && <span className="ml-2">Filter: {ringkasanFilter}</span>}
-                    <span className="ml-2">· {jumlahMasukPdf} dari {timeScheduleData.bars.length} kegiatan masuk PDF</span>
-                  </div>
-                  <div className="flex gap-1">
-                    <button type="button" className="btn btn-ghost btn-xs text-gray-600" onClick={() => aturSemuaPdf(true)} title="Centang semua kegiatan untuk PDF">Pilih semua</button>
-                    <button type="button" className="btn btn-ghost btn-xs text-gray-600" onClick={() => aturSemuaPdf(false)} title="Keluarkan semua kegiatan dari PDF">Kosongkan</button>
-                  </div>
-                </div>
-                <div className="pdf-tampil mb-2 text-[11px] text-gray-700">
-                  <p className="text-sm font-bold text-gray-800">Time Schedule — {labelPeriode}</p>
-                  <p>Filter: {ringkasanFilter || "Semua kegiatan"} · {jumlahMasukPdf} kegiatan dicentang untuk PDF · garis merah = hari ini.</p>
-                </div>
-                <div className="text-[10px] text-gray-500 mb-1" data-html2canvas-ignore="true">
-                  Tarik batang untuk geser tanggal, tarik ujung kanan batang untuk ubah tanggal selesai. Centang kegiatan yang mau masuk PDF.
-                </div>
+            <div className="hidden md:block overflow-x-auto pb-4 animate-fade-in">
+              <div className="min-w-[1000px]">
                 <div className="flex border-b border-gray-300 mb-2 pb-1">
                   <div className="w-[320px] shrink-0 font-bold text-gray-700 text-sm px-2">Nama Kegiatan</div>
-                  <div className="flex-1 flex border-l border-gray-200 relative">
+                  <div className="flex-1 flex border-l border-gray-200">
                     {timeScheduleData.columns.map((col, i) => (
                       <div key={i} className="text-center text-xs font-semibold text-gray-600 border-r border-gray-200 truncate px-1" style={{ width: `${(col.days / timeScheduleData.totalDays) * 100}%` }}>
                         {col.label}
                       </div>
                     ))}
-                    {timeScheduleData.todayPct !== null && (
-                      <span className="absolute -top-0.5 z-20 -translate-x-1/2 rounded bg-red-500 px-1 text-[9px] font-semibold text-white whitespace-nowrap" style={{ left: `${timeScheduleData.todayPct}%` }}>
-                        Hari ini
-                      </span>
-                    )}
                   </div>
                 </div>
 
@@ -1095,8 +913,6 @@ export default function KalenderPekerjaan({
                     timeScheduleData.bars.map((k) => {
                       const kategoriData = getKategoriData(k.kategori);
                       const style = getKategoriStyle(kategoriData);
-                      const terpilihPdf = masukPdf(k.id);
-                      const dragIni = dragPreview && dragPreview.id === k.id ? dragPreview : null;
                       // Kegiatan tanpa vendor efektif tapi punya bukti kunjungan:
                       // tampilkan saran biar relasinya kelihatan dari jadwal.
                       const relasiKeg = relasiVendorMap.get(k.id);
@@ -1108,18 +924,9 @@ export default function KalenderPekerjaan({
                       const kegiatanBayar = adalahKegiatanPembayaran(k);
                       
                       return (
-                        <div key={k.id} data-html2canvas-ignore={terpilihPdf ? undefined : "true"} className="flex items-center group py-1 hover:bg-gray-50 rounded">
+                        <div key={k.id} className="flex items-center group py-1 hover:bg-gray-50 rounded">
                           <div className="w-[320px] shrink-0 px-2 flex items-center justify-between border-r border-gray-200 pr-2">
                                                         <div className="flex items-start gap-2 pr-2 min-w-0">
-                               <button
-                                 type="button"
-                                 data-html2canvas-ignore="true"
-                                 onClick={() => togglePdf(k.id)}
-                                 title={terpilihPdf ? "Masuk PDF (klik untuk keluarkan)" : "Tidak masuk PDF (klik untuk masukkan)"}
-                                 className={`shrink-0 mt-0.5 transition ${terpilihPdf ? "text-stone-700" : "text-stone-300 hover:text-stone-500"}`}
-                               >
-                                 {terpilihPdf ? <CheckSquare size={14} /> : <Square size={14} />}
-                               </button>
                                <div className={`w-2 h-2 rounded-full shrink-0 mt-1 ${style.isCustom ? '' : style.bg}`} style={style.isCustom ? style.inlineStyle : {}} />
                                <div className="min-w-0">
                                  <span 
@@ -1168,72 +975,42 @@ export default function KalenderPekerjaan({
                             </div>
                           </div>
 
-                          <div data-jalur-gantt="true" className={`flex-1 relative bg-gray-50/50 border-l border-gray-200 ${penandaList.length > 0 ? "h-12" : "h-10"}`}>
+                          <div className={`flex-1 relative bg-gray-50/50 border-l border-gray-200 ${penandaList.length > 0 ? "h-12" : "h-10"}`}>
                             <div className="absolute inset-0 flex pointer-events-none">
                               {timeScheduleData.columns.map((col, i) => (
                                 <div key={i} className="border-r border-gray-200 border-dashed h-full" style={{ width: `${(col.days / timeScheduleData.totalDays) * 100}%` }} />
                               ))}
                             </div>
-                            {timeScheduleData.pembatas.map((g, i) => (
-                              <div
-                                key={`pembatas-${i}`}
-                                className={`absolute top-0 bottom-0 pointer-events-none ${g.bulan ? "border-l border-stone-300" : "border-l border-dashed border-stone-200"}`}
-                                style={{ left: `${g.leftPct}%` }}
-                              />
-                            ))}
-                            {timeScheduleData.todayPct !== null && (
-                              <div className="absolute top-0 bottom-0 z-20 w-px bg-red-500 pointer-events-none" style={{ left: `${timeScheduleData.todayPct}%` }} />
-                            )}
                             
-                            {k.punyaBar && (() => {
-                              const hariGeser = dragIni && dragIni.mode === "geser" ? dragIni.hari : 0;
-                              const hariSelesai = dragIni && dragIni.mode === "selesai" ? dragIni.hari : 0;
-                              let kiri = k.leftPct + (hariGeser / timeScheduleData.totalDays) * 100;
-                              let lebarBar = k.widthPct + (hariSelesai / timeScheduleData.totalDays) * 100;
-                              const minLebar = 100 / Math.max(1, timeScheduleData.totalDays);
-                              if (lebarBar < minLebar) lebarBar = minLebar;
-                              if (kiri < 0) kiri = 0;
-                              if (kiri + lebarBar > 100) kiri = Math.max(0, 100 - lebarBar);
-                              if (kiri + lebarBar > 100) lebarBar = 100 - kiri;
-                              const bisaTarik = Boolean(canEdit && (onUbahTanggalKegiatan || onGeserKegiatan));
-                              const previewMulai = dragIni
-                                ? (dragIni.mode === "selesai" ? dragIni.mulaiAsal : geserHariTanggal(dragIni.mulaiAsal, dragIni.hari))
-                                : "";
-                              const previewSelesai = dragIni ? geserHariTanggal(dragIni.selesaiAsal, dragIni.hari) : "";
-                              return (
-                                <div
-                                  className={`absolute rounded text-[10px] text-white flex items-center select-none touch-none ${penandaList.length > 0 ? "top-1/2 -translate-y-1/2 h-2.5 opacity-70" : "top-1 bottom-1 px-1.5 shadow-sm"} ${style.isCustom ? '' : style.bg} ${dragIni ? "ring-2 ring-stone-900/50 z-30" : "z-10"} ${bisaTarik ? "cursor-grab active:cursor-grabbing" : ""}`}
-                                  style={{
-                                    left: `${kiri}%`,
-                                    width: `${lebarBar}%`,
-                                    minWidth: penandaList.length > 0 ? undefined : "12px",
-                                    ...(style.isCustom ? style.inlineStyle : {}),
-                                  }}
-                                  title={`${k.judul} (${rentangTampilKegiatan(k).mulai} - ${rentangTampilKegiatan(k).selesai})${bisaTarik ? " — tarik batang untuk geser tanggal, tarik ujung kanan untuk ubah tanggal selesai" : ""}`}
-                                  onPointerDown={bisaTarik ? (e) => mulaiDragGantt(e, k, "geser") : undefined}
-                                >
-                                  <span className="truncate pointer-events-none">{penandaList.length === 0 ? <>{kegiatanBayar ? "💳 " : ""}{k.judul}</> : null}</span>
-                                  {bisaTarik && (
-                                    <span
-                                      role="separator"
-                                      aria-label="Tarik untuk ubah tanggal selesai"
-                                      title="Tarik ujung kanan untuk ubah tanggal selesai"
-                                      data-html2canvas-ignore="true"
-                                      className="absolute right-0 top-0 z-20 h-full w-2.5 translate-x-1/2 cursor-ew-resize rounded-full border border-stone-300 bg-white/80 shadow-sm opacity-70 group-hover:opacity-100 pointer-events-auto"
-                                      onPointerDown={(e) => mulaiDragGantt(e, k, "selesai")}
-                                    />
-                                  )}
-                                  {dragIni && (
-                                    <div
-                                      className="absolute -top-7 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-md bg-stone-900 px-2 py-0.5 text-[10px] font-semibold text-white shadow-lg pointer-events-none"
-                                      data-html2canvas-ignore="true"
-                                    >
-                                      {formatTanggalRange(previewMulai, previewSelesai)}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })()}
+                            {k.punyaBar && (
+                            <div 
+                              className={`absolute rounded text-[10px] text-white flex items-center z-10 ${penandaList.length > 0 ? "top-1/2 -translate-y-1/2 h-2.5 opacity-70" : "top-1 bottom-1 px-1.5 truncate shadow-sm"} ${style.isCustom ? '' : style.bg} ${canEdit && onGeserKegiatan ? "cursor-grab active:cursor-grabbing" : ""}`}
+                              style={{ 
+                                left: `${k.leftPct}%`, 
+                                width: `${k.widthPct}%`,
+                                ...(style.isCustom ? style.inlineStyle : {})
+                              }}
+                              title={`${k.judul} (${rentangTampilKegiatan(k).mulai} - ${rentangTampilKegiatan(k).selesai})${canEdit && onGeserKegiatan ? " — tarik batang untuk geser tanggal" : ""}`}
+                              draggable={Boolean(canEdit && onGeserKegiatan)}
+                              onDragStart={(e) => {
+                                if (!canEdit || !onGeserKegiatan) return;
+                                const rect = e.currentTarget.parentElement?.getBoundingClientRect();
+                                setDragInfo({ id: k.id, x: e.clientX, lebar: rect?.width || 1 });
+                              }}
+                              onDragEnd={(e) => {
+                                if (!dragInfo || dragInfo.id !== k.id || !onGeserKegiatan) {
+                                  setDragInfo(null);
+                                  return;
+                                }
+                                const perHari = dragInfo.lebar / Math.max(1, timeScheduleData.totalDays);
+                                const hari = Math.round((e.clientX - dragInfo.x) / perHari);
+                                setDragInfo(null);
+                                if (hari !== 0) onGeserKegiatan(k.id, hari);
+                              }}
+                            >
+                              {penandaList.length === 0 ? <>{kegiatanBayar ? "💳 " : ""}{k.judul}</> : null}
+                            </div>
+                            )}
                             {penandaList.map((j, idx) => {
                               const posisi = j.leftPct < 8 ? "0%" : j.leftPct > 92 ? "-100%" : "-50%";
                               const lane = j.jenis === "dp" ? "top-0.5" : "bottom-0.5";
@@ -1305,7 +1082,7 @@ export default function KalenderPekerjaan({
                       // Tersembunyi = tidak dirender, jadi tidak ikut ke PDF.
                       if (tertutup && !tampilRingkasTersembunyi) return null;
                       return (
-                        <div key={k.id} data-html2canvas-ignore={masukPdf(k.id) ? undefined : "true"} className={`flex items-start gap-3 p-3 rounded border ${tertutup ? "bg-gray-50 border-dashed border-gray-300 opacity-60" : "bg-gray-50 border-gray-200"}`}>
+                        <div key={k.id} className={`flex items-start gap-3 p-3 rounded border ${tertutup ? "bg-gray-50 border-dashed border-gray-300 opacity-60" : "bg-gray-50 border-gray-200"}`}>
                           <div className="flex-1">
                             <p className={`text-sm font-semibold text-gray-800 ${k.status === "selesai" ? "line-through opacity-60" : ""}`}>
                               {k.judul}

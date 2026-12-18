@@ -11,6 +11,7 @@ import {
   Building2,
   Crown,
   Eye,
+  EyeOff,
   KeyRound,
   LayoutDashboard,
   RefreshCw,
@@ -45,6 +46,7 @@ function ViewerOwnerPageInner() {
   const [dataError, setDataError] = useState("");
   const [butuhKode, setButuhKode] = useState(false);
   const [kode, setKode] = useState("");
+  const [lihatKode, setLihatKode] = useState(false);
   const [kodeError, setKodeError] = useState("");
   const [membuka, setMembuka] = useState(false);
   const [authSiap, setAuthSiap] = useState(false);
@@ -566,19 +568,30 @@ function ViewerOwnerPageInner() {
             </div>
 
             <form onSubmit={bukaDenganKode} className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <input
-                type="password"
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                className="input input-bordered w-full flex-1 bg-white text-center text-lg font-bold tracking-[0.3em] text-stone-800 sm:text-left sm:tracking-normal"
-                placeholder="Kode dari pemilik"
-                value={kode}
-                onChange={(e) => setKode(e.target.value)}
-                maxLength={40}
-                autoFocus
-              />
+              <div className="relative w-full flex-1">
+                <input
+                  type={lihatKode ? "text" : "password"}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="input input-bordered w-full bg-white pr-10 text-center text-lg font-bold tracking-[0.3em] text-stone-800 sm:text-left sm:tracking-normal"
+                  placeholder="Kode dari pemilik"
+                  value={kode}
+                  onChange={(e) => setKode(e.target.value)}
+                  maxLength={40}
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setLihatKode((v) => !v)}
+                  className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-stone-400 hover:text-stone-700"
+                  title={lihatKode ? "Sembunyikan kode" : "Lihat kode"}
+                  aria-label={lihatKode ? "Sembunyikan kode" : "Lihat kode"}
+                >
+                  {lihatKode ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
               <button
                 type="submit"
                 className="btn btn-primary w-full sm:w-auto"

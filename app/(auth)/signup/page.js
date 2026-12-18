@@ -8,7 +8,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { hashPassword, validatePassword, validateEmail, nowISO } from "@/lib/authdata";
 import { TEMPLATE_VERSION } from "@/lib/akunBaru";
-import { UserPlus, User, Eye, CheckCircle2, Brain } from "lucide-react";
+import { UserPlus, User, Eye, EyeOff, CheckCircle2, Brain } from "lucide-react";
 
 export default function Signup() {
   const [step, setStep] = useState("choose");
@@ -19,6 +19,8 @@ export default function Signup() {
   const [nama, setNama] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [lihatPassword, setLihatPassword] = useState(false);
+  const [lihatKonfirmasi, setLihatKonfirmasi] = useState(false);
 
   const router = useRouter();
 
@@ -202,26 +204,48 @@ export default function Signup() {
                 <label className="label pb-1">
                   <span className="label-text text-xs font-semibold text-gray-600">Password (min 6 karakter)</span>
                 </label>
-                <input
-                  type="password"
-                  className="input input-bordered input-sm"
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+                <div className="relative">
+                  <input
+                    type={lihatPassword ? "text" : "password"}
+                    className="input input-bordered input-sm w-full pr-10 text-gray-800 bg-white"
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLihatPassword((v) => !v)}
+                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
+                    title={lihatPassword ? "Sembunyikan password" : "Lihat password"}
+                    aria-label={lihatPassword ? "Sembunyikan password" : "Lihat password"}
+                  >
+                    {lihatPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
 
               <div className="form-control mt-2">
                 <label className="label pb-1">
                   <span className="label-text text-xs font-semibold text-gray-600">Konfirmasi Password</span>
                 </label>
-                <input
-                  type="password"
-                  className="input input-bordered input-sm"
-                  placeholder="Ulangi password"
-                  value={passwordConfirm}
-                  onChange={(e) => setPasswordConfirm(e.target.value)}
-                />
+                <div className="relative">
+                  <input
+                    type={lihatKonfirmasi ? "text" : "password"}
+                    className="input input-bordered input-sm w-full pr-10 text-gray-800 bg-white"
+                    placeholder="Ulangi password"
+                    value={passwordConfirm}
+                    onChange={(e) => setPasswordConfirm(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLihatKonfirmasi((v) => !v)}
+                    className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center text-gray-400 hover:text-gray-700"
+                    title={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
+                    aria-label={lihatKonfirmasi ? "Sembunyikan password" : "Lihat password"}
+                  >
+                    {lihatKonfirmasi ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
 
               <button
