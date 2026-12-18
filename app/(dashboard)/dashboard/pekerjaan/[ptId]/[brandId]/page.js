@@ -23,6 +23,7 @@ import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_K
 import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, SATUAN_MOQ } from "@/lib/vendorData";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
 import { rapikanLabelList } from "@/lib/teks";
+import { adalahPemilik } from "@/lib/akunBaru";
 import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Plus, Lightbulb, BookOpen } from "lucide-react";
 
 export default function BrandPage() {
@@ -474,7 +475,7 @@ export default function BrandPage() {
         <button className={`tab ${activeTab === "kalender" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("kalender"); setSelectedVendorId(null); }}>
           <Calendar size={16} className="mr-2" /> Kalender
         </button>
-        {(peran === "profesional" || peran === "lainnya") && (
+        {(adalahPemilik(user?.uid) || !peran || peran === "profesional" || peran === "lainnya") && (
           <button className={`tab ${activeTab === "vendor" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("vendor")}>
             <Factory size={16} className="mr-2" /> Vendor ({vendorList.length})
           </button>
@@ -485,7 +486,7 @@ export default function BrandPage() {
         <button className={`tab ${activeTab === "evaluasi" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("evaluasi")}>
           <BarChart3 size={16} className="mr-2" /> Evaluasi
         </button>
-        {(peran === "profesional" || peran === "lainnya") && (
+        {(adalahPemilik(user?.uid) || !peran || peran === "profesional" || peran === "lainnya") && (
           <button className={`tab ${activeTab === "ide" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("ide"); setSelectedVendorId(null); }}>
             <Lightbulb size={16} className="mr-2" /> Dump Ideas ({(brand.dumpIdeas || []).length})
           </button>
@@ -520,7 +521,7 @@ export default function BrandPage() {
           />
         )}
 
-        {activeTab === "vendor" && (peran === "profesional" || peran === "lainnya") && (
+        {activeTab === "vendor" && (adalahPemilik(user?.uid) || !peran || peran === "profesional" || peran === "lainnya") && (
           selectedVendor ? (
             <VendorDetail vendor={selectedVendor} canEdit={akses.canEdit} kategoriVendorList={vendorKategoriList} tujuanKunjunganList={vendorTujuanList} fieldEvaluasiVendorList={fieldEvaluasiVendorList} periodeEvaluasiList={periodeEvaluasiPekerjaanList} onUpdateVendor={handleUpdateVendor} onDeleteVendor={handleDeleteVendor} onBack={() => setSelectedVendorId(null)} />
           ) : (
@@ -546,7 +547,7 @@ export default function BrandPage() {
           <EvaluasiPekerjaan kegiatanList={brand.kegiatan || []} laporanData={brand.laporanData || {}} evaluasiData={brand.evaluasiData || {}} vendorList={vendorList} insightData={brand.insightData || []} tujuanKunjunganList={vendorTujuanList} kategoriVendorList={vendorKategoriList} prioritasList={prioritasList} sumberList={sumberList} kategoriList={kategoriPekerjaanList} fieldEvaluasiList={fieldEvaluasiPekerjaanList} periodeEvaluasiList={periodeEvaluasiPekerjaanList} fieldEvaluasiVendorList={fieldEvaluasiVendorList} onUpdateEvaluasi={handleUpdateEvaluasi} onUpdateInsightData={handleUpdateInsightData} onUpdateFieldEvaluasi={(u) => { setFieldEvaluasiPekerjaanList(u); simpanSettings({ fieldEvaluasiPekerjaanList: u }); }} onUpdatePeriodeEvaluasi={(u) => { setPeriodeEvaluasiPekerjaanList(u); simpanSettings({ periodeEvaluasiPekerjaanList: u }); }} onUpdateFieldEvaluasiVendor={(u) => { setFieldEvaluasiVendorList(u); simpanSettings({ fieldEvaluasiVendorList: u }); }} />
         )}
 
-        {activeTab === "ide" && (peran === "profesional" || peran === "lainnya") && (
+        {activeTab === "ide" && (adalahPemilik(user?.uid) || !peran || peran === "profesional" || peran === "lainnya") && (
           <DumpIdeas ideList={brand.dumpIdeas || []} onUpdate={handleUpdateDumpIdeas} brandNama={brand.nama} />
         )}
 
