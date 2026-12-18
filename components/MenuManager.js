@@ -7,7 +7,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { WARNA_OPTIONS } from "@/lib/belajarData";
 import { Settings, List, Eye, Archive, RotateCcw, GripVertical, Lock, Pencil, Trash2, Undo2, Plus, X, Check, UserRound } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
-import { PERAN_PENGGUNA, cariPeran, terapkanPeranKeMenus } from "@/lib/peranPengguna";
+import { PERAN_PENGGUNA, cariPeran, terapkanPeranKeMenus, templatePekerjaanPeran } from "@/lib/peranPengguna";
 
 function SortableRow({ menu, onRename, onHide, onDelete }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: menu.id });
@@ -149,12 +149,13 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
     setMenyimpanPeran(true);
     setErrorPeran("");
     const menusBaru = terapkanPeranKeMenus(localMenus, peranPilihan, menusManual);
+    const { sections, sumberList } = templatePekerjaanPeran(peranPilihan);
     try {
       const { doc, setDoc } = await import("firebase/firestore");
       const { db } = await import("@/lib/firebase");
       await setDoc(
         doc(db, "users", user.uid),
-        { peran: peranPilihan, peranDipilih: true, menus: menusBaru },
+        { peran: peranPilihan, peranDipilih: true, menus: menusBaru, sections, sumberList },
         { merge: true }
       );
       setLocalMenus(menusBaru);

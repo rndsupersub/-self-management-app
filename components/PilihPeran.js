@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { PERAN_PENGGUNA, terapkanPeranKeMenus } from "@/lib/peranPengguna";
+import { PERAN_PENGGUNA, terapkanPeranKeMenus, templatePekerjaanPeran } from "@/lib/peranPengguna";
 import { Check } from "lucide-react";
 
 export default function PilihPeran({ uid, menus, menusManual = [], onSelesai }) {
@@ -21,10 +21,18 @@ export default function PilihPeran({ uid, menus, menusManual = [], onSelesai }) 
     setError("");
 
     const menusBaru = terapkanPeranKeMenus(menus, pilihan, menusManual);
+    const { sections, sumberList } = templatePekerjaanPeran(pilihan);
     try {
       await setDoc(
         doc(db, "users", uid),
-        { peran: pilihan, peranDipilih: true, menus: menusBaru, menusManual },
+        {
+          peran: pilihan,
+          peranDipilih: true,
+          menus: menusBaru,
+          menusManual,
+          sections,
+          sumberList,
+        },
         { merge: true }
       );
       if (typeof window !== "undefined") {

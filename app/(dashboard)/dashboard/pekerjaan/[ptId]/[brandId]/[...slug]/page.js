@@ -11,6 +11,7 @@ import ExportPDFButton from "@/components/ExportPDFButton";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
 import { ambilDataPekerjaan, simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList, normalisasiKategoriPekerjaan } from "@/lib/pekerjaanData";
+import { templatePekerjaanPeran } from "@/lib/peranPengguna";
 import { Home, Briefcase, Building2, Tag, ClipboardList, Loader2 } from "lucide-react";
 
 export default function DetailKegiatanPage() {
@@ -55,7 +56,9 @@ export default function DetailKegiatanPage() {
       setPekerjaan(Array.isArray(data?.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
       if (Array.isArray(data?.prioritasList)) setPrioritasList(data.prioritasList);
       if (Array.isArray(data?.sumberList)) setSumberList(data.sumberList);
+      else if (data?.peran) setSumberList(templatePekerjaanPeran(data.peran).sumberList);
       if (Array.isArray(data?.sections)) setSections(data.sections);
+      else if (data?.peran) setSections(templatePekerjaanPeran(data.peran).sections);
       if (Array.isArray(data?.kategoriPekerjaanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList));
       else if (Array.isArray(data?.kategoriKegiatanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriKegiatanList));
     };
