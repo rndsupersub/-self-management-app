@@ -14,8 +14,8 @@ import ExportPDFButton from "@/components/ExportPDFButton";
 import { ringkasanPortofolio } from "@/lib/ringkasanPortofolio";
 import { isAkunBaru } from "@/lib/akunBaru";
 import { pakaiTemplate } from "@/lib/templateAkun";
-import { DEFAULT_PT, DEFAULT_PT_BARU } from "@/lib/pekerjaanData";
-import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU } from "@/lib/bisnisData";
+import { DEFAULT_PT, DEFAULT_PT_BARU, bersihkanTemplatePemilikPekerjaan } from "@/lib/pekerjaanData";
+import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU, bersihkanTemplatePemilikBisnis } from "@/lib/bisnisData";
 import { formatRupiah } from "@/lib/pembayaranVendor";
 import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import { Briefcase, Building2, Tag, AlertTriangle, Wallet, CheckCircle2, Clock, CalendarDays, Home, ArrowRight } from "lucide-react";
@@ -54,12 +54,14 @@ export default function PortofolioPage() {
       (snap) => {
         const data = { ...(snap.data() || {}), _uid: user.uid };
         const akunBaru = isAkunBaru(data);
-        setPekerjaan(Array.isArray(data.pekerjaan)
+        const pekerjaanMentah = Array.isArray(data.pekerjaan)
           ? pakaiTemplate(data, data.pekerjaan, DEFAULT_PT, DEFAULT_PT_BARU)
-          : (akunBaru ? DEFAULT_PT_BARU : DEFAULT_PT));
-        setBisnisBrands(Array.isArray(data.bisnisBrands)
+          : (akunBaru ? DEFAULT_PT_BARU : DEFAULT_PT);
+        const bisnisMentah = Array.isArray(data.bisnisBrands)
           ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
-          : (akunBaru ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS));
+          : (akunBaru ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS);
+        setPekerjaan(akunBaru ? bersihkanTemplatePemilikPekerjaan(pekerjaanMentah) : pekerjaanMentah);
+        setBisnisBrands(akunBaru ? bersihkanTemplatePemilikBisnis(bisnisMentah) : bisnisMentah);
         setLoading(false);
       },
       (err) => {
