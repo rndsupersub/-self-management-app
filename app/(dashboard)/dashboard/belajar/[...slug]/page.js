@@ -47,7 +47,7 @@ export default function BelajarDetailPage() {
         return;
       }
 
-      const data = docSnap.data();
+      const data = { ...docSnap.data(), _uid: user.uid };
       const akunBaru = isAkunBaru(data);
       const kategoriSekarang = Array.isArray(data.belajar?.kategori)
         ? pakaiTemplate(data, data.belajar.kategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)
@@ -61,7 +61,11 @@ export default function BelajarDetailPage() {
         : (akunBaru ? DEFAULT_TARGET_HARIAN_BARU : DEFAULT_TARGET_HARIAN);
       setTargetHarian(targetSekarang);
 
-      if (!Array.isArray(data.belajar?.kategori) || perluTulisTemplate(data, data.belajar?.kategori, DEFAULT_KATEGORI)) {
+      const perluSimpanBelajar =
+        !Array.isArray(data.belajar?.kategori) ||
+        perluTulisTemplate(data, data.belajar?.kategori, DEFAULT_KATEGORI) ||
+        perluTulisTemplate(data, data.belajarTargetHarian, DEFAULT_TARGET_HARIAN);
+      if (perluSimpanBelajar) {
         await setDoc(docRef, {
           belajar: { ...(data.belajar || {}), kategori: kategoriSekarang },
           belajarTargetHarian: targetSekarang,

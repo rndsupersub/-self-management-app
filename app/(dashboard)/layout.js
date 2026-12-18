@@ -12,14 +12,16 @@ import MenuManager from "@/components/MenuManager";
 import SyncSheetsButton from "@/components/SyncSheetsButton";
 import TelegramSetting from "@/components/TelegramSetting";
 import ViewerManager from "@/components/ViewerManager";
-import { DEFAULT_ACTIVITIES, DEFAULT_MENUS, lengkapiMenus } from "@/lib/defaultData";
+import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS, lengkapiMenus } from "@/lib/defaultData";
+import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { Menu, LogOut, CalendarDays } from "lucide-react";
 
 export default function DashboardLayout({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const today = useTanggalHariIni();
-  const [activities, setActivities] = useState(DEFAULT_ACTIVITIES);
+  const [activities, setActivities] = useState(DEFAULT_ACTIVITIES_BARU);
   const [menus, setMenus] = useState(DEFAULT_MENUS);
   const [menusCustom, setMenusCustom] = useState({});
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -46,8 +48,15 @@ export default function DashboardLayout({ children }) {
         return;
       }
 
-      const data = docSnap.data();
-      if (Array.isArray(data.activities)) setActivities(data.activities);
+      const data = { ...docSnap.data(), _uid: currentUser.uid };
+      const akunBaru = isAkunBaru(data);
+      const activitiesSekarang = Array.isArray(data.activities)
+        ? pakaiTemplate(data, data.activities, DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU)
+        : (akunBaru ? DEFAULT_ACTIVITIES_BARU : DEFAULT_ACTIVITIES);
+      setActivities(activitiesSekarang);
+      if (!Array.isArray(data.activities) || perluTulisTemplate(data, data.activities, DEFAULT_ACTIVITIES)) {
+        await setDoc(docRef, { activities: activitiesSekarang, templateVersion: TEMPLATE_VERSION }, { merge: true });
+      }
       if (Array.isArray(data.menus)) {
         const menusFinal = lengkapiMenus(data.menus, data.menusArsip);
         setMenus(menusFinal);

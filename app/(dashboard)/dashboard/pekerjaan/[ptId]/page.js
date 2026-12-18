@@ -11,7 +11,7 @@ import { gabungKategoriTemplate, hapusTemplate, terapkanTemplateKeBrand } from "
 import PageHeader from "@/components/PageHeader";
 import SharePekerjaanModal from "@/components/SharePekerjaanModal";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
-import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
+import { ambilDataPekerjaan, simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { Building2, Tag, Pencil, Trash2, ArrowRight, Home, Briefcase, Share2, Users } from "lucide-react";
 
 export default function PTDetailPage() {
@@ -46,23 +46,39 @@ export default function PTDetailPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!ownerUid) return;
-    const docRef = doc(db, "users", ownerUid);
-    const unsubscribe = onSnapshot(docRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setPekerjaan(Array.isArray(data.pekerjaan) ? data.pekerjaan : []);
-        setTemplateProyek(Array.isArray(data.templateProyek) ? data.templateProyek : []);
-        if (data.kategoriPekerjaanList || data.kategoriKegiatanList) {
-          setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList));
-        }
-      } else {
-        setPekerjaan([]);
+    if (!ownerUid || !user?.uid) return;
+    let aktif = true;
+    const terapkan = (data) => {
+      setPekerjaan(Array.isArray(data?.pekerjaan) ? data.pekerjaan : []);
+      setTemplateProyek(Array.isArray(data?.templateProyek) ? data.templateProyek : []);
+      if (data?.kategoriPekerjaanList || data?.kategoriKegiatanList) {
+        setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList));
       }
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, [ownerUid, user?.uid]);
+    };
+    if (ownerUid === user.uid) {
+      const docRef = doc(db, "users", ownerUid);
+      const unsubscribe = onSnapshot(docRef, (docSnap) => {
+        if (!aktif) return;
+        if (docSnap.exists()) terapkan(docSnap.data());
+        else setPekerjaan([]);
+        setLoading(false);
+      });
+      return () => { aktif = false; unsubscribe(); };
+    }
+    const muat = async () => {
+      try {
+        const res = await ambilDataPekerjaan({ ownerUid, ptId });
+        if (aktif && res?.ok) terapkan(res);
+      } catch {
+        if (aktif) setPekerjaan([]);
+      } finally {
+        if (aktif) setLoading(false);
+      }
+    };
+    muat();
+    const timer = setInterval(muat, 15000);
+    return () => { aktif = false; clearInterval(timer); };
+  }, [ownerUid, ptId, user?.uid]);
 
   const pt = pekerjaan.find((p) => p.id === ptId);
 

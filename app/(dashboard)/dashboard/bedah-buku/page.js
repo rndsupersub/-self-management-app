@@ -44,7 +44,7 @@ export default function BedahBukuPage() {
         return;
       }
 
-      const data = docSnap.data();
+      const data = { ...docSnap.data(), _uid: user.uid };
       // Data buku yang sudah ada selalu dipertahankan. Template kosong hanya
       // dipakai kalau data bedahBuku belum ada sama sekali.
       const bedahSekarang = pakaiTemplate(

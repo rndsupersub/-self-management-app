@@ -50,7 +50,7 @@ export default function ActivityPage() {
         return;
       }
 
-      const data = docSnap.data();
+      const data = { ...docSnap.data(), _uid: user.uid };
       const akunBaru = isAkunBaru(data);
       const activitiesSekarang = Array.isArray(data.activities)
         ? pakaiTemplate(data, data.activities, DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU)

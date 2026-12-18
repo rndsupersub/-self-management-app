@@ -9,7 +9,7 @@ import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import DetailKegiatan from "@/components/DetailKegiatan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
-import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
+import { ambilDataPekerjaan, simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList, normalisasiKategoriPekerjaan } from "@/lib/pekerjaanData";
 import { Home, Briefcase, Building2, Tag, ClipboardList, Loader2 } from "lucide-react";
 
@@ -49,24 +49,40 @@ export default function DetailKegiatanPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!ownerUid) return;
-    const docRef = doc(db, "users", ownerUid);
-    const unsubscribe = onSnapshot(docRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setPekerjaan(Array.isArray(data.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
-        if (Array.isArray(data.prioritasList)) setPrioritasList(data.prioritasList);
-        if (Array.isArray(data.sumberList)) setSumberList(data.sumberList);
-        if (Array.isArray(data.sections)) setSections(data.sections);
-        if (Array.isArray(data.kategoriPekerjaanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList));
-        else if (Array.isArray(data.kategoriKegiatanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriKegiatanList));
-      } else {
-        setPekerjaan([]);
+    if (!ownerUid || !user?.uid) return;
+    let aktif = true;
+    const terapkan = (data) => {
+      setPekerjaan(Array.isArray(data?.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
+      if (Array.isArray(data?.prioritasList)) setPrioritasList(data.prioritasList);
+      if (Array.isArray(data?.sumberList)) setSumberList(data.sumberList);
+      if (Array.isArray(data?.sections)) setSections(data.sections);
+      if (Array.isArray(data?.kategoriPekerjaanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList));
+      else if (Array.isArray(data?.kategoriKegiatanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriKegiatanList));
+    };
+    if (ownerUid === user.uid) {
+      const docRef = doc(db, "users", ownerUid);
+      const unsubscribe = onSnapshot(docRef, (docSnap) => {
+        if (!aktif) return;
+        if (docSnap.exists()) terapkan(docSnap.data());
+        else setPekerjaan([]);
+        setLoading(false);
+      });
+      return () => { aktif = false; unsubscribe(); };
+    }
+    const muat = async () => {
+      try {
+        const res = await ambilDataPekerjaan({ ownerUid, ptId });
+        if (aktif && res?.ok) terapkan(res);
+      } catch {
+        if (aktif) setPekerjaan([]);
+      } finally {
+        if (aktif) setLoading(false);
       }
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, [ownerUid]);
+    };
+    muat();
+    const timer = setInterval(muat, 15000);
+    return () => { aktif = false; clearInterval(timer); };
+  }, [ownerUid, ptId, user?.uid]);
 
   // ========== KEGIATAN DIAMBIL LANGSUNG DARI DATA (bukan disalin ke state) ==========
   // Dulu pakai effect + setKegiatan; sekarang cukup diturunkan dari `pekerjaan`,

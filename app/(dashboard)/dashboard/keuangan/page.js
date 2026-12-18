@@ -32,21 +32,21 @@ export default function KeuanganPage() {
   });
   const [activeTab, setActiveTab] = useState("dashboard");
 
-  const [dompetList, setDompetList] = useState(DEFAULT_DOMPET);
-  const [goalsList, setGoalsList] = useState(DEFAULT_GOALS);
+  const [dompetList, setDompetList] = useState(DEFAULT_DOMPET_BARU);
+  const [goalsList, setGoalsList] = useState(DEFAULT_GOALS_BARU);
   const [keuanganTransaksi, setKeuanganTransaksi] = useState({});
   const [setting, setSetting] = useState(DEFAULT_SETTING);
-  const [sumberPemasukanList, setSumberPemasukanList] = useState(DEFAULT_SUMBER_PEMASUKAN);
-  const [kategoriList, setKategoriList] = useState(DEFAULT_KATEGORI);
+  const [sumberPemasukanList, setSumberPemasukanList] = useState(DEFAULT_SUMBER_PEMASUKAN_BARU);
+  const [kategoriList, setKategoriList] = useState(DEFAULT_KATEGORI_BARU);
   const [simpanError, setSimpanError] = useState("");
 
   const router = useRouter();
 
   // Simpan referensi data terakhir supaya rutin pemasukan memakai daftar yang
   // sudah dirapikan di render yang sama.
-  const sumberFinalRef = useRef(DEFAULT_SUMBER_PEMASUKAN);
-  const dompetFinalRef = useRef(DEFAULT_DOMPET);
-  const kategoriFinalRef = useRef(DEFAULT_KATEGORI);
+  const sumberFinalRef = useRef(DEFAULT_SUMBER_PEMASUKAN_BARU);
+  const dompetFinalRef = useRef(DEFAULT_DOMPET_BARU);
+  const kategoriFinalRef = useRef(DEFAULT_KATEGORI_BARU);
 
   // Buat transaksi pemasukan otomatis dari sumber (mingguan/bulanan) sampai
   // hari ini. Dibaca dari Firestore terbaru supaya tidak dobel dengan input
@@ -102,7 +102,7 @@ export default function KeuanganPage() {
       const docSnap = await getDoc(docRef);
 
       if (docSnap.exists()) {
-        const data = docSnap.data();
+        const data = { ...docSnap.data(), _uid: user.uid };
         const akunBaru = isAkunBaru(data);
         const dompetSekarang = Array.isArray(data.keuanganDompet)
           ? pakaiTemplate(data, data.keuanganDompet, DEFAULT_DOMPET, DEFAULT_DOMPET_BARU)
@@ -113,9 +113,11 @@ export default function KeuanganPage() {
         const sumberSekarang = Array.isArray(data.keuanganSumberPemasukan)
           ? pakaiTemplate(data, data.keuanganSumberPemasukan, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU)
           : (akunBaru ? DEFAULT_SUMBER_PEMASUKAN_BARU : DEFAULT_SUMBER_PEMASUKAN);
-        const kategoriSekarang = data.keuanganKategori
-          ? pakaiTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)
-          : (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI);
+        const kategoriMentah = data.keuanganKategori;
+        const kategoriKosong = !kategoriMentah || typeof kategoriMentah !== "object" || ["masuk", "keluar", "tabungan", "sedekah"].every((k) => !Array.isArray(kategoriMentah[k]) || kategoriMentah[k].length === 0);
+        const kategoriSekarang = kategoriKosong
+          ? (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI)
+          : pakaiTemplate(data, kategoriMentah, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU);
 
         // Data lama: lengkapi dompet pemasukan dan dompet target goals tanpa
         // menghapus dompet/goal yang sudah ada.
@@ -149,6 +151,7 @@ export default function KeuanganPage() {
           perluTulisTemplate(data, data.keuanganDompet, DEFAULT_DOMPET) ||
           perluTulisTemplate(data, data.keuanganGoals, DEFAULT_GOALS) ||
           perluTulisTemplate(data, data.keuanganSumberPemasukan, DEFAULT_SUMBER_PEMASUKAN) ||
+          (kategoriKosong && akunBaru) ||
           perluTulisTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI);
         const sumberBerubah = sumberFinal !== sumberSekarang;
         const perluTulisKeuangan =

@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { collection, doc, getDoc, onSnapshot, query, setDoc, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, setDoc, where } from "firebase/firestore";
+import { ambilDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PT, DEFAULT_PT_BARU, generateId } from "@/lib/pekerjaanData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
@@ -37,7 +38,7 @@ export default function PekerjaanPage() {
     const docRef = doc(db, "users", user.uid);
     const unsubscribe = onSnapshot(docRef, async (snap) => {
       if (snap.exists()) {
-        const data = snap.data();
+        const data = { ...snap.data(), _uid: user.uid };
         const pekerjaanSekarang = Array.isArray(data.pekerjaan)
           ? pakaiTemplate(data, data.pekerjaan, DEFAULT_PT, DEFAULT_PT_BARU)
           : (isAkunBaru(data) ? DEFAULT_PT_BARU : DEFAULT_PT);
@@ -65,15 +66,19 @@ export default function PekerjaanPage() {
         snap.docs.map(async (d) => {
           const akses = d.data();
           if (!akses.ownerUid || !akses.ptId) return null;
-          const ownerSnap = await getDoc(doc(db, "users", akses.ownerUid));
-          const pt = (ownerSnap.data()?.pekerjaan || []).find((p) => p.id === akses.ptId);
-          if (!pt) return null;
-          return {
-            ...pt,
-            _ownerUid: akses.ownerUid,
-            _ownerNama: akses.ownerNama || akses.ownerEmail || "Pemilik",
-            _role: akses.members?.find((m) => m.uid === user.uid)?.role || "view",
-          };
+          try {
+            const res = await ambilDataPekerjaan({ ownerUid: akses.ownerUid, ptId: akses.ptId });
+            const pt = (res?.pekerjaan || []).find((p) => p.id === akses.ptId);
+            if (!pt) return null;
+            return {
+              ...pt,
+              _ownerUid: akses.ownerUid,
+              _ownerNama: akses.ownerNama || akses.ownerEmail || "Pemilik",
+              _role: akses.members?.find((m) => m.uid === user.uid)?.role || "edit",
+            };
+          } catch {
+            return null;
+          }
         })
       );
       setPekerjaanBersama(hasil.filter(Boolean));
@@ -137,7 +142,7 @@ export default function PekerjaanPage() {
         <div className="card bg-white shadow border border-gray-200 mb-4" data-html2canvas-ignore="true">
           <div className="card-body p-4">
             <p className="text-xs font-semibold text-stone-700 mb-2">Tambah PT baru</p>
-            <input type="text" className="input input-bordered w-full text-gray-800 bg-white" placeholder="Nama PT (misal: PT Elfiqa)" value={formData.nama} onChange={(e) => setFormData({ nama: e.target.value })} autoFocus />
+            <input type="text" className="input input-bordered w-full text-gray-800 bg-white" placeholder="Nama PT" value={formData.nama} onChange={(e) => setFormData({ nama: e.target.value })} autoFocus />
             <div className="flex gap-2 mt-3">
               <button className="btn btn-primary btn-sm flex-1" onClick={handleTambahPT}>Simpan</button>
               <button className="btn btn-ghost btn-sm text-gray-700" onClick={() => setShowForm(false)}>Batal</button>

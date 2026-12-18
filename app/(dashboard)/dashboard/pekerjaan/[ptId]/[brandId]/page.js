@@ -18,7 +18,7 @@ import PageHeader from "@/components/PageHeader";
 import ImporData from "@/components/ImporData";
 import { buatTemplateDariBrand, simpanTemplate } from "@/lib/templateProyek";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
-import { simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
+import { ambilDataPekerjaan, simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList, normalisasiKategoriPekerjaan } from "@/lib/pekerjaanData";
 import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, SATUAN_MOQ } from "@/lib/vendorData";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
@@ -78,30 +78,46 @@ export default function BrandPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!ownerUid) return;
-    const docRef = doc(db, "users", ownerUid);
-    const unsubscribe = onSnapshot(docRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setPekerjaan(Array.isArray(data.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
-        if (data.prioritasList) setPrioritasList(rapikanLabelList(data.prioritasList));
-        if (data.sumberList) setSumberList(rapikanLabelList(data.sumberList));
-        if (data.kategoriPekerjaanList || data.kategoriKegiatanList) setKategoriPekerjaanList(rapikanLabelList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList)));
-        if (data.vendorKategoriList) setVendorKategoriList(rapikanLabelList(data.vendorKategoriList));
-        if (data.vendorPertanyaanList) setVendorPertanyaanList(rapikanLabelList(data.vendorPertanyaanList));
-        if (data.vendorTujuanList) setVendorTujuanList(rapikanLabelList(data.vendorTujuanList));
-        if (data.vendorSatuanMoqList) setVendorSatuanMoqList(rapikanLabelList(data.vendorSatuanMoqList));
-        if (data.fieldEvaluasiPekerjaanList) setFieldEvaluasiPekerjaanList(rapikanLabelList(data.fieldEvaluasiPekerjaanList));
-        if (data.fieldEvaluasiVendorList) setFieldEvaluasiVendorList(rapikanLabelList(data.fieldEvaluasiVendorList));
-        if (data.periodeEvaluasiPekerjaanList) setPeriodeEvaluasiPekerjaanList(rapikanLabelList(data.periodeEvaluasiPekerjaanList));
-        setTemplateProyek(Array.isArray(data.templateProyek) ? data.templateProyek : []);
-      } else {
-        setPekerjaan([]);
+    if (!ownerUid || !user?.uid) return;
+    let aktif = true;
+    const terapkan = (data) => {
+      setPekerjaan(Array.isArray(data?.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
+      if (data?.prioritasList) setPrioritasList(rapikanLabelList(data.prioritasList));
+      if (data?.sumberList) setSumberList(rapikanLabelList(data.sumberList));
+      if (data?.kategoriPekerjaanList || data?.kategoriKegiatanList) setKategoriPekerjaanList(rapikanLabelList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList)));
+      if (data?.vendorKategoriList) setVendorKategoriList(rapikanLabelList(data.vendorKategoriList));
+      if (data?.vendorPertanyaanList) setVendorPertanyaanList(rapikanLabelList(data.vendorPertanyaanList));
+      if (data?.vendorTujuanList) setVendorTujuanList(rapikanLabelList(data.vendorTujuanList));
+      if (data?.vendorSatuanMoqList) setVendorSatuanMoqList(rapikanLabelList(data.vendorSatuanMoqList));
+      if (data?.fieldEvaluasiPekerjaanList) setFieldEvaluasiPekerjaanList(rapikanLabelList(data.fieldEvaluasiPekerjaanList));
+      if (data?.fieldEvaluasiVendorList) setFieldEvaluasiVendorList(rapikanLabelList(data.fieldEvaluasiVendorList));
+      if (data?.periodeEvaluasiPekerjaanList) setPeriodeEvaluasiPekerjaanList(rapikanLabelList(data.periodeEvaluasiPekerjaanList));
+      setTemplateProyek(Array.isArray(data?.templateProyek) ? data.templateProyek : []);
+    };
+    if (ownerUid === user.uid) {
+      const docRef = doc(db, "users", ownerUid);
+      const unsubscribe = onSnapshot(docRef, (docSnap) => {
+        if (!aktif) return;
+        if (docSnap.exists()) terapkan(docSnap.data());
+        else setPekerjaan([]);
+        setLoading(false);
+      });
+      return () => { aktif = false; unsubscribe(); };
+    }
+    const muat = async () => {
+      try {
+        const res = await ambilDataPekerjaan({ ownerUid, ptId });
+        if (aktif && res?.ok) terapkan(res);
+      } catch {
+        if (aktif) setPekerjaan([]);
+      } finally {
+        if (aktif) setLoading(false);
       }
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, [ownerUid]);
+    };
+    muat();
+    const timer = setInterval(muat, 15000);
+    return () => { aktif = false; clearInterval(timer); };
+  }, [ownerUid, ptId, user?.uid]);
 
   const pt = pekerjaan.find((p) => p.id === ptId);
   const brand = pt?.brands?.find((b) => b.id === brandId);

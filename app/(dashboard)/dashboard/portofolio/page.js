@@ -12,6 +12,10 @@ import { doc, onSnapshot } from "firebase/firestore";
 import PageHeader from "@/components/PageHeader";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import { ringkasanPortofolio } from "@/lib/ringkasanPortofolio";
+import { isAkunBaru } from "@/lib/akunBaru";
+import { pakaiTemplate } from "@/lib/templateAkun";
+import { DEFAULT_PT, DEFAULT_PT_BARU } from "@/lib/pekerjaanData";
+import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU } from "@/lib/bisnisData";
 import { formatRupiah } from "@/lib/pembayaranVendor";
 import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import { Briefcase, Building2, Tag, AlertTriangle, Wallet, CheckCircle2, Clock, CalendarDays, Home, ArrowRight } from "lucide-react";
@@ -48,9 +52,14 @@ export default function PortofolioPage() {
     const unsub = onSnapshot(
       doc(db, "users", user.uid),
       (snap) => {
-        const data = snap.data() || {};
-        setPekerjaan(Array.isArray(data.pekerjaan) ? data.pekerjaan : []);
-        setBisnisBrands(Array.isArray(data.bisnisBrands) ? data.bisnisBrands : []);
+        const data = { ...(snap.data() || {}), _uid: user.uid };
+        const akunBaru = isAkunBaru(data);
+        setPekerjaan(Array.isArray(data.pekerjaan)
+          ? pakaiTemplate(data, data.pekerjaan, DEFAULT_PT, DEFAULT_PT_BARU)
+          : (akunBaru ? DEFAULT_PT_BARU : DEFAULT_PT));
+        setBisnisBrands(Array.isArray(data.bisnisBrands)
+          ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
+          : (akunBaru ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS));
         setLoading(false);
       },
       (err) => {

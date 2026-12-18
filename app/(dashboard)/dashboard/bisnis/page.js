@@ -34,7 +34,7 @@ export default function BisnisPage() {
       const docSnap = await getDoc(docRef);
 
       if (docSnap.exists()) {
-        const data = docSnap.data();
+        const data = { ...docSnap.data(), _uid: user.uid };
         let brandsSekarang = Array.isArray(data.bisnisBrands)
           ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
           : (isAkunBaru(data) ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS);

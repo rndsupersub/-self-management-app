@@ -7,6 +7,9 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import DetailBuku from "@/components/DetailBuku";
+import { DEFAULT_BEDAH_BUKU, DEFAULT_BEDAH_BUKU_BARU, DEFAULT_KATEGORI } from "@/lib/bedahBukuData";
+import { TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { BookOpen, Home, ChevronRight, Library } from "lucide-react";
 
 export default function DetailBukuPage() {
@@ -26,11 +29,15 @@ export default function DetailBukuPage() {
       const docSnap = await getDoc(docRef);
 
       if (docSnap.exists()) {
-        const data = docSnap.data();
-        if (data.bedahBuku && typeof data.bedahBuku === "object") {
-          setBedahBuku({ kategori: data.bedahBuku.kategori || [], buku: data.bedahBuku.buku || [] });
-        } else {
-          setBedahBuku({ kategori: [], buku: [] });
+        const data = { ...docSnap.data(), _uid: user.uid };
+        const bedahSekarang = pakaiTemplate(data, data.bedahBuku, DEFAULT_BEDAH_BUKU, DEFAULT_BEDAH_BUKU_BARU);
+        const bedahFinal = {
+          kategori: bedahSekarang?.kategori || DEFAULT_KATEGORI,
+          buku: Array.isArray(bedahSekarang?.buku) ? bedahSekarang.buku : [],
+        };
+        setBedahBuku(bedahFinal);
+        if (perluTulisTemplate(data, data.bedahBuku, DEFAULT_BEDAH_BUKU)) {
+          await setDoc(docRef, { bedahBuku: bedahFinal, templateVersion: TEMPLATE_VERSION }, { merge: true });
         }
       } else {
         setBedahBuku({ kategori: [], buku: [] });

@@ -15,9 +15,11 @@ import { DEFAULT_ACTIVITIES, DEFAULT_ACTIVITIES_BARU, DEFAULT_MENUS } from "@/li
 import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } from "@/lib/jadwalData";
 import { getJadwalHarian, namaHari } from "@/lib/jadwalHarian";
 import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, KEUANGAN_VERSI, lengkapiDompetGoals } from "@/lib/keuanganData";
-import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { adalahPemilik, isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { migrasiStatusVendorPekerjaan, migrasiStatusVendorBisnis } from "@/lib/vendorData";
+import { DEFAULT_PT, DEFAULT_PT_BARU } from "@/lib/pekerjaanData";
+import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU } from "@/lib/bisnisData";
 
 // FUNGSI SAKTI UNTUK DAPET TANGGAL LOKAL (BUKAN UTC)
 const getLocalDateStr = (date = new Date()) => {
@@ -32,20 +34,20 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [today] = useState(getLocalDateStr());
   const [progress, setProgress] = useState({});
-  const [activities, setActivities] = useState(DEFAULT_ACTIVITIES);
+  const [activities, setActivities] = useState(DEFAULT_ACTIVITIES_BARU);
   const [menus, setMenus] = useState(DEFAULT_MENUS);
   const [menusCustom, setMenusCustom] = useState({});
   const [menusCustomLogHarian, setMenusCustomLogHarian] = useState({});
   const [menusCustomTargetHarian, setMenusCustomTargetHarian] = useState({});
-  const [jadwalUser, setJadwalUser] = useState(DEFAULT_JADWAL);
+  const [jadwalUser, setJadwalUser] = useState(DEFAULT_JADWAL_BARU);
   // Perubahan jadwal harian (mis. dipindah dari Telegram) — jadwal asli aman.
   const [jadwalOverride, setJadwalOverride] = useState({});
   
   // PERBAIKAN: Pakai getLocalDateStr() bukan toISOString()
   const [selectedDate, setSelectedDate] = useState(getLocalDateStr());
   const [userData, setUserData] = useState(null);
-  const [dompetList, setDompetList] = useState(DEFAULT_DOMPET);
-  const [goalsList, setGoalsList] = useState(DEFAULT_GOALS);
+  const [dompetList, setDompetList] = useState(DEFAULT_DOMPET_BARU);
+  const [goalsList, setGoalsList] = useState(DEFAULT_GOALS_BARU);
   const [keuanganTransaksi, setKeuanganTransaksi] = useState({});
   const [keuanganSetting, setKeuanganSetting] = useState(DEFAULT_SETTING);
 
@@ -179,7 +181,7 @@ export default function Dashboard() {
         return;
       }
 
-      const data = docSnap.data();
+      const data = { ...docSnap.data(), _uid: user.uid };
       const akunBaru = isAkunBaru(data);
 
       // Pilih template per field. Data yang sudah diubah user tidak disentuh.
@@ -198,9 +200,17 @@ export default function Dashboard() {
       const sumberSekarang = Array.isArray(data.keuanganSumberPemasukan)
         ? pakaiTemplate(data, data.keuanganSumberPemasukan, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU)
         : (akunBaru ? DEFAULT_SUMBER_PEMASUKAN_BARU : DEFAULT_SUMBER_PEMASUKAN);
-      const kategoriSekarang = data.keuanganKategori
-        ? pakaiTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)
-        : (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI);
+      const kategoriMentah = data.keuanganKategori;
+      const kategoriKosong = !kategoriMentah || typeof kategoriMentah !== "object" || ["masuk", "keluar", "tabungan", "sedekah"].every((k) => !Array.isArray(kategoriMentah[k]) || kategoriMentah[k].length === 0);
+      const kategoriSekarang = kategoriKosong
+        ? (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI)
+        : pakaiTemplate(data, kategoriMentah, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU);
+      const pekerjaanSekarang = Array.isArray(data.pekerjaan)
+        ? pakaiTemplate(data, data.pekerjaan, DEFAULT_PT, DEFAULT_PT_BARU)
+        : (akunBaru ? DEFAULT_PT_BARU : DEFAULT_PT);
+      const bisnisSekarang = Array.isArray(data.bisnisBrands)
+        ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
+        : (akunBaru ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS);
 
       // Data lama: lengkapi dompet pemasukan dan dompet target goals tanpa
       // menghapus dompet/goal yang sudah ada.
@@ -221,7 +231,10 @@ export default function Dashboard() {
         perluTulisTemplate(data, data.keuanganDompet, DEFAULT_DOMPET) ||
         perluTulisTemplate(data, data.keuanganGoals, DEFAULT_GOALS) ||
         perluTulisTemplate(data, data.keuanganSumberPemasukan, DEFAULT_SUMBER_PEMASUKAN) ||
-        perluTulisTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI);
+        (kategoriKosong && akunBaru) ||
+        perluTulisTemplate(data, data.keuanganKategori, DEFAULT_KATEGORI) ||
+        perluTulisTemplate(data, data.pekerjaan, DEFAULT_PT) ||
+        perluTulisTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS);
 
       const dataMigrasi = {
         ...data,
@@ -231,6 +244,8 @@ export default function Dashboard() {
         keuanganGoals: goalsFinal,
         keuanganSumberPemasukan: sumberSekarang,
         keuanganKategori: kategoriSekarang,
+        pekerjaan: pekerjaanSekarang,
+        bisnisBrands: bisnisSekarang,
       };
       setUserData({ ...dataMigrasi, _uid: user.uid });
 
@@ -293,6 +308,8 @@ export default function Dashboard() {
           keuanganSumberPemasukan: sumberSekarang,
           keuanganKategori: kategoriSekarang,
           keuanganVersi: KEUANGAN_VERSI,
+          pekerjaan: pekerjaanSekarang,
+          bisnisBrands: bisnisSekarang,
         }, { merge: true });
       } else if (akunBaru && Number(data.templateVersion) !== TEMPLATE_VERSION) {
         await setDoc(docRef, { templateVersion: TEMPLATE_VERSION }, { merge: true });
@@ -456,6 +473,7 @@ export default function Dashboard() {
         onUpdateJadwal={updateJadwal}
         jadwalOverride={jadwalOverride}
         onUpdateJadwalOverride={updateJadwalOverride}
+        templateReset={adalahPemilik(user?.uid) ? DEFAULT_JADWAL : DEFAULT_JADWAL_BARU}
         progress={progress}
         onUpdateProgress={updateProgress}
         selectedDate={selectedDate}

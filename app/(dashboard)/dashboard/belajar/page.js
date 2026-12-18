@@ -33,7 +33,7 @@ export default function BelajarPage() {
         return;
       }
 
-      const data = docSnap.data();
+      const data = { ...docSnap.data(), _uid: user.uid };
       const akunBaru = isAkunBaru(data);
       const kategoriSekarang = Array.isArray(data.belajar?.kategori)
         ? pakaiTemplate(data, data.belajar.kategori, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU)

@@ -1079,7 +1079,7 @@ export default function DetailKegiatan({
                       <input
                         type="text"
                         className="input input-bordered input-sm w-full text-gray-800 bg-white"
-                        placeholder="mis. PT Elfiqa"
+                        placeholder="mis. PT Contoh"
                         value={formBayar.rekeningNama}
                         onChange={(e) => setFormBayar({ ...formBayar, rekeningNama: e.target.value })}
                       />

@@ -32,7 +32,7 @@ import {
   SLOT_SUBUH,
   urutkanJadwal,
 } from "@/lib/jadwalHarian";
-import { cariBentrokJadwal, DEFAULT_JADWAL } from "@/lib/jadwalData";
+import { cariBentrokJadwal, DEFAULT_JADWAL_BARU } from "@/lib/jadwalData";
 
 const HARI_KERJA_OPTIONS = [
   { value: "", label: "Semua hari kerja" },
@@ -90,6 +90,7 @@ export default function Schedule({
   selectedDate,
   setSelectedDate,
   userData,
+  templateReset = DEFAULT_JADWAL_BARU,
 }) {
   const [showKelolaJadwal, setShowKelolaJadwal] = useState(false);
 
@@ -262,8 +263,8 @@ export default function Schedule({
     ) {
       return;
     }
-    setEditKerja(JSON.parse(JSON.stringify(DEFAULT_JADWAL.kerja)));
-    setEditMinggu(JSON.parse(JSON.stringify(DEFAULT_JADWAL.minggu)));
+    setEditKerja(JSON.parse(JSON.stringify(templateReset.kerja || [])));
+    setEditMinggu(JSON.parse(JSON.stringify(templateReset.minggu || [])));
     setEditingItem(null);
     setActiveTab("kerja");
   };

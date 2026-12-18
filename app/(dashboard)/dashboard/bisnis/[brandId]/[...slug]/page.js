@@ -51,7 +51,7 @@ export default function BisnisDetailKegiatanPage() {
       const docSnap = await getDoc(docRef);
 
       if (docSnap.exists()) {
-        const data = docSnap.data();
+        const data = { ...docSnap.data(), _uid: user.uid };
         const akunBaru = isAkunBaru(data);
 
         const activitiesSekarang = Array.isArray(data.activities)

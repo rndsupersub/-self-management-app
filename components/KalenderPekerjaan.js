@@ -1211,7 +1211,7 @@ export default function KalenderPekerjaan({
                       </div>
                       <div>
                         <label className="text-[11px] font-semibold text-gray-600 mb-1 block">Nama Rekening</label>
-                        <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="mis. PT Elfiqa" value={formBayar.rekeningNama} onChange={(e) => setFormBayar({ ...formBayar, rekeningNama: e.target.value })} />
+                        <input type="text" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="Nama pemilik rekening" value={formBayar.rekeningNama} onChange={(e) => setFormBayar({ ...formBayar, rekeningNama: e.target.value })} />
                       </div>
                     </div>
                   </div>

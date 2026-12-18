@@ -32,7 +32,7 @@ export default function YouTubeDetailPage() {
       const docRef = doc(db, "users", user.uid);
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
-        const data = docSnap.data();
+        const data = { ...docSnap.data(), _uid: user.uid };
         const akunBaru = isAkunBaru(data);
         const channelsSekarang = Array.isArray(data.youtube?.channels)
           ? pakaiTemplate(data, data.youtube.channels, YOUTUBE_CHANNELS, YOUTUBE_CHANNELS_BARU)
