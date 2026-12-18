@@ -12,6 +12,7 @@ import { Check } from "lucide-react";
 
 export default function PilihPeran({ uid, menus, menusManual = [], onSelesai }) {
   const [pilihan, setPilihan] = useState("");
+  const [peranTambahan, setPeranTambahan] = useState([]);
   const [menyimpan, setMenyimpan] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,14 +21,16 @@ export default function PilihPeran({ uid, menus, menusManual = [], onSelesai }) 
     setMenyimpan(true);
     setError("");
 
-    const menusBaru = terapkanPeranKeMenus(menus, pilihan, menusManual);
-    const { sections, sumberList } = templatePekerjaanPeran(pilihan);
+    const tambahan = pilihan === "lainnya" ? peranTambahan : [];
+    const menusBaru = terapkanPeranKeMenus(menus, pilihan, menusManual, tambahan);
+    const { sections, sumberList } = templatePekerjaanPeran(pilihan, tambahan);
     try {
       await setDoc(
         doc(db, "users", uid),
         {
           peran: pilihan,
           peranDipilih: true,
+          peranTambahan: tambahan,
           menus: menusBaru,
           menusManual,
           sections,
@@ -38,7 +41,7 @@ export default function PilihPeran({ uid, menus, menusManual = [], onSelesai }) 
       if (typeof window !== "undefined") {
         window.dispatchEvent(
           new CustomEvent("menusDiperbarui", {
-            detail: { menus: menusBaru, peran: pilihan },
+            detail: { menus: menusBaru, peran: pilihan, peranTambahan: tambahan },
           })
         );
       }
@@ -71,7 +74,10 @@ export default function PilihPeran({ uid, menus, menusManual = [], onSelesai }) 
               key={peran.id}
               type="button"
               aria-pressed={aktif}
-              onClick={() => setPilihan(peran.id)}
+              onClick={() => {
+                setPilihan(peran.id);
+                if (peran.id !== "lainnya") setPeranTambahan([]);
+              }}
               className={`relative rounded-lg border px-3.5 py-3 text-left transition ${
                 aktif
                   ? "border-stone-900 bg-stone-900 text-white"
@@ -93,6 +99,39 @@ export default function PilihPeran({ uid, menus, menusManual = [], onSelesai }) 
           );
         })}
       </div>
+
+      {pilihan === "lainnya" && (
+        <div className="mt-4 rounded-lg border border-stone-200 bg-stone-50 p-3">
+          <p className="text-xs font-semibold text-stone-700">
+            Pilih peran dasar yang ingin digabungkan (opsional)
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {PERAN_PENGGUNA.filter((p) => p.id !== "lainnya").map((peran) => {
+              const aktif = peranTambahan.includes(peran.id);
+              return (
+                <label
+                  key={peran.id}
+                  className="flex items-center gap-2 text-sm text-stone-700"
+                >
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm"
+                    checked={aktif}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setPeranTambahan((prev) => [...prev, peran.id]);
+                      } else {
+                        setPeranTambahan((prev) => prev.filter((id) => id !== peran.id));
+                      }
+                    }}
+                  />
+                  {peran.label}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {error && (
         <p className="mt-3 text-xs font-medium text-red-700">{error}</p>

@@ -26,6 +26,7 @@ export default function DashboardLayout({ children }) {
   const [menus, setMenus] = useState(DEFAULT_MENUS);
   const [menusManual, setMenusManual] = useState([]);
   const [peran, setPeran] = useState("");
+  const [peranTambahan, setPeranTambahan] = useState([]);
   const [menusCustom, setMenusCustom] = useState({});
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -67,8 +68,9 @@ export default function DashboardLayout({ children }) {
           setDoc(docRef, { menus: menusFinal }, { merge: true });
         }
       }
-      setMenusManual(inferMenusManual(data.menus, data.menusManual));
+      setMenusManual(inferMenusManual(data.menus, data.menusManual, data.peran));
       setPeran(data.peran || "");
+      setPeranTambahan(Array.isArray(data.peranTambahan) ? data.peranTambahan : []);
       setMenusCustom(data.menusCustom || {});
       setLoading(false);
     });
@@ -80,6 +82,7 @@ export default function DashboardLayout({ children }) {
     const onMenusDiperbarui = (e) => {
       if (Array.isArray(e?.detail?.menus)) setMenus(e.detail.menus);
       if (e?.detail?.peran) setPeran(e.detail.peran);
+      if (Array.isArray(e?.detail?.peranTambahan)) setPeranTambahan(e.detail.peranTambahan);
       if (Array.isArray(e?.detail?.menusManual)) setMenusManual(e.detail.menusManual);
     };
     window.addEventListener("menusDiperbarui", onMenusDiperbarui);
@@ -168,6 +171,7 @@ export default function DashboardLayout({ children }) {
               menusCustom={menusCustom}
               menusManual={menusManual}
               peran={peran}
+              peranTambahan={peranTambahan}
               user={user}
               onUpdate={handleUpdateMenus}
               onUpdateCustom={handleUpdateCustom}

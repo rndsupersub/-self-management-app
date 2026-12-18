@@ -30,10 +30,14 @@ function SortableRow({ menu, onRename, onHide, onDelete }) {
   );
 }
 
-export default function MenuManager({ menus = [], activities = [], menusCustom = {}, menusManual = [], peran = "", user, onUpdate, onUpdateCustom }) {
+export default function MenuManager({ menus = [], activities = [], menusCustom = {}, menusManual = [], peran = "", peranTambahan = [], user, onUpdate, onUpdateCustom }) {
   const [isOpen, setIsOpen] = useState(false);
   const [tab, setTab] = useState("aktif");
   const [peranPilihan, setPeranPilihan] = useState("");
+  const [peranTambahanPilihan, setPeranTambahanPilihan] = useState(Array.isArray(peranTambahan) ? peranTambahan : []);
+  useEffect(() => {
+    setPeranTambahanPilihan(Array.isArray(peranTambahan) ? peranTambahan : []);
+  }, [peranTambahan]);
   const [menyimpanPeran, setMenyimpanPeran] = useState(false);
   const [errorPeran, setErrorPeran] = useState("");
   // Salinan menu untuk diedit; selama belum diubah, pakai data props.
@@ -148,21 +152,22 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
     if (!peranPilihan || !user?.uid || menyimpanPeran) return;
     setMenyimpanPeran(true);
     setErrorPeran("");
-    const menusBaru = terapkanPeranKeMenus(localMenus, peranPilihan, menusManual);
-    const { sections, sumberList } = templatePekerjaanPeran(peranPilihan);
+    const tambahan = peranPilihan === "lainnya" ? peranTambahanPilihan : [];
+    const menusBaru = terapkanPeranKeMenus(localMenus, peranPilihan, menusManual, tambahan);
+    const { sections, sumberList } = templatePekerjaanPeran(peranPilihan, tambahan);
     try {
       const { doc, setDoc } = await import("firebase/firestore");
       const { db } = await import("@/lib/firebase");
       await setDoc(
         doc(db, "users", user.uid),
-        { peran: peranPilihan, peranDipilih: true, menus: menusBaru, sections, sumberList },
+        { peran: peranPilihan, peranDipilih: true, peranTambahan: tambahan, menus: menusBaru, sections, sumberList },
         { merge: true }
       );
       setLocalMenus(menusBaru);
       if (typeof window !== "undefined") {
         window.dispatchEvent(
           new CustomEvent("menusDiperbarui", {
-            detail: { menus: menusBaru, peran: peranPilihan },
+            detail: { menus: menusBaru, peran: peranPilihan, peranTambahan: tambahan },
           })
         );
       }
@@ -294,7 +299,10 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
                             key={item.id}
                             type="button"
                             aria-pressed={aktif}
-                            onClick={() => setPeranPilihan(item.id)}
+                            onClick={() => {
+                              setPeranPilihan(item.id);
+                              if (item.id !== "lainnya") setPeranTambahanPilihan([]);
+                            }}
                             className={`rounded-lg border px-3.5 py-3 text-left transition ${
                               aktif
                                 ? "border-stone-900 bg-stone-900 text-white"
@@ -316,6 +324,41 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
                         );
                       })}
                     </div>
+
+                    {peranPilihan === "lainnya" && (
+                      <div className="rounded-lg border border-stone-200 bg-stone-50 p-3">
+                        <p className="text-xs font-semibold text-stone-700">
+                          Pilih peran dasar yang ingin digabungkan (opsional)
+                        </p>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {PERAN_PENGGUNA.filter((p) => p.id !== "lainnya").map((peranItem) => {
+                            const aktif = peranTambahanPilihan.includes(peranItem.id);
+                            return (
+                              <label
+                                key={peranItem.id}
+                                className="flex items-center gap-2 text-sm text-stone-700"
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="checkbox checkbox-sm"
+                                  checked={aktif}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setPeranTambahanPilihan((prev) => [...prev, peranItem.id]);
+                                    } else {
+                                      setPeranTambahanPilihan((prev) =>
+                                        prev.filter((id) => id !== peranItem.id)
+                                      );
+                                    }
+                                  }}
+                                />
+                                {peranItem.label}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {errorPeran && (
                       <p className="text-xs font-medium text-red-700">{errorPeran}</p>
