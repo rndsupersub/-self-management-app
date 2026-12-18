@@ -9,7 +9,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
-import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU, DEFAULT_BISNIS_PRIORITAS, DEFAULT_BISNIS_SUMBER, DEFAULT_BISNIS_SECTIONS, DEFAULT_BISNIS_KATEGORI, DEFAULT_BISNIS_VENDOR_KATEGORI, DEFAULT_BISNIS_VENDOR_PERTANYAAN, DEFAULT_BISNIS_VENDOR_TUJUAN, DEFAULT_BISNIS_VENDOR_SATUAN_MOQ, DEFAULT_BISNIS_FIELD_EVALUASI, DEFAULT_BISNIS_FIELD_EVALUASI_VENDOR, DEFAULT_BISNIS_PERIODE_EVALUASI, generateId, migrasiBisnisLama } from "@/lib/bisnisData";
+import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU, DEFAULT_BISNIS_PRIORITAS, DEFAULT_BISNIS_SUMBER, DEFAULT_BISNIS_SECTIONS, DEFAULT_BISNIS_KATEGORI, DEFAULT_BISNIS_VENDOR_KATEGORI, DEFAULT_BISNIS_VENDOR_PERTANYAAN, DEFAULT_BISNIS_VENDOR_TUJUAN, DEFAULT_BISNIS_VENDOR_SATUAN_MOQ, DEFAULT_BISNIS_FIELD_EVALUASI, DEFAULT_BISNIS_FIELD_EVALUASI_VENDOR, DEFAULT_BISNIS_PERIODE_EVALUASI, generateId, migrasiBisnisLama, bersihkanTemplatePemilikBisnis } from "@/lib/bisnisData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { Briefcase, Tag, Pencil, Trash2, ArrowRight, Home } from "lucide-react";
@@ -38,6 +38,7 @@ export default function BisnisPage() {
         let brandsSekarang = Array.isArray(data.bisnisBrands)
           ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
           : (isAkunBaru(data) ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS);
+        if (isAkunBaru(data)) brandsSekarang = bersihkanTemplatePemilikBisnis(brandsSekarang);
         const { brands: brandsHasilMigrasi, migrated } = migrasiBisnisLama(data.bisnisKegiatan, brandsSekarang);
 
         if (migrated) {

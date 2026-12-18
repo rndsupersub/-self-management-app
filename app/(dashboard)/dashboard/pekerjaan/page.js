@@ -7,7 +7,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { collection, doc, onSnapshot, query, setDoc, where } from "firebase/firestore";
 import { ambilDataPekerjaan } from "@/lib/pekerjaanAkses";
-import { DEFAULT_PT, DEFAULT_PT_BARU, generateId } from "@/lib/pekerjaanData";
+import { DEFAULT_PT, DEFAULT_PT_BARU, generateId, bersihkanTemplatePemilikPekerjaan } from "@/lib/pekerjaanData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import PageHeader from "@/components/PageHeader";
@@ -39,9 +39,12 @@ export default function PekerjaanPage() {
     const unsubscribe = onSnapshot(docRef, async (snap) => {
       if (snap.exists()) {
         const data = { ...snap.data(), _uid: user.uid };
-        const pekerjaanSekarang = Array.isArray(data.pekerjaan)
+        const pekerjaanMentah = Array.isArray(data.pekerjaan)
           ? pakaiTemplate(data, data.pekerjaan, DEFAULT_PT, DEFAULT_PT_BARU)
           : (isAkunBaru(data) ? DEFAULT_PT_BARU : DEFAULT_PT);
+        const pekerjaanSekarang = isAkunBaru(data)
+          ? bersihkanTemplatePemilikPekerjaan(pekerjaanMentah)
+          : pekerjaanMentah;
         setPekerjaan(pekerjaanSekarang);
 
         if (!Array.isArray(data.pekerjaan) || perluTulisTemplate(data, data.pekerjaan, DEFAULT_PT)) {

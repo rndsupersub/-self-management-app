@@ -20,8 +20,8 @@ import { adalahPemilik, isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { inferMenusManual } from "@/lib/peranPengguna";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { migrasiStatusVendorPekerjaan, migrasiStatusVendorBisnis } from "@/lib/vendorData";
-import { DEFAULT_PT, DEFAULT_PT_BARU } from "@/lib/pekerjaanData";
-import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU } from "@/lib/bisnisData";
+import { DEFAULT_PT, DEFAULT_PT_BARU, bersihkanTemplatePemilikPekerjaan } from "@/lib/pekerjaanData";
+import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU, bersihkanTemplatePemilikBisnis } from "@/lib/bisnisData";
 
 // FUNGSI SAKTI UNTUK DAPET TANGGAL LOKAL (BUKAN UTC)
 const getLocalDateStr = (date = new Date()) => {
@@ -214,12 +214,18 @@ export default function Dashboard() {
       const kategoriSekarang = kategoriKosong
         ? (akunBaru ? DEFAULT_KATEGORI_BARU : DEFAULT_KATEGORI)
         : pakaiTemplate(data, kategoriMentah, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU);
-      const pekerjaanSekarang = Array.isArray(data.pekerjaan)
+      const pekerjaanSekarangMentah = Array.isArray(data.pekerjaan)
         ? pakaiTemplate(data, data.pekerjaan, DEFAULT_PT, DEFAULT_PT_BARU)
         : (akunBaru ? DEFAULT_PT_BARU : DEFAULT_PT);
-      const bisnisSekarang = Array.isArray(data.bisnisBrands)
+      const pekerjaanSekarang = akunBaru
+        ? bersihkanTemplatePemilikPekerjaan(pekerjaanSekarangMentah)
+        : pekerjaanSekarangMentah;
+      const bisnisSekarangMentah = Array.isArray(data.bisnisBrands)
         ? pakaiTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU)
         : (akunBaru ? DEFAULT_BISNIS_BRANDS_BARU : DEFAULT_BISNIS_BRANDS);
+      const bisnisSekarang = akunBaru
+        ? bersihkanTemplatePemilikBisnis(bisnisSekarangMentah)
+        : bisnisSekarangMentah;
 
       // Data lama: lengkapi dompet pemasukan dan dompet target goals tanpa
       // menghapus dompet/goal yang sudah ada.
@@ -275,7 +281,8 @@ export default function Dashboard() {
 
       const manualSekarang = inferMenusManual(
         Array.isArray(menusBaru) ? menusBaru : DEFAULT_MENUS,
-        data.menusManual
+        data.menusManual,
+        data.peran
       );
       setMenusManual(manualSekarang);
       if (!Array.isArray(data.menusManual)) {
