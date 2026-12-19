@@ -155,11 +155,8 @@ export default function Login() {
   return (
     <div className="auth-page">
       <aside className="auth-brand">
-        <span className="text-xs font-semibold uppercase tracking-[0.22em] text-white/50">
-          Self Management
-        </span>
         <div>
-          <p className="auth-brand-judul">Welcome</p>
+          <p className="auth-brand-judul">Self Management</p>
         </div>
       </aside>
 
