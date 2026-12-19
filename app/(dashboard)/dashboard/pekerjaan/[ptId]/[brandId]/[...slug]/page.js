@@ -56,9 +56,9 @@ export default function DetailKegiatanPage() {
       setPekerjaan(Array.isArray(data?.pekerjaan) ? normalisasiKategoriPekerjaan(data.pekerjaan) : []);
       if (Array.isArray(data?.prioritasList)) setPrioritasList(data.prioritasList);
       if (Array.isArray(data?.sumberList)) setSumberList(data.sumberList);
-      else if (data?.peran) setSumberList(templatePekerjaanPeran(data.peran).sumberList);
+      else if (data?.peran) setSumberList(templatePekerjaanPeran(data.peran, data?.peranTambahan).sumberList);
       if (Array.isArray(data?.sections)) setSections(data.sections);
-      else if (data?.peran) setSections(templatePekerjaanPeran(data.peran).sections);
+      else if (data?.peran) setSections(templatePekerjaanPeran(data.peran, data?.peranTambahan).sections);
       if (Array.isArray(data?.kategoriPekerjaanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList));
       else if (Array.isArray(data?.kategoriKegiatanList)) setKategoriList(normalisasiKategoriKegiatanList(data.kategoriKegiatanList));
     };

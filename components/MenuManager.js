@@ -35,9 +35,6 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
   const [tab, setTab] = useState("aktif");
   const [peranPilihan, setPeranPilihan] = useState("");
   const [peranTambahanPilihan, setPeranTambahanPilihan] = useState(Array.isArray(peranTambahan) ? peranTambahan : []);
-  useEffect(() => {
-    setPeranTambahanPilihan(Array.isArray(peranTambahan) ? peranTambahan : []);
-  }, [peranTambahan]);
   const [menyimpanPeran, setMenyimpanPeran] = useState(false);
   const [errorPeran, setErrorPeran] = useState("");
   // Salinan menu untuk diedit; selama belum diubah, pakai data props.
@@ -197,7 +194,7 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
 
   return (
     <>
-      <button className="btn btn-ghost btn-sm gap-1 px-2 sm:px-3" onClick={() => { setPeranPilihan(peran || ""); setErrorPeran(""); setIsOpen(true); }} title="Kelola Menu">
+      <button className="btn btn-ghost btn-sm gap-1 px-2 sm:px-3" onClick={() => { setPeranPilihan(peran || ""); setPeranTambahanPilihan(Array.isArray(peranTambahan) ? peranTambahan : []); setErrorPeran(""); setIsOpen(true); }} title="Kelola Menu">
         <Settings size={16} /> <span className="hidden md:inline">Kelola Menu</span>
       </button>
 

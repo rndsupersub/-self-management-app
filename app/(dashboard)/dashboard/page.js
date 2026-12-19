@@ -262,8 +262,10 @@ export default function Dashboard() {
         pekerjaan: pekerjaanSekarang,
         bisnisBrands: bisnisSekarang,
       };
-      if (akunBaru && data.peran) {
-        const { sections, sumberList } = templatePekerjaanPeran(data.peran);
+      const perluTemplatePeran =
+        akunBaru && data.peran && (!Array.isArray(data.sections) || !Array.isArray(data.sumberList));
+      if (perluTemplatePeran) {
+        const { sections, sumberList } = templatePekerjaanPeran(data.peran, data.peranTambahan);
         dataMigrasi.sections = sections;
         dataMigrasi.sumberList = sumberList;
       }
@@ -293,8 +295,8 @@ export default function Dashboard() {
       if (!Array.isArray(data.menusManual)) {
         await setDoc(docRef, { menusManual: manualSekarang }, { merge: true });
       }
-      if (akunBaru && data.peran) {
-        const { sections, sumberList } = templatePekerjaanPeran(data.peran);
+      if (perluTemplatePeran) {
+        const { sections, sumberList } = templatePekerjaanPeran(data.peran, data.peranTambahan);
         await setDoc(docRef, { sections, sumberList }, { merge: true });
       }
 
@@ -462,7 +464,7 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="halaman space-y-10 pb-16">
+    <div className="halaman space-y-8 pb-16 sm:space-y-10">
       {/* HERO / RINGKASAN HARI INI */}
       <section className="pt-2">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -483,7 +485,7 @@ export default function Dashboard() {
             )}
           </div>
 
-          <div className="shrink-0" data-html2canvas-ignore="true">
+          <div className="w-full shrink-0 sm:w-auto" data-html2canvas-ignore="true">
             <ExportPDFButton
               targetId="export-area"
               fileName={`Dashboard_${today}.pdf`}
