@@ -7,6 +7,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { generateId, DEFAULT_KATEGORI_KEGIATAN, normalisasiKategoriKegiatanList } from "@/lib/pekerjaanData";
+import { templateKategoriPeran } from "@/lib/peranPengguna";
 import { gabungKategoriTemplate, hapusTemplate, terapkanTemplateKeBrand } from "@/lib/templateProyek";
 import PageHeader from "@/components/PageHeader";
 import SharePekerjaanModal from "@/components/SharePekerjaanModal";
@@ -53,6 +54,8 @@ export default function PTDetailPage() {
       setTemplateProyek(Array.isArray(data?.templateProyek) ? data.templateProyek : []);
       if (data?.kategoriPekerjaanList || data?.kategoriKegiatanList) {
         setKategoriList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList));
+      } else if (data?.peran) {
+        setKategoriList(templateKategoriPeran(data.peran, data?.peranTambahan));
       }
     };
     if (ownerUid === user.uid) {

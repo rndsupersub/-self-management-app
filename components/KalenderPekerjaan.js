@@ -612,10 +612,10 @@ export default function KalenderPekerjaan({
             <FilterMulti
               label="Kategori"
               labelSemua="Semua Kategori"
-              pilihan={[
-                { id: "__pembayaran__", label: "Pembayaran" },
-                ...kategoriList.map((k) => ({ id: k.id, label: k.label })),
-              ]}
+              pilihan={kategoriList.map((k) => ({
+                id: normalisasiKategoriKegiatanId(k.id) === "pembayaran" ? "__pembayaran__" : k.id,
+                label: k.label,
+              }))}
               nilai={filterKategori}
               onChange={setFilterKategori}
             />

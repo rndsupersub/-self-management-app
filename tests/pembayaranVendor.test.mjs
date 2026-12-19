@@ -81,9 +81,20 @@ test("kategori Down payment dan Pelunasan diganti jadi satu Pembayaran", () => {
   assert.equal(daftar.some((k) => /down payment|pelunasan/i.test(k.label)), false);
 });
 
-test("daftar kategori tanpa Pembayaran tetap dapat kategori Pembayaran", () => {
+test("daftar kategori tanpa Pembayaran tidak ditambah Pembayaran otomatis", () => {
   const daftar = normalisasiKategoriKegiatanList([{ id: "analisis", label: "📊 Analisis" }]);
-  assert.ok(daftar.some((k) => k.id === "pembayaran" && k.label === "Pembayaran"));
+  assert.equal(daftar.some((k) => k.id === "pembayaran"), false);
+});
+
+test("kategori dobel dibuang berdasarkan id dan label", () => {
+  const daftar = normalisasiKategoriKegiatanList([
+    { id: "pembayaran", label: "Pembayaran" },
+    { id: "analisis", label: "Analisis" },
+    { id: "analisis_2", label: " analisis " },
+    { id: "pembayaran_2", label: "Pelunasan" },
+  ]);
+  assert.equal(daftar.filter((k) => k.id === "pembayaran").length, 1);
+  assert.equal(daftar.filter((k) => k.label.toLowerCase() === "analisis").length, 1);
 });
 
 test("kategori lama di kegiatan ikut pindah ke pembayaran", () => {

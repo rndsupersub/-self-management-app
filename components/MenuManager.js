@@ -7,7 +7,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { WARNA_OPTIONS } from "@/lib/belajarData";
 import { Settings, List, Eye, Archive, RotateCcw, GripVertical, Lock, Pencil, Trash2, Undo2, Plus, X, Check, UserRound } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
-import { PERAN_PENGGUNA, cariPeran, terapkanPeranKeMenus, templatePekerjaanPeran } from "@/lib/peranPengguna";
+import { PERAN_PENGGUNA, cariPeran, kategoriPeranSetelahGanti, terapkanPeranKeMenus, templatePekerjaanPeran } from "@/lib/peranPengguna";
 
 function SortableRow({ menu, onRename, onHide, onDelete }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: menu.id });
@@ -153,11 +153,21 @@ export default function MenuManager({ menus = [], activities = [], menusCustom =
     const menusBaru = terapkanPeranKeMenus(localMenus, peranPilihan, menusManual, tambahan);
     const { sections, sumberList } = templatePekerjaanPeran(peranPilihan, tambahan);
     try {
-      const { doc, setDoc } = await import("firebase/firestore");
+      const { doc, getDoc, setDoc } = await import("firebase/firestore");
       const { db } = await import("@/lib/firebase");
+      const snap = await getDoc(doc(db, "users", user.uid));
+      const dataLama = snap.exists() ? snap.data() : {};
+      const kategoriLama = dataLama.kategoriPekerjaanList || dataLama.kategoriKegiatanList || [];
+      const kategoriPekerjaanList = kategoriPeranSetelahGanti(
+        kategoriLama,
+        peran || "",
+        Array.isArray(peranTambahan) ? peranTambahan : [],
+        peranPilihan,
+        tambahan
+      );
       await setDoc(
         doc(db, "users", user.uid),
-        { peran: peranPilihan, peranDipilih: true, peranTambahan: tambahan, menus: menusBaru, sections, sumberList },
+        { peran: peranPilihan, peranDipilih: true, peranTambahan: tambahan, menus: menusBaru, sections, sumberList, kategoriPekerjaanList },
         { merge: true }
       );
       setLocalMenus(menusBaru);

@@ -17,10 +17,10 @@ import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } 
 import { getJadwalHarian, namaHari } from "@/lib/jadwalHarian";
 import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, KEUANGAN_VERSI, lengkapiDompetGoals } from "@/lib/keuanganData";
 import { adalahPemilik, isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
-import { bagianTemplatePeranKurang, gantiTemplateRndLama, inferMenusManual, lengkapiSectionDariTemplate, templatePekerjaanPeran } from "@/lib/peranPengguna";
+import { bagianTemplatePeranKurang, gantiKategoriRndLama, gantiTemplateRndLama, inferMenusManual, lengkapiSectionDariTemplate, templateKategoriPeran, templatePekerjaanPeran } from "@/lib/peranPengguna";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { migrasiStatusVendorPekerjaan, migrasiStatusVendorBisnis } from "@/lib/vendorData";
-import { DEFAULT_PT, DEFAULT_PT_BARU, bersihkanTemplatePemilikPekerjaan } from "@/lib/pekerjaanData";
+import { DEFAULT_PT, DEFAULT_PT_BARU, bersihkanTemplatePemilikPekerjaan, normalisasiKategoriKegiatanList } from "@/lib/pekerjaanData";
 import { DEFAULT_BISNIS_BRANDS, DEFAULT_BISNIS_BRANDS_BARU, bersihkanTemplatePemilikBisnis } from "@/lib/bisnisData";
 
 // FUNGSI SAKTI UNTUK DAPET TANGGAL LOKAL (BUKAN UTC)
@@ -251,6 +251,24 @@ export default function Dashboard() {
         perluTulisTemplate(data, data.pekerjaan, DEFAULT_PT) ||
         perluTulisTemplate(data, data.bisnisBrands, DEFAULT_BISNIS_BRANDS);
 
+      const kategoriLama = Array.isArray(data.kategoriPekerjaanList)
+        ? data.kategoriPekerjaanList
+        : Array.isArray(data.kategoriKegiatanList)
+          ? data.kategoriKegiatanList
+          : [];
+      const kategoriPekerjaanKosong = kategoriLama.length === 0;
+      const pakaiTemplateKategori =
+        Boolean(data.peran) &&
+        (kategoriPekerjaanKosong || gantiKategoriRndLama({ ...data, kategoriPekerjaanList: kategoriLama }));
+      let kategoriFinal = kategoriLama;
+      if (pakaiTemplateKategori) {
+        kategoriFinal = templateKategoriPeran(data.peran, data.peranTambahan);
+      } else if (kategoriLama.length > 0) {
+        const rapi = normalisasiKategoriKegiatanList(kategoriLama);
+        if (JSON.stringify(rapi) !== JSON.stringify(kategoriLama)) kategoriFinal = rapi;
+      }
+      const perluKategori = pakaiTemplateKategori || kategoriFinal !== kategoriLama;
+
       const dataMigrasi = {
         ...data,
         activities: activitiesSekarang,
@@ -261,6 +279,7 @@ export default function Dashboard() {
         keuanganKategori: kategoriSekarang,
         pekerjaan: pekerjaanSekarang,
         bisnisBrands: bisnisSekarang,
+        ...(perluKategori ? { kategoriPekerjaanList: kategoriFinal } : {}),
       };
       const kurangTemplate = bagianTemplatePeranKurang(data);
       const gantiTemplate = gantiTemplateRndLama(data);
@@ -309,6 +328,9 @@ export default function Dashboard() {
         if (pakaiTemplateSections || sectionsLengkap) updates.sections = dataMigrasi.sections;
         if (pakaiTemplateSumber) updates.sumberList = dataMigrasi.sumberList;
         await setDoc(docRef, updates, { merge: true });
+      }
+      if (perluKategori) {
+        await setDoc(docRef, { kategoriPekerjaanList: kategoriFinal }, { merge: true });
       }
 
       setMenusCustom(menusCustomBaru || {});

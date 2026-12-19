@@ -24,6 +24,7 @@ import { DEFAULT_PRIORITAS, DEFAULT_SUMBER, DEFAULT_SECTIONS, DEFAULT_KATEGORI_K
 import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJUNGAN, SATUAN_MOQ } from "@/lib/vendorData";
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
 import { rapikanLabelList } from "@/lib/teks";
+import { templateKategoriPeran } from "@/lib/peranPengguna";
 import { adalahPemilik } from "@/lib/akunBaru";
 import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Plus, Lightbulb, BookOpen } from "lucide-react";
 
@@ -88,6 +89,7 @@ export default function BrandPage() {
       if (data?.prioritasList) setPrioritasList(rapikanLabelList(data.prioritasList));
       if (data?.sumberList) setSumberList(rapikanLabelList(data.sumberList));
       if (data?.kategoriPekerjaanList || data?.kategoriKegiatanList) setKategoriPekerjaanList(rapikanLabelList(normalisasiKategoriKegiatanList(data.kategoriPekerjaanList || data.kategoriKegiatanList)));
+      else if (data?.peran) setKategoriPekerjaanList(templateKategoriPeran(data.peran, data?.peranTambahan));
       if (data?.vendorKategoriList) setVendorKategoriList(rapikanLabelList(data.vendorKategoriList));
       if (data?.vendorPertanyaanList) setVendorPertanyaanList(rapikanLabelList(data.vendorPertanyaanList));
       if (data?.vendorTujuanList) setVendorTujuanList(rapikanLabelList(data.vendorTujuanList));

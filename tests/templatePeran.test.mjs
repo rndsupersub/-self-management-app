@@ -3,10 +3,14 @@ import assert from "node:assert/strict";
 import {
   PERAN_PENGGUNA,
   bagianTemplatePeranKurang,
+  gantiKategoriRndLama,
   gantiTemplateRndLama,
+  kategoriPeranSetelahGanti,
   lengkapiSectionDariTemplate,
+  templateKategoriPeran,
   templatePekerjaanPeran,
 } from "../lib/peranPengguna.js";
+import { normalisasiKategoriKegiatanList } from "../lib/pekerjaanData.js";
 import {
   normalisasiTipeSection,
   parseAlur,
@@ -36,6 +40,70 @@ test("setiap peran punya template section yang berisi", () => {
       assert.ok(sections.some((s) => s.tipe !== "teks"), `${peran.id}: belum ada tipe section lanjutan`);
     }
   }
+});
+
+test("setiap peran punya kategori kalender sendiri tanpa duplikat dan tanpa Vendor", () => {
+  for (const peran of PERAN_PENGGUNA) {
+    const kategori = templateKategoriPeran(peran.id);
+    assert.ok(kategori.length > 0, `${peran.id} harus punya kategori`);
+    const id = kategori.map((k) => k.id);
+    const label = kategori.map((k) => k.label.toLowerCase());
+    assert.equal(new Set(id).size, id.length, `${peran.id}: id kategori dobel`);
+    assert.equal(new Set(label).size, label.length, `${peran.id}: label kategori dobel`);
+    assert.ok(kategori.every((k) => k.id && k.label && k.warna), `${peran.id}: kategori belum lengkap`);
+    if (peran.id !== "profesional") {
+      assert.equal(kategori.some((k) => k.label.toLowerCase() === "vendor"), false, `${peran.id}: Vendor tidak boleh ada`);
+    }
+    assert.ok(kategori.filter((k) => k.label.toLowerCase() === "pembayaran").length <= 1, `${peran.id}: Pembayaran dobel`);
+  }
+});
+
+test("K3 dan Akuntansi memakai kategori perannya, bukan kategori R&D", () => {
+  const k3 = templateKategoriPeran("k3").map((k) => k.label);
+  assert.ok(k3.includes("Inspeksi") && k3.includes("APD") && k3.includes("Insiden"));
+  assert.equal(k3.includes("Vendor"), false);
+  assert.equal(k3.includes("Pembayaran"), false);
+  const akun = templateKategoriPeran("akuntansi").map((k) => k.label);
+  assert.ok(akun.includes("Arus kas") && akun.includes("Pajak"));
+  assert.equal(akun.includes("Vendor"), false);
+});
+
+test("kategori peran Lainnya digabung tanpa duplikat", () => {
+  const kategori = templateKategoriPeran("lainnya", ["k3", "akuntansi", "profesional"]);
+  const id = kategori.map((k) => k.id);
+  const label = kategori.map((k) => k.label.toLowerCase());
+  assert.equal(new Set(id).size, id.length);
+  assert.equal(new Set(label).size, label.length);
+  assert.ok(label.includes("apd") && label.includes("arus kas") && label.includes("analisis"));
+  const netral = templateKategoriPeran("lainnya");
+  assert.deepEqual(netral.map((k) => k.label), ["Umum", "Lainnya"]);
+});
+
+test("kategori akun lama R&D diganti untuk peran lain dan kategori kustom aman", () => {
+  const lama = [
+    { id: "analisis", label: "Analisis", warna: "green", customHex: "" },
+    { id: "design", label: "Design", warna: "purple", customHex: "" },
+    { id: "vendor", label: "Vendor", warna: "gray", customHex: "" },
+    { id: "rapat", label: "Rapat", warna: "blue", customHex: "" },
+    { id: "pembayaran", label: "Pembayaran", warna: "yellow", customHex: "" },
+    { id: "lainnya", label: "Lainnya", warna: "orange", customHex: "" },
+  ];
+  assert.equal(gantiKategoriRndLama({ peran: "k3", kategoriPekerjaanList: lama }), true);
+  assert.equal(gantiKategoriRndLama({ peran: "profesional", kategoriPekerjaanList: lama }), false);
+  assert.equal(gantiKategoriRndLama({ peran: "k3", kategoriPekerjaanList: [{ id: "analisis", label: "Analisis saya" }] }), false);
+
+  const hasil = kategoriPeranSetelahGanti(lama, "profesional", [], "k3", []);
+  assert.ok(hasil.some((k) => k.label === "Inspeksi"));
+  assert.equal(hasil.some((k) => k.label === "Vendor"), false);
+  assert.equal(hasil.some((k) => k.label === "Pembayaran"), false);
+
+  const denganCustom = [...lama, { id: "custom_saya", label: "Kategori saya", warna: "pink", customHex: "" }];
+  const hasilCustom = kategoriPeranSetelahGanti(denganCustom, "profesional", [], "akuntansi", []);
+  assert.ok(hasilCustom.some((k) => k.id === "custom_saya" && k.label === "Kategori saya"));
+  assert.ok(hasilCustom.some((k) => k.label === "Arus kas"));
+  assert.equal(hasilCustom.some((k) => k.label === "Vendor"), false);
+  const rapi = normalisasiKategoriKegiatanList(hasilCustom);
+  assert.equal(rapi.filter((k) => k.label.toLowerCase() === "pembayaran").length, 0);
 });
 
 test("peran Lainnya menggabungkan section dan sumber tanpa duplikat", () => {
