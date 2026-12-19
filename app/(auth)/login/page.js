@@ -159,12 +159,8 @@ export default function Login() {
           Self Management
         </span>
         <div>
-          <p className="auth-brand-judul">Jadwal, pekerjaan, dan keuangan.</p>
-          <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/60">
-            Semua tercatat di satu tempat.
-          </p>
+          <p className="auth-brand-judul">Welcome</p>
         </div>
-        <span className="text-xs text-white/35">Self Management</span>
       </aside>
 
       <main className="auth-panel">
@@ -180,12 +176,8 @@ export default function Login() {
 
           {step === "choose" && (
             <div className="mt-8">
-              <p className="text-sm leading-relaxed text-stone-500">
-                Masuk untuk membuka data Anda.
-              </p>
-
               <button
-                className="btn btn-primary mt-6 w-full gap-2"
+                className="btn btn-primary w-full gap-2"
                 onClick={() => handleGoogleLogin()}
                 disabled={loading}
               >
