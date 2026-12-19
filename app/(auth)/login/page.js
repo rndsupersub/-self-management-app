@@ -154,7 +154,7 @@ export default function Login() {
 
   return (
     <div className="auth-page">
-      <aside className="auth-brand">
+      <aside className="auth-brand auth-brand-tunggal">
         <div>
           <p className="auth-brand-judul">Self Management</p>
         </div>

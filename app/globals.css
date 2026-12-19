@@ -823,6 +823,16 @@ body {
   font-weight: 700;
   max-width: 11ch;
 }
+.auth-brand-tunggal {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+.auth-brand-tunggal .auth-brand-judul {
+  max-width: 12ch;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+}
 .auth-panel {
   display: flex;
   align-items: center;
