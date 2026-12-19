@@ -13,7 +13,18 @@ import {
   normalisasiKategoriKegiatanList,
   normalisasiKategoriKegiatanId,
 } from "@/lib/pekerjaanData";
-import { Settings, X, Pencil, Trash2, Plus, Check, CheckCircle2, Save, Info } from "lucide-react";
+import { Settings, X, Pencil, Trash2, Plus, Check, CheckCircle2, Save, Info, ArrowUp, ArrowDown, ExternalLink } from "lucide-react";
+import {
+  TIPE_SECTION,
+  normalisasiTipeSection,
+  labelTipeSection,
+  parseTabel,
+  parseAlur,
+  draftItemKosong,
+  draftItemDariCatatan,
+  itemCukup,
+  itemDariDraft,
+} from "@/lib/sectionData";
 import { statusVendorEfektif } from "@/lib/vendorStatus";
 import {
   vendorEfektifKegiatan,
@@ -84,6 +95,186 @@ const MAP_WARNA = {
   teal: "bg-teal-100 text-teal-700 border-teal-300",
   indigo: "bg-indigo-100 text-indigo-700 border-indigo-300",
 };
+
+function FieldItemSection({ tipe, nilai, onChange, autoFocus = false }) {
+  const n = nilai || draftItemKosong();
+  const ubah = (field, value) => onChange({ ...n, [field]: value });
+  const t = normalisasiTipeSection(tipe);
+  const cls = "input input-bordered input-sm w-full text-gray-800 bg-white text-sm";
+  const area = "textarea textarea-bordered w-full text-sm text-gray-800 bg-white";
+
+  if (t === "daftar") {
+    return (
+      <input
+        type="text"
+        className={cls}
+        placeholder="Tambah item daftar..."
+        value={n.teks || ""}
+        onChange={(e) => ubah("teks", e.target.value)}
+        autoFocus={autoFocus}
+      />
+    );
+  }
+  if (t === "file") {
+    return (
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input type="text" className={cls} placeholder="Nama file" value={n.teks || ""} onChange={(e) => ubah("teks", e.target.value)} autoFocus={autoFocus} />
+        <input type="url" className={cls} placeholder="Tautan file (https://...)" value={n.url || ""} onChange={(e) => ubah("url", e.target.value)} />
+      </div>
+    );
+  }
+  if (t === "gambar") {
+    return (
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input type="url" className={cls} placeholder="Tautan gambar (https://...)" value={n.url || ""} onChange={(e) => ubah("url", e.target.value)} autoFocus={autoFocus} />
+        <input type="text" className={cls} placeholder="Keterangan gambar" value={n.teks || ""} onChange={(e) => ubah("teks", e.target.value)} />
+      </div>
+    );
+  }
+  if (t === "kalender") {
+    return (
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input type="date" className={cls} value={n.tanggal || ""} onChange={(e) => ubah("tanggal", e.target.value)} autoFocus={autoFocus} />
+        <input type="text" className={cls} placeholder="Judul jadwal" value={n.teks || ""} onChange={(e) => ubah("teks", e.target.value)} />
+      </div>
+    );
+  }
+  if (t === "tabel") {
+    return (
+      <textarea
+        className={area}
+        rows="3"
+        placeholder={"Satu baris per baris. Pisahkan kolom dengan |\nContoh:\nKomponen | Jumlah | Harga"}
+        value={n.barisTeks || ""}
+        onChange={(e) => ubah("barisTeks", e.target.value)}
+        autoFocus={autoFocus}
+      />
+    );
+  }
+  if (t === "diagram") {
+    return (
+      <textarea
+        className={area}
+        rows="2"
+        placeholder={"Tulis alur dengan ->\nContoh: Riset -> Produksi -> Uji"}
+        value={n.teks || ""}
+        onChange={(e) => ubah("teks", e.target.value)}
+        autoFocus={autoFocus}
+      />
+    );
+  }
+  return (
+    <textarea
+      className={area}
+      rows="2"
+      placeholder="Tulis catatan..."
+      value={n.teks || ""}
+      onChange={(e) => ubah("teks", e.target.value)}
+      autoFocus={autoFocus}
+    />
+  );
+}
+
+function formatTanggalItem(tanggal) {
+  const t = String(tanggal || "").trim();
+  if (!t) return "";
+  const d = new Date(`${t}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return t;
+  return d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
+function IsiItemSection({ tipe, catatan, canEdit, onToggle }) {
+  const t = normalisasiTipeSection(tipe);
+  if (t === "daftar") {
+    return (
+      <label className={`flex items-start gap-2 ${catatan.selesai ? "text-gray-400" : "text-gray-800"}`}>
+        <input
+          type="checkbox"
+          className="checkbox checkbox-xs mt-0.5"
+          checked={Boolean(catatan.selesai)}
+          onChange={onToggle}
+          disabled={!canEdit}
+        />
+        <span className={`text-sm whitespace-pre-wrap ${catatan.selesai ? "line-through" : ""}`}>
+          {catatan.teks}
+        </span>
+      </label>
+    );
+  }
+  if (t === "file") {
+    if (!catatan.url) return <p className="text-sm text-gray-800 whitespace-pre-wrap">{catatan.teks}</p>;
+    return (
+      <a href={catatan.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-blue-700 hover:underline break-all">
+        <ExternalLink size={13} className="shrink-0" /> {catatan.teks || catatan.url}
+      </a>
+    );
+  }
+  if (t === "gambar") {
+    return (
+      <div className="space-y-1">
+        {catatan.url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={catatan.url} alt={catatan.teks || "Gambar section"} className="max-h-64 w-auto max-w-full rounded border border-gray-200" />
+        )}
+        {catatan.teks && <p className="text-xs text-gray-500 whitespace-pre-wrap">{catatan.teks}</p>}
+      </div>
+    );
+  }
+  if (t === "kalender") {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {catatan.tanggal && (
+          <span className="badge badge-outline badge-sm border-gray-300 text-gray-600">
+            {formatTanggalItem(catatan.tanggal)}
+          </span>
+        )}
+        <span className="text-sm text-gray-800 whitespace-pre-wrap">{catatan.teks}</span>
+      </div>
+    );
+  }
+  if (t === "tabel") {
+    const baris = Array.isArray(catatan.baris) ? catatan.baris.filter(Array.isArray) : parseTabel(catatan.teks);
+    if (baris.length === 0) return <p className="text-sm text-gray-800 whitespace-pre-wrap">{catatan.teks}</p>;
+    return (
+      <div className="overflow-x-auto">
+        <table className="table table-xs border border-gray-200">
+          <tbody>
+            {baris.map((b, i) => (
+              <tr key={i}>
+                {b.map((sel, j) =>
+                  i === 0 ? (
+                    <th key={j} className="border border-gray-200 bg-gray-100 text-gray-700">{sel}</th>
+                  ) : (
+                    <td key={j} className="border border-gray-200 text-gray-800">{sel}</td>
+                  )
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  if (t === "diagram") {
+    const alur = parseAlur(catatan.teks);
+    if (alur.length === 0) return null;
+    return (
+      <div className="space-y-2">
+        {alur.map((baris, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-1.5">
+            {baris.map((node, j) => (
+              <span key={j} className="inline-flex items-center gap-1.5">
+                <span className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-800">{node}</span>
+                {j < baris.length - 1 && <span className="text-gray-400">→</span>}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return <p className="text-sm text-gray-800 whitespace-pre-wrap">{catatan.teks}</p>;
+}
 
 export default function DetailKegiatan({
   kegiatan,
@@ -373,36 +564,60 @@ export default function DetailKegiatan({
   const simpanSections = (newSections) =>
     onUpdate(kegiatan.id, { sections: newSections });
 
-  const handleTambahCatatan = (sectionId) => {
-    const teks = formTambah[sectionId]?.trim();
-    if (!teks) return;
+  const handleTambahCatatan = (section) => {
+    const sectionId = section.id;
+    const tipe = normalisasiTipeSection(section.tipe);
+    const draft = formTambah[sectionId] || draftItemKosong();
+    if (!itemCukup(tipe, draft)) return;
     const sectionSekarang = kegiatan.sections?.[sectionId] || [];
     const catatanBaru = {
       id: generateId("cat"),
-      teks,
+      ...itemDariDraft(tipe, draft),
       createdAt: new Date().toISOString(),
     };
     simpanSections({
       ...kegiatan.sections,
       [sectionId]: [...sectionSekarang, catatanBaru],
     });
-    setFormTambah({ ...formTambah, [sectionId]: "" });
+    setFormTambah({ ...formTambah, [sectionId]: draftItemKosong() });
   };
 
-  const handleSimpanCatatan = (sectionId) => {
+  const mulaiEditCatatan = (section, cat) => {
+    setEditCatatan({
+      sectionId: section.id,
+      catatanId: cat.id,
+      tipe: normalisasiTipeSection(section.tipe),
+      ...draftItemDariCatatan(cat),
+    });
+  };
+
+  const handleSimpanCatatan = (section) => {
     if (!editCatatan) return;
-    const teks = editCatatan.teks.trim();
-    if (!teks) return;
-    const sectionSekarang = kegiatan.sections?.[sectionId] || [];
+    const tipe = normalisasiTipeSection(section.tipe);
+    if (!itemCukup(tipe, editCatatan)) return;
+    const sectionSekarang = kegiatan.sections?.[section.id] || [];
+    const fields = itemDariDraft(tipe, editCatatan);
     simpanSections({
       ...kegiatan.sections,
-      [sectionId]: sectionSekarang.map((c) =>
+      [section.id]: sectionSekarang.map((c) =>
         c.id === editCatatan.catatanId
-          ? { ...c, teks, updatedAt: new Date().toISOString() }
+          ? { ...c, ...fields, updatedAt: new Date().toISOString() }
           : c
       ),
     });
     setEditCatatan(null);
+  };
+
+  const handleToggleDaftar = (sectionId, catatanId) => {
+    const sectionSekarang = kegiatan.sections?.[sectionId] || [];
+    simpanSections({
+      ...kegiatan.sections,
+      [sectionId]: sectionSekarang.map((c) =>
+        c.id === catatanId
+          ? { ...c, selesai: !c.selesai, updatedAt: new Date().toISOString() }
+          : c
+      ),
+    });
   };
 
   const handleHapusCatatan = (sectionId, catatanId) => {
@@ -416,7 +631,7 @@ export default function DetailKegiatan({
 
   // ========== KELOLA SECTION ==========
   const bukaKelolaSection = () => {
-    setDraftSections(sections.map((s) => ({ ...s })));
+    setDraftSections(sections.map((s) => ({ ...s, tipe: normalisasiTipeSection(s.tipe) })));
     setErrorSection("");
     setShowKelolaSection(true);
   };
@@ -430,7 +645,7 @@ export default function DetailKegiatan({
   const tambahDraftSection = () => {
     setDraftSections((prev) => [
       ...prev,
-      { id: generateId("sec"), label: "", deskripsi: "" },
+      { id: generateId("sec"), label: "", deskripsi: "", tipe: "teks" },
     ]);
   };
 
@@ -438,13 +653,31 @@ export default function DetailKegiatan({
     setDraftSections((prev) => prev.filter((s) => s.id !== id));
   };
 
+  const pindahDraftSection = (id, arah) => {
+    setDraftSections((prev) => {
+      const index = prev.findIndex((s) => s.id === id);
+      const tujuan = index + arah;
+      if (index < 0 || tujuan < 0 || tujuan >= prev.length) return prev;
+      const salinan = [...prev];
+      [salinan[index], salinan[tujuan]] = [salinan[tujuan], salinan[index]];
+      return salinan;
+    });
+  };
+
   const simpanKelolaSection = async () => {
     const rapi = draftSections
-      .map((s) => ({
-        id: s.id,
-        label: (s.label || "").trim(),
-        deskripsi: (s.deskripsi || "").trim(),
-      }))
+      .map((s) => {
+        const item = {
+          id: s.id,
+          label: (s.label || "").trim(),
+          deskripsi: (s.deskripsi || "").trim(),
+          tipe: normalisasiTipeSection(s.tipe),
+        };
+        if (Array.isArray(s.contoh) && s.contoh.length > 0) {
+          item.contoh = s.contoh.filter((c) => typeof c === "string" && c.trim()).map((c) => c.trim());
+        }
+        return item;
+      })
       .filter((s) => s.label);
 
     if (rapi.length === 0) {
@@ -1172,6 +1405,8 @@ export default function DetailKegiatan({
 
       {sections.map((section) => {
         const catatanList = kegiatan.sections?.[section.id] || [];
+        const sectionTipe = normalisasiTipeSection(section.tipe);
+        const contoh = Array.isArray(section.contoh) ? section.contoh.filter(Boolean) : [];
         return (
           <div key={section.id} className="card bg-white shadow border border-gray-200">
             <div className="card-body p-4">
@@ -1186,16 +1421,35 @@ export default function DetailKegiatan({
                     </p>
                   )}
                 </div>
-                <span className="text-xs text-gray-400 shrink-0">
-                  {catatanList.length} catatan
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="badge badge-ghost badge-sm text-gray-500">
+                    {labelTipeSection(sectionTipe)}
+                  </span>
+                  <span className="text-xs text-gray-400">
+                    {catatanList.length} catatan
+                  </span>
+                </div>
               </div>
 
               {/* Daftar Catatan */}
               {catatanList.length === 0 ? (
-                <p className="text-sm text-gray-400 italic my-2">
-                  Belum ada catatan di section ini.
-                </p>
+                <div className="my-2">
+                  <p className="text-sm text-gray-400 italic">
+                    Belum ada catatan di section ini.
+                  </p>
+                  {contoh.length > 0 && (
+                    <div className="mt-2 rounded border border-dashed border-gray-200 bg-gray-50 px-3 py-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                        Contoh isi
+                      </p>
+                      <ul className="mt-1 space-y-0.5 text-xs text-gray-500">
+                        {contoh.map((c, i) => (
+                          <li key={i}>• {c}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="space-y-2 my-2">
                   {catatanList.map((cat) => {
@@ -1209,23 +1463,17 @@ export default function DetailKegiatan({
                       >
                         {sedangEdit ? (
                           <div className="space-y-2">
-                            <textarea
-                              className="textarea textarea-bordered w-full text-sm text-gray-800 bg-white"
-                              rows="3"
-                              value={editCatatan.teks}
-                              onChange={(e) =>
-                                setEditCatatan({
-                                  ...editCatatan,
-                                  teks: e.target.value,
-                                })
-                              }
+                            <FieldItemSection
+                              tipe={sectionTipe}
+                              nilai={editCatatan}
+                              onChange={setEditCatatan}
                               autoFocus
                             />
                             <div className="flex gap-2">
                               <button
                                 className="btn btn-primary btn-xs"
-                                onClick={() => handleSimpanCatatan(section.id)}
-                                disabled={!editCatatan.teks.trim()}
+                                onClick={() => handleSimpanCatatan(section)}
+                                disabled={!itemCukup(sectionTipe, editCatatan)}
                               >
                                 <Check size={12} className="mr-1" /> Simpan
                               </button>
@@ -1239,10 +1487,13 @@ export default function DetailKegiatan({
                           </div>
                         ) : (
                           <div className="flex items-start gap-2">
-                            <div className="flex-1">
-                              <p className="text-sm text-gray-800 whitespace-pre-wrap">
-                                {cat.teks}
-                              </p>
+                            <div className="flex-1 min-w-0">
+                              <IsiItemSection
+                                tipe={sectionTipe}
+                                catatan={cat}
+                                canEdit={canEdit}
+                                onToggle={() => handleToggleDaftar(section.id, cat.id)}
+                              />
                               <p className="text-[10px] text-gray-400 mt-1">
                                 {new Date(cat.createdAt).toLocaleString("id-ID", {
                                   day: "numeric",
@@ -1259,13 +1510,7 @@ export default function DetailKegiatan({
                                 <button
                                   className="btn btn-ghost btn-xs text-stone-400 hover:text-stone-800"
                                   title="Edit catatan"
-                                  onClick={() =>
-                                    setEditCatatan({
-                                      sectionId: section.id,
-                                      catatanId: cat.id,
-                                      teks: cat.teks,
-                                    })
-                                  }
+                                  onClick={() => mulaiEditCatatan(section, cat)}
                                 >
                                   <Pencil size={12} />
                                 </button>
@@ -1290,23 +1535,23 @@ export default function DetailKegiatan({
 
               {/* Form Tambah Catatan */}
               {canEdit && (
-                <div className="flex gap-2">
-                  <textarea
-                    className="textarea textarea-bordered text-sm flex-1 text-gray-800 bg-white"
-                    rows="2"
-                    placeholder={`Tambah catatan ${section.label}...`}
-                    value={formTambah[section.id] || ""}
-                    onChange={(e) =>
-                      setFormTambah({
-                        ...formTambah,
-                        [section.id]: e.target.value,
-                      })
-                    }
-                  />
+                <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+                  <div className="flex-1 min-w-0">
+                    <FieldItemSection
+                      tipe={sectionTipe}
+                      nilai={formTambah[section.id] || draftItemKosong()}
+                      onChange={(nilai) =>
+                        setFormTambah({
+                          ...formTambah,
+                          [section.id]: nilai,
+                        })
+                      }
+                    />
+                  </div>
                   <button
-                    className="btn btn-primary btn-sm self-end"
-                    onClick={() => handleTambahCatatan(section.id)}
-                    disabled={!formTambah[section.id]?.trim()}
+                    className="btn btn-primary btn-sm sm:self-end"
+                    onClick={() => handleTambahCatatan(section)}
+                    disabled={!itemCukup(sectionTipe, formTambah[section.id] || {})}
                     title="Tambah catatan"
                   >
                     <Plus size={16} />
@@ -1337,11 +1582,12 @@ export default function DetailKegiatan({
 
               <p className="text-xs text-gray-500 mb-3">
                 Section dipakai di semua kegiatan brand ini. Mau rename? Ganti
-                labelnya. Mau nambah tahap baru? Tambah di bawah.
+                labelnya. Mau nambah tahap baru? Tambah di bawah. Urutan bisa
+                diatur dengan panah.
               </p>
 
               <div className="space-y-2">
-                {draftSections.map((s) => (
+                {draftSections.map((s, i) => (
                   <div
                     key={s.id}
                     className="bg-gray-50 border border-gray-200 rounded p-2 space-y-1"
@@ -1357,6 +1603,22 @@ export default function DetailKegiatan({
                         }
                       />
                       <button
+                        className="btn btn-ghost btn-sm px-2 text-stone-400 hover:text-stone-800"
+                        onClick={() => pindahDraftSection(s.id, -1)}
+                        disabled={i === 0}
+                        title="Naikkan urutan"
+                      >
+                        <ArrowUp size={14} />
+                      </button>
+                      <button
+                        className="btn btn-ghost btn-sm px-2 text-stone-400 hover:text-stone-800"
+                        onClick={() => pindahDraftSection(s.id, 1)}
+                        disabled={i === draftSections.length - 1}
+                        title="Turunkan urutan"
+                      >
+                        <ArrowDown size={14} />
+                      </button>
+                      <button
                         className="btn btn-ghost btn-sm text-stone-400 hover:text-error"
                         onClick={() => hapusDraftSection(s.id)}
                         title="Hapus section"
@@ -1364,15 +1626,31 @@ export default function DetailKegiatan({
                         <Trash2 size={14} />
                       </button>
                     </div>
-                    <input
-                      type="text"
-                      className="input input-bordered input-sm w-full text-gray-800 bg-white"
-                      placeholder="Deskripsi singkat (biar nggak lupa fungsinya)"
-                      value={s.deskripsi || ""}
-                      onChange={(e) =>
-                        ubahDraftSection(s.id, "deskripsi", e.target.value)
-                      }
-                    />
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        className="input input-bordered input-sm flex-1 text-gray-800 bg-white"
+                        placeholder="Deskripsi singkat (biar nggak lupa fungsinya)"
+                        value={s.deskripsi || ""}
+                        onChange={(e) =>
+                          ubahDraftSection(s.id, "deskripsi", e.target.value)
+                        }
+                      />
+                      <select
+                        className="select select-bordered select-sm text-gray-800 bg-white sm:w-32"
+                        value={normalisasiTipeSection(s.tipe)}
+                        onChange={(e) =>
+                          ubahDraftSection(s.id, "tipe", e.target.value)
+                        }
+                        title="Tipe isi section"
+                      >
+                        {TIPE_SECTION.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 ))}
               </div>

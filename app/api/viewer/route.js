@@ -55,13 +55,25 @@ function ringkasCatatan(daftar) {
   if (!Array.isArray(daftar)) return [];
   return daftar
     .filter(Boolean)
-    .map((cat) => ({
-      id: teks(cat.id, 160),
-      teks: teks(cat.teks, 50000),
-      createdAt: teks(cat.createdAt, 40),
-      updatedAt: teks(cat.updatedAt, 40),
-    }))
-    .filter((cat) => cat.teks);
+    .map((cat) => {
+      const item = {
+        id: teks(cat.id, 160),
+        teks: teks(cat.teks, 50000),
+        url: teks(cat.url, 2000),
+        tanggal: teks(cat.tanggal, 40),
+        selesai: Boolean(cat.selesai),
+        createdAt: teks(cat.createdAt, 40),
+        updatedAt: teks(cat.updatedAt, 40),
+      };
+      if (Array.isArray(cat.baris)) {
+        item.baris = cat.baris
+          .filter(Array.isArray)
+          .slice(0, 80)
+          .map((b) => b.slice(0, 30).map((sel) => teks(sel, 500)));
+      }
+      return item;
+    })
+    .filter((cat) => cat.teks || cat.url || cat.tanggal || (cat.baris && cat.baris.length > 0));
 }
 
 function ringkasSections(sections) {
@@ -159,6 +171,11 @@ function ringkasSectionsMeta(daftar) {
       id: teks(item.id, 160),
       label: teks(item.label || item.nama, 500),
       deskripsi: teks(item.deskripsi, 1000),
+      tipe: teks(item.tipe, 20) || "teks",
+      contoh: (Array.isArray(item.contoh) ? item.contoh : [])
+        .filter((c) => typeof c === "string" && c.trim())
+        .slice(0, 20)
+        .map((c) => teks(c, 500)),
     }))
     .filter((item) => item.id && item.label);
 }

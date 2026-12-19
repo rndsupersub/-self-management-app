@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  PERAN_PENGGUNA,
+  bagianTemplatePeranKurang,
+  lengkapiSectionDariTemplate,
+  templatePekerjaanPeran,
+} from "../lib/peranPengguna.js";
+import {
+  normalisasiTipeSection,
+  parseAlur,
+  parseTabel,
+  teksTabel,
+  itemCukup,
+  itemDariDraft,
+} from "../lib/sectionData.js";
+
+const tipeValid = new Set(["teks", "daftar", "file", "gambar", "tabel", "kalender", "diagram"]);
+
+test("setiap peran punya template section yang berisi", () => {
+  for (const peran of PERAN_PENGGUNA) {
+    const { sections, sumberList } = templatePekerjaanPeran(peran.id);
+    assert.ok(sections.length > 0, `${peran.id} harus punya section`);
+    assert.ok(sumberList.length > 0, `${peran.id} harus punya sumber`);
+    for (const s of sections) {
+      assert.ok(s.id && s.label, `${peran.id}: section harus punya id dan label`);
+      assert.ok(tipeValid.has(s.tipe), `${peran.id}: tipe section tidak valid`);
+    }
+    for (const s of sumberList) {
+      assert.ok(s.id && s.label, `${peran.id}: sumber harus punya id dan label`);
+      assert.equal("tipe" in s, false, `${peran.id}: sumber tidak boleh punya tipe section`);
+    }
+    if (!["profesional", "lainnya"].includes(peran.id)) {
+      assert.ok(sections.every((s) => Array.isArray(s.contoh) && s.contoh.length > 0), `${peran.id}: contoh belum ada`);
+      assert.ok(sections.some((s) => s.tipe !== "teks"), `${peran.id}: belum ada tipe section lanjutan`);
+    }
+  }
+});
+
+test("peran Lainnya menggabungkan section dan sumber tanpa duplikat", () => {
+  const { sections, sumberList } = templatePekerjaanPeran("lainnya", ["teknisi", "k3", "profesional"]);
+  const idSection = sections.map((s) => s.id);
+  assert.equal(new Set(idSection).size, idSection.length);
+  assert.ok(idSection.includes("absensi"));
+  assert.ok(idSection.includes("apd"));
+  assert.ok(idSection.includes("analisis"));
+  const idSumber = sumberList.map((s) => s.id);
+  assert.equal(new Set(idSumber).size, idSumber.length);
+  assert.ok(idSumber.includes("bos"));
+  assert.ok(idSumber.includes("atasan"));
+});
+
+test("template per peran mengembalikan salinan baru", () => {
+  const a = templatePekerjaanPeran("teknisi");
+  a.sections[0].label = "Diubah";
+  a.sumberList[0].label = "Diubah";
+  const b = templatePekerjaanPeran("teknisi");
+  assert.notEqual(b.sections[0].label, "Diubah");
+  assert.notEqual(b.sumberList[0].label, "Diubah");
+});
+
+test("kekurangan template peran hanya menandai bagian yang kosong", () => {
+  assert.deepEqual(bagianTemplatePeranKurang({}), { sections: true, sumberList: true });
+  assert.deepEqual(
+    bagianTemplatePeranKurang({ sections: [{ id: "a", label: "A" }], sumberList: [] }),
+    { sections: false, sumberList: true }
+  );
+  assert.deepEqual(
+    bagianTemplatePeranKurang({ sections: [{ id: "a", label: "A" }], sumberList: [{ id: "s", label: "S" }] }),
+    { sections: false, sumberList: false }
+  );
+});
+
+test("section lama dilengkapi tipe dan contoh tanpa menimpa buatan pengguna", () => {
+  const lama = [
+    { id: "absensi", label: "Absen saya", deskripsi: "Custom" },
+    { id: "custom_saya", label: "Section saya", deskripsi: "Tetap" },
+  ];
+  const hasil = lengkapiSectionDariTemplate(lama, "teknisi");
+  assert.ok(Array.isArray(hasil));
+  assert.equal(hasil[0].label, "Absen saya");
+  assert.equal(hasil[0].deskripsi, "Custom");
+  assert.equal(hasil[0].tipe, "daftar");
+  assert.ok(hasil[0].contoh.length > 0);
+  assert.equal(hasil[1].tipe, undefined);
+  assert.equal(hasil[1].label, "Section saya");
+  assert.equal(lengkapiSectionDariTemplate(hasil, "teknisi"), null);
+});
+
+test("tipe section lama tanpa tipe dianggap teks", () => {
+  assert.equal(normalisasiTipeSection(undefined), "teks");
+  assert.equal(normalisasiTipeSection("tabel"), "tabel");
+  assert.equal(normalisasiTipeSection("ngawur"), "teks");
+});
+
+test("tabel dan diagram diproses dengan benar", () => {
+  assert.deepEqual(parseTabel("Nama | Harga\nOli | 120000"), [
+    ["Nama", "Harga"],
+    ["Oli", "120000"],
+  ]);
+  assert.equal(teksTabel([["Nama", "Harga"], ["Oli", "120000"]]), "Nama | Harga\nOli | 120000");
+  assert.deepEqual(parseAlur("Riset -> Produksi → Uji"), [["Riset", "Produksi", "Uji"]]);
+});
+
+test("validasi dan bentuk item mengikuti tipe section", () => {
+  assert.equal(itemCukup("teks", { teks: "catatan" }), true);
+  assert.equal(itemCukup("teks", { teks: "   " }), false);
+  assert.equal(itemCukup("gambar", { url: "https://contoh.test/a.png" }), true);
+  assert.equal(itemCukup("gambar", { url: "" }), false);
+  assert.equal(itemCukup("kalender", { teks: "Rapat", tanggal: "2026-12-20" }), true);
+  assert.equal(itemCukup("tabel", { barisTeks: "A | B" }), true);
+  assert.equal(itemCukup("diagram", { teks: "A -> B" }), true);
+  assert.deepEqual(itemDariDraft("daftar", { teks: "Cek stok" }), { teks: "Cek stok", selesai: false });
+  assert.deepEqual(itemDariDraft("tabel", { barisTeks: "A | B" }), { baris: [["A", "B"]] });
+});
