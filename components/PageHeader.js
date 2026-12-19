@@ -25,7 +25,7 @@ export default function PageHeader({
         ) : null}
         <div className="min-w-0">
           <h1
-            className="truncate text-2xl font-semibold leading-tight tracking-[-0.035em] text-stone-900 md:text-[30px]"
+            className="break-words text-2xl font-semibold leading-tight tracking-[-0.035em] text-stone-900 md:text-[30px]"
             title={typeof title === "string" ? title : undefined}
           >
             {title}
@@ -36,7 +36,7 @@ export default function PageHeader({
         </div>
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">{actions}</div>
       ) : null}
     </div>
   );

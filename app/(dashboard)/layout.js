@@ -146,10 +146,10 @@ export default function DashboardLayout({ children }) {
         className="sticky top-0 z-30 border-b border-stone-200/70 bg-[#f5f4f0]/90 backdrop-blur-md"
         data-html2canvas-ignore="true"
       >
-        <div className="flex h-14 items-center gap-2 px-3 md:px-6">
+        <div className="flex h-14 items-center gap-1 px-2 sm:gap-2 sm:px-3 md:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-stone-600 transition hover:bg-stone-200/50 md:hidden"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-600 transition hover:bg-stone-200/50 sm:h-9 sm:w-9 md:hidden"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Buka menu"
             >
@@ -158,13 +158,13 @@ export default function DashboardLayout({ children }) {
 
             <button
               onClick={() => router.push("/dashboard")}
-              className="truncate text-[15px] font-semibold tracking-[-0.02em] text-stone-900"
+              className="truncate text-sm font-semibold tracking-[-0.02em] text-stone-900 sm:text-[15px]"
             >
               Self Management
             </button>
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1">
+          <div className="flex min-w-0 shrink-0 items-center justify-end gap-0 sm:gap-1">
             <MenuManager
               menus={menus}
               activities={activities}
@@ -183,7 +183,7 @@ export default function DashboardLayout({ children }) {
             <span className="hidden px-2 text-xs text-stone-400 xl:inline">{today}</span>
 
             <button
-              className="grid h-9 w-9 place-items-center rounded-lg text-stone-500 transition hover:bg-stone-200/50 hover:text-stone-900"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-500 transition hover:bg-stone-200/50 hover:text-stone-900 sm:h-9 sm:w-9"
               onClick={handleLogout}
               title="Logout"
               aria-label="Logout"
@@ -203,7 +203,7 @@ export default function DashboardLayout({ children }) {
           onClick={() => setMobileSidebarOpen(false)}
         />
         <div
-          className={`fixed inset-y-0 left-0 z-50 w-72 transform bg-[#f5f4f0] shadow-2xl transition-transform duration-300 ease-out md:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 w-[84vw] max-w-72 transform bg-[#f5f4f0] shadow-2xl transition-transform duration-300 ease-out md:hidden ${
             mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -229,7 +229,7 @@ export default function DashboardLayout({ children }) {
           />
         </div>
 
-        <main id="export-area" className="min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 md:px-10 md:py-9">
+        <main id="export-area" className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:px-6 sm:py-6 md:px-10 md:py-9">
           {children}
         </main>
       </div>

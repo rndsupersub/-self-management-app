@@ -272,8 +272,8 @@ export default function Schedule({
   return (
     <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-sm">
       {/* HEADER */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-4 py-4 md:px-5">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-3 py-3 sm:gap-3 sm:px-4 sm:py-4 md:px-5">
+        <div className="flex w-full items-center justify-between gap-1 sm:w-auto sm:justify-start sm:gap-2">
           <button
             type="button"
             className="grid h-9 w-9 place-items-center rounded-xl text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
@@ -283,7 +283,7 @@ export default function Schedule({
             <ChevronLeft size={18} />
           </button>
 
-          <div className="min-w-[190px] text-center">
+          <div className="min-w-0 flex-1 text-center sm:min-w-[190px] sm:flex-none">
             <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-stone-800">
               <Calendar size={15} className="text-stone-500" />
               {formatTanggal(tanggalAktif)}
@@ -304,10 +304,10 @@ export default function Schedule({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2">
           <input
             type="date"
-            className="h-9 rounded-xl border border-stone-200 bg-white px-3 text-xs text-stone-700 outline-none transition focus:border-stone-400 focus:ring-2 focus:ring-stone-100"
+            className="h-9 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-2 text-xs text-stone-700 outline-none transition focus:border-stone-400 focus:ring-2 focus:ring-stone-100 sm:flex-none sm:px-3"
             value={tanggalAktif}
             onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
             aria-label="Pilih tanggal"
@@ -372,12 +372,12 @@ export default function Schedule({
               return (
                 <div
                   key={act._kunci || act.id || index}
-                  className={`group flex gap-3 rounded-xl px-2 py-2.5 transition ${
+                  className={`group flex gap-2 rounded-xl px-1.5 py-2.5 transition sm:gap-3 sm:px-2 ${
                     sedangBerlangsung ? "bg-stone-100/70" : "hover:bg-stone-100"
                   }`}
                 >
                   {/* JAM */}
-                  <div className="w-12 shrink-0 pt-0.5 text-right">
+                  <div className="w-10 shrink-0 pt-0.5 text-right sm:w-12">
                     <p className="text-[12px] font-semibold tabular-nums text-stone-700">
                       {mulai || "—"}
                     </p>
@@ -407,7 +407,7 @@ export default function Schedule({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p
-                          className={`truncate text-sm font-semibold ${
+                          className={`break-words text-sm font-semibold sm:truncate ${
                             isSelesai
                               ? "text-stone-400 line-through"
                               : "text-stone-800"
@@ -440,7 +440,7 @@ export default function Schedule({
                     </div>
 
                     <div
-                      className="flex items-center gap-1"
+                      className="flex flex-wrap items-center gap-1"
                       data-html2canvas-ignore="true"
                     >
                       {act._dipindah && onUpdateJadwalOverride && (

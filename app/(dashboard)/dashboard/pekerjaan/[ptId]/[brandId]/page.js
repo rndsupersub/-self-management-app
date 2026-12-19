@@ -16,6 +16,7 @@ import BukuProyek from "@/components/BukuProyek";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
 import ImporData from "@/components/ImporData";
+import { gabungVendorImpor } from "@/lib/imporData";
 import { buatTemplateDariBrand, simpanTemplate } from "@/lib/templateProyek";
 import useAksesPekerjaan from "@/lib/useAksesPekerjaan";
 import { ambilDataPekerjaan, simpanDataPekerjaan } from "@/lib/pekerjaanAkses";
@@ -228,7 +229,7 @@ export default function BrandPage() {
     if (!items || items.length === 0) return;
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => {
       if (b.id !== brandId) return b;
-      if (jenis === "vendor") return { ...b, vendorList: [...(b.vendorList || []), ...items] };
+      if (jenis === "vendor") return { ...b, vendorList: gabungVendorImpor(b.vendorList || [], items) };
       return { ...b, kegiatan: [...(b.kegiatan || []), ...items] };
     }) } : p);
     await simpanKeFirestore(updated);

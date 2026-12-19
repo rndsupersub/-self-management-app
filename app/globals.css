@@ -574,6 +574,84 @@ select.select:disabled {
   .overflow-x-auto {
     -webkit-overflow-scrolling: touch;
   }
+
+  /* ===== Perbaikan tampilan HP menyeluruh ===== */
+  .halaman {
+    max-width: 100%;
+  }
+
+  /* Anak flex/grid tidak boleh mendorong halaman melebar. */
+  .flex > *,
+  .grid > * {
+    min-width: 0;
+  }
+
+  img,
+  video,
+  canvas,
+  iframe {
+    max-width: 100%;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+  }
+
+  .card,
+  .card-body {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  /* Tombol panjang tidak memotong atau memaksa lebar. */
+  .btn {
+    white-space: normal;
+    max-width: 100%;
+  }
+
+  /* Header: tombol ikon lebih rapat supaya muat di layar kecil. */
+  header .btn {
+    min-height: 2rem;
+    height: 2rem;
+    padding-inline: 0.4rem;
+  }
+
+  header .btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Menu dan modal tidak melebar keluar layar. */
+  .dropdown-content,
+  .menu.bg-white {
+    max-width: calc(100vw - 1rem);
+  }
+
+  .modal-box {
+    width: calc(100vw - 1rem);
+    max-width: calc(100vw - 1rem);
+  }
+
+  /* Judul dan isi panjang turun baris, bukan terpotong aneh. */
+  .halaman h1,
+  .halaman h2,
+  .halaman h3,
+  .halaman p,
+  .halaman li,
+  .halaman td,
+  .halaman th {
+    overflow-wrap: anywhere;
+  }
+
+  .join {
+    max-width: 100%;
+  }
+
+  .tabs-boxed {
+    max-width: 100%;
+  }
 }
 
 /* ===== Arah visual: editorial calm =====

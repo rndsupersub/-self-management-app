@@ -17,7 +17,7 @@ export default function RingkasanKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2"><Wallet size={20} className="text-primary"/> Ringkasan Keuangan</h2>
         <button className="btn btn-ghost btn-xs text-gray-600" onClick={onClickDetail}>Lihat Detail →</button>
       </div>
@@ -66,7 +66,7 @@ export default function RingkasanKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
                 const { persen, saldo, target } = hitungProgressGoal(goal, dompetList, keuanganTransaksi);
                 return (
                   <div key={goal.id}>
-                    <div className="flex justify-between text-xs mb-1"><span className="font-medium text-gray-700">{goal.nama}</span><span className="text-gray-500">{formatRupiah(saldo)} / {formatRupiah(target)} ({persen}%)</span></div>
+                    <div className="mb-1 flex flex-col gap-0.5 text-xs sm:flex-row sm:justify-between sm:gap-3"><span className="break-words font-medium text-gray-700">{goal.nama}</span><span className="shrink-0 break-words text-gray-500">{formatRupiah(saldo)} / {formatRupiah(target)} ({persen}%)</span></div>
                     <progress className="progress w-full h-2 progress-warning" value={persen} max="100" />
                   </div>
                 );

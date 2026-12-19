@@ -199,9 +199,9 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
   );
 
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 text-sm font-bold text-gray-800">
             <Briefcase size={16} /> Fokus Jadwal Proyek
           </h2>
@@ -209,7 +209,7 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
             {keterangan} · {totalAktif} kegiatan aktif · {kelompok.selesai.length} selesai 7 hari terakhir
           </p>
         </div>
-        <div className="flex gap-2" data-html2canvas-ignore="true">
+        <div className="flex shrink-0 flex-wrap gap-1 sm:gap-2" data-html2canvas-ignore="true">
           <button className="btn btn-xs btn-ghost text-gray-600" onClick={() => router.push("/dashboard/pekerjaan")}>
             Pekerjaan
           </button>
@@ -284,8 +284,8 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
                           onClick={() => router.push(baris.keg.href)}
                           title={`${baris.keg.judul} — ${baris.keg.lokasi}`}
                         >
-                          <span className="block truncate font-semibold">{baris.keg.judul || "Tanpa nama"}</span>
-                          <span className="block truncate opacity-80">
+                          <span className="block break-words font-semibold sm:truncate">{baris.keg.judul || "Tanpa nama"}</span>
+                          <span className="block break-words opacity-80 sm:truncate">
                             {!pisahBrand ? `${baris.keg.lokasi} · ` : ""}
                             {tglPendek(baris.keg.tanggalMulai || baris.keg.tanggal)}–
                             {tglPendek(baris.keg.tanggalSelesai || baris.keg.tanggal)}
