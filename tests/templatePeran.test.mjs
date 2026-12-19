@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   PERAN_PENGGUNA,
   bagianTemplatePeranKurang,
+  gantiTemplateRndLama,
   lengkapiSectionDariTemplate,
   templatePekerjaanPeran,
 } from "../lib/peranPengguna.js";
@@ -69,6 +70,32 @@ test("kekurangan template peran hanya menandai bagian yang kosong", () => {
     bagianTemplatePeranKurang({ sections: [{ id: "a", label: "A" }], sumberList: [{ id: "s", label: "S" }] }),
     { sections: false, sumberList: false }
   );
+});
+
+test("akun peran lain yang masih memakai template R&D lama diganti template perannya", () => {
+  const dataLama = {
+    peran: "teknisi",
+    sections: [
+      { id: "analisis", label: "Analisis", deskripsi: "Riset pasar, kompetitor, harga, dan spesifikasi produk.", tipe: "teks" },
+      { id: "desain", label: "Desain", deskripsi: "Brief, revisi, file desain, kemasan, dan mockup.", tipe: "teks" },
+      { id: "vendor", label: "Vendor", deskripsi: "Kontak vendor, MOQ, harga, sample, dan nego.", tipe: "teks" },
+      { id: "lainnya", label: "Lainnya", deskripsi: "Rapat, arahan bos, dan catatan di luar 3 tahap di atas.", tipe: "teks" },
+    ],
+    sumberList: [
+      { id: "bos", label: "Bos" }, { id: "gua", label: "Gua" }, { id: "marketing", label: "Marketing" },
+      { id: "supervisor", label: "Supervisor" }, { id: "vendor", label: "Vendor" }, { id: "tim", label: "Tim" },
+      { id: "lainnya", label: "Lainnya" },
+    ],
+  };
+  assert.deepEqual(gantiTemplateRndLama(dataLama), { sections: true, sumberList: true });
+  // R&D tidak diganti.
+  assert.deepEqual(gantiTemplateRndLama({ ...dataLama, peran: "profesional" }), { sections: false, sumberList: false });
+  // Section yang sudah diubah pengguna tidak diganti.
+  const dataCustom = {
+    ...dataLama,
+    sections: dataLama.sections.map((s) => (s.id === "analisis" ? { ...s, label: "Analisis saya" } : s)),
+  };
+  assert.deepEqual(gantiTemplateRndLama(dataCustom), { sections: false, sumberList: true });
 });
 
 test("section lama dilengkapi tipe dan contoh tanpa menimpa buatan pengguna", () => {

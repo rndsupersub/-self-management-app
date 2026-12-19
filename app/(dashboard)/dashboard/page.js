@@ -17,7 +17,7 @@ import { DEFAULT_JADWAL, DEFAULT_JADWAL_BARU, JADWAL_VERSI, normalisasiJadwal } 
 import { getJadwalHarian, namaHari } from "@/lib/jadwalHarian";
 import { DEFAULT_DOMPET, DEFAULT_DOMPET_BARU, DEFAULT_GOALS, DEFAULT_GOALS_BARU, DEFAULT_KATEGORI, DEFAULT_KATEGORI_BARU, DEFAULT_SETTING, DEFAULT_SUMBER_PEMASUKAN, DEFAULT_SUMBER_PEMASUKAN_BARU, KEUANGAN_VERSI, lengkapiDompetGoals } from "@/lib/keuanganData";
 import { adalahPemilik, isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
-import { bagianTemplatePeranKurang, inferMenusManual, lengkapiSectionDariTemplate, templatePekerjaanPeran } from "@/lib/peranPengguna";
+import { bagianTemplatePeranKurang, gantiTemplateRndLama, inferMenusManual, lengkapiSectionDariTemplate, templatePekerjaanPeran } from "@/lib/peranPengguna";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
 import { migrasiStatusVendorPekerjaan, migrasiStatusVendorBisnis } from "@/lib/vendorData";
 import { DEFAULT_PT, DEFAULT_PT_BARU, bersihkanTemplatePemilikPekerjaan } from "@/lib/pekerjaanData";
@@ -263,17 +263,20 @@ export default function Dashboard() {
         bisnisBrands: bisnisSekarang,
       };
       const kurangTemplate = bagianTemplatePeranKurang(data);
-      const sectionsLengkap = !kurangTemplate.sections
+      const gantiTemplate = gantiTemplateRndLama(data);
+      const pakaiTemplateSections = kurangTemplate.sections || gantiTemplate.sections;
+      const pakaiTemplateSumber = kurangTemplate.sumberList || gantiTemplate.sumberList;
+      const sectionsLengkap = !pakaiTemplateSections
         ? lengkapiSectionDariTemplate(data.sections, data.peran, data.peranTambahan)
         : null;
       const perluTemplatePeran =
         Boolean(data.peran) &&
-        (kurangTemplate.sections || kurangTemplate.sumberList || Boolean(sectionsLengkap));
+        (pakaiTemplateSections || pakaiTemplateSumber || Boolean(sectionsLengkap));
       if (perluTemplatePeran) {
         const template = templatePekerjaanPeran(data.peran, data.peranTambahan);
-        if (kurangTemplate.sections) dataMigrasi.sections = template.sections;
+        if (pakaiTemplateSections) dataMigrasi.sections = template.sections;
         else if (sectionsLengkap) dataMigrasi.sections = sectionsLengkap;
-        if (kurangTemplate.sumberList) dataMigrasi.sumberList = template.sumberList;
+        if (pakaiTemplateSumber) dataMigrasi.sumberList = template.sumberList;
       }
       setUserData({ ...dataMigrasi, _uid: user.uid });
 
@@ -303,8 +306,8 @@ export default function Dashboard() {
       }
       if (perluTemplatePeran) {
         const updates = {};
-        if (kurangTemplate.sections || sectionsLengkap) updates.sections = dataMigrasi.sections;
-        if (kurangTemplate.sumberList) updates.sumberList = dataMigrasi.sumberList;
+        if (pakaiTemplateSections || sectionsLengkap) updates.sections = dataMigrasi.sections;
+        if (pakaiTemplateSumber) updates.sumberList = dataMigrasi.sumberList;
         await setDoc(docRef, updates, { merge: true });
       }
 
