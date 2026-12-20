@@ -68,7 +68,6 @@ export default function BrandPage() {
   // effect yang setState tiap brand berubah).
   const [editNamaDraft, setEditNamaDraft] = useState(null);
   const [confirmHapusBrand, setConfirmHapusBrand] = useState(false);
-  const [activeTab, setActiveTab] = useState("kalender");
   const [selectedVendorId, setSelectedVendorId] = useState(null);
   // Undo di web: simpan data sebelum perubahan, tampilkan tombol urungkan.
   const [undoInfo, setUndoInfo] = useState(null);
@@ -87,6 +86,7 @@ export default function BrandPage() {
   const ptId = params.ptId;
   const brandId = params.brandId;
   const ownerParam = searchParams.get("owner");
+  const tabParam = searchParams.get("tab") || "";
   const ownerUid = ownerParam || user?.uid;
   const akses = useAksesPekerjaan(user, ownerUid, ptId);
   const ownerQuery = ownerParam ? `?owner=${ownerParam}` : "";
@@ -404,8 +404,16 @@ export default function BrandPage() {
   const pemilikData = adalahPemilik(ownerUid);
   const statusTab = statusTabBrand({ peran, pemilik: pemilikData, tabConfig: brand.tabConfig });
   const daftarTab = statusTab.aktif;
-  const tabSekarang = daftarTab.some((t) => t.id === activeTab) ? activeTab : (daftarTab[0]?.id || "kalender");
+  // Tab aktif dibaca dari ?tab=... di URL, jadi Refresh dan tombol Back tetap di tab yang sama.
+  const tabDiminta = tabParam || "kalender";
+  const tabSekarang = daftarTab.some((t) => t.id === tabDiminta) ? tabDiminta : (daftarTab[0]?.id || "kalender");
   const definisiTab = daftarTab.find((t) => t.id === tabSekarang) || null;
+  const gantiTab = (tabId, vendorId = null) => {
+    setSelectedVendorId(vendorId);
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("tab", tabId);
+    router.push(`/dashboard/pekerjaan/${ptId}/${brandId}?${next.toString()}`, { scroll: false });
+  };
   const jumlahTab = (id) => {
     if (id === "vendor") return ` (${vendorList.length})`;
     if (id === "ide") return ` (${(brand.dumpIdeas || []).length})`;
@@ -545,7 +553,7 @@ export default function BrandPage() {
                 key={tab.id}
                 type="button"
                 className={`tab max-w-full shrink-0 whitespace-normal text-left ${aktif ? "tab-active bg-stone-800 font-semibold text-white" : "text-gray-600"}`}
-                onClick={() => { setActiveTab(tab.id); setSelectedVendorId(null); }}
+                onClick={() => gantiTab(tab.id)}
               >
                 <Ikon size={16} className="mr-2" /> {tab.label}{jumlahTab(tab.id)}
               </button>
@@ -578,7 +586,7 @@ export default function BrandPage() {
             onToggleStatusKegiatan={handleToggleStatusKegiatan}
             onGeserKegiatan={handleGeserKegiatan}
             vendorList={vendorList}
-            onBukaVendor={(id) => { setActiveTab("vendor"); setSelectedVendorId(id); }}
+            onBukaVendor={(id) => gantiTab("vendor", id)}
             prioritasList={prioritasList} 
             sumberList={sumberList} 
             kategoriList={kategoriPekerjaanList} 
