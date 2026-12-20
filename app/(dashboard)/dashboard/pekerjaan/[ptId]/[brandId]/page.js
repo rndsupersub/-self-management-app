@@ -536,7 +536,7 @@ export default function BrandPage() {
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2" data-html2canvas-ignore="true">
-        <div className="tabs tabs-boxed w-fit max-w-full flex-nowrap overflow-x-auto border border-gray-200 bg-white p-1 shadow">
+        <div className="tabs tabs-boxed w-full max-w-full flex-wrap border border-gray-200 bg-white p-1 shadow">
           {daftarTab.map((tab) => {
             const Ikon = IKON_TAB[tab.ikon] || List;
             const aktif = tabSekarang === tab.id;
@@ -544,7 +544,7 @@ export default function BrandPage() {
               <button
                 key={tab.id}
                 type="button"
-                className={`tab shrink-0 ${aktif ? "tab-active bg-stone-800 font-semibold text-white" : "text-gray-600"}`}
+                className={`tab max-w-full shrink-0 whitespace-normal text-left ${aktif ? "tab-active bg-stone-800 font-semibold text-white" : "text-gray-600"}`}
                 onClick={() => { setActiveTab(tab.id); setSelectedVendorId(null); }}
               >
                 <Ikon size={16} className="mr-2" /> {tab.label}{jumlahTab(tab.id)}

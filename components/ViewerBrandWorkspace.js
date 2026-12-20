@@ -175,14 +175,14 @@ export default function ViewerBrandWorkspace({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="tabs tabs-boxed w-fit max-w-full overflow-x-auto border border-stone-200 bg-white p-1 shadow-sm">
+        <div className="tabs tabs-boxed w-full max-w-full flex-wrap border border-stone-200 bg-white p-1 shadow-sm">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
               <button
                 key={tab.id}
                 type="button"
-                className={`tab whitespace-nowrap ${activeTab === tab.id ? "tab-active bg-stone-800 text-white" : "text-stone-600"}`}
+                className={`tab max-w-full shrink-0 whitespace-normal text-left ${activeTab === tab.id ? "tab-active bg-stone-800 text-white" : "text-stone-600"}`}
                 onClick={() => {
                   setActiveTab(tab.id);
                   setSelectedVendorId(null);

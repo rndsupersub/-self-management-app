@@ -185,7 +185,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
                 </button>
               </div>
             </div>
-            <div className="tabs tabs-boxed bg-base-200 p-1 max-w-full overflow-x-auto flex-nowrap">
+            <div className="tabs tabs-boxed bg-base-200 p-1 max-w-full flex-wrap">
               {MODE_PERIODE_DASHBOARD.map((m) => (
                 <button
                   key={m.kunci}

@@ -561,7 +561,7 @@ export default function SettingKeuangan({
           </h3>
 
           {/* TAB JENIS KATEGORI */}
-          <div className="tabs tabs-boxed bg-gray-50 border border-gray-200 p-1 max-w-full overflow-x-auto flex-nowrap mb-3">
+          <div className="tabs tabs-boxed bg-gray-50 border border-gray-200 p-1 max-w-full flex-wrap mb-3">
             {JENIS_LIST.map((j) => (
               <button
                 key={j.id}

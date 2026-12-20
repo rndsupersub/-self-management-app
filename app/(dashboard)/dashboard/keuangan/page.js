@@ -303,7 +303,7 @@ export default function KeuanganPage() {
         }
       />
 
-      <div className="tabs tabs-boxed bg-white border border-stone-200 mb-4 p-1 w-full sm:w-fit flex-nowrap overflow-x-auto" data-html2canvas-ignore="true">
+      <div className="tabs tabs-boxed bg-white border border-stone-200 mb-4 p-1 w-full sm:w-fit flex-wrap" data-html2canvas-ignore="true">
         <button className={`tab whitespace-nowrap ${activeTab === "dashboard" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("dashboard")}><BarChart3 size={14} className="mr-1"/> Dashboard</button>
         <button className={`tab whitespace-nowrap ${activeTab === "transaksi" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("transaksi")}><Pencil size={14} className="mr-1"/> Input Transaksi</button>
         <button className={`tab whitespace-nowrap ${activeTab === "dompet" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("dompet")}><Wallet size={14} className="mr-1"/> Kelola Dompet</button>

@@ -508,20 +508,19 @@ select.select:disabled {
 
 /* ===== Seluler ===== */
 
-/* Tab dan breadcrumb panjang digeser, bukan memaksa halaman melebar. */
+/* Tab panjang turun ke baris berikutnya supaya semua tab tetap terlihat.
+   Tidak ada tab yang terpotong di sisi kanan atau tersembunyi. */
 .tabs {
-  scrollbar-width: none;
-}
-.tabs::-webkit-scrollbar {
-  display: none;
+  flex-wrap: wrap;
+  height: auto;
+  max-width: 100%;
+  row-gap: 0.25rem;
+  overflow-x: visible;
+  overflow-y: visible;
+  white-space: normal;
 }
 
 @media (max-width: 767px) {
-  .tabs {
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
 
   .breadcrumbs {
     max-width: 100%;
