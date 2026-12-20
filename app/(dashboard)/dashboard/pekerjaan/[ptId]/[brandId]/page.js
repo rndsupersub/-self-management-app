@@ -358,6 +358,14 @@ export default function BrandPage() {
     await simpanKeFirestore(updated);
   };
 
+  // Simpan beberapa tab sekaligus (mis. catat pembayaran tagihan + baris Arus Kas).
+  const handleUpdateBeberapaTabData = async (patch) => {
+    if (!akses.canEdit) return;
+    if (!patch || typeof patch !== "object") return;
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, tabData: { ...(b.tabData || {}), ...patch } } : b) } : p);
+    await simpanKeFirestore(updated);
+  };
+
   const handleUpdateBukuList = async (newBuku) => {
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, bukuList: newBuku } : b) } : p);
     await simpanKeFirestore(updated);
@@ -393,7 +401,8 @@ export default function BrandPage() {
   const vendorList = brand.vendorList || [];
   const selectedVendor = selectedVendorId ? vendorList.find((v) => v.id === selectedVendorId) : null;
   // Susunan tab mengikuti peran + aturan "Atur Tab" yang tersimpan di brand.
-  const statusTab = statusTabBrand({ peran, pemilik: adalahPemilik(user?.uid), tabConfig: brand.tabConfig });
+  const pemilikData = adalahPemilik(ownerUid);
+  const statusTab = statusTabBrand({ peran, pemilik: pemilikData, tabConfig: brand.tabConfig });
   const daftarTab = statusTab.aktif;
   const tabSekarang = daftarTab.some((t) => t.id === activeTab) ? activeTab : (daftarTab[0]?.id || "kalender");
   const definisiTab = daftarTab.find((t) => t.id === tabSekarang) || null;
@@ -546,7 +555,7 @@ export default function BrandPage() {
         {akses.owner && (
           <AturTab
             peran={peran}
-            pemilik={adalahPemilik(user?.uid)}
+            pemilik={pemilikData}
             tabConfig={brand.tabConfig}
             onSimpan={handleUpdateTabConfig}
             canEdit={akses.canEdit}
@@ -627,6 +636,8 @@ export default function BrandPage() {
               definisi={definisiTab}
               data={brand.tabData?.[tabSekarang] || []}
               onUpdate={(nilai) => handleUpdateTabData(tabSekarang, nilai)}
+              onUpdateBanyak={handleUpdateBeberapaTabData}
+              semuaData={brand.tabData || {}}
               canEdit={akses.canEdit}
             />
           ) : definisiTab.komponen === "catatan" ? (

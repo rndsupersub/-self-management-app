@@ -29,6 +29,11 @@ import {
   normalisasiPapan,
   parseCsvTabel,
   csvDariTabel,
+  hitungArusKas,
+  hitungSisaTagihan,
+  hitungSelisihRekonsiliasi,
+  hitungCapaian,
+  hitungTabDaftar,
 } from "../lib/tabPekerjaan.js";
 
 test("peran Wirausaha sudah hilang sampai ke akar", () => {
@@ -61,6 +66,11 @@ test("R&D tidak berubah, peran lain tidak dapat tab R&D secara bawaan", () => {
     "kalender", "vendor", "laporan", "evaluasi", "ide", "buku",
   ]);
   assert.deepEqual(defaultTabIds("", true), defaultTabIds("profesional"));
+  // Akun non-R&D tanpa peran tidak lagi jatuh ke susunan R&D.
+  assert.deepEqual(defaultTabIds(""), ["kalender", "evaluasi"]);
+  assert.deepEqual(defaultTabIds("", false), ["kalender", "evaluasi"]);
+  assert.deepEqual(defaultTabIds("teknisi", false), defaultTabIds("teknisi"));
+  assert.deepEqual(defaultTabIds(undefined, false), ["kalender", "evaluasi"]);
   for (const peran of PERAN_PENGGUNA.filter((p) => p.id !== "profesional")) {
     const ids = defaultTabIds(peran.id);
     assert.ok(ids.includes("kalender") && ids.includes("evaluasi"));
@@ -69,7 +79,7 @@ test("R&D tidak berubah, peran lain tidak dapat tab R&D secara bawaan", () => {
     }
   }
   assert.deepEqual(defaultTabIds("akuntansi"), [
-    "kalender", "arus-kas", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi",
+    "kalender", "arus-kas", "akun", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi",
   ]);
   assert.deepEqual(defaultTabIds("teknisi"), ["kalender", "kunjungan", "work-order", "material", "absensi", "evaluasi"]);
   assert.deepEqual(defaultTabIds("k3"), ["kalender", "insiden", "inspeksi", "checklist-apd", "sertifikat", "evaluasi"]);
@@ -99,6 +109,73 @@ test("peran lama yang tidak dikenal tidak mendapat tab R&D", () => {
   assert.deepEqual(defaultTabIds("wirausaha"), ["kalender", "evaluasi"]);
 });
 
+test("Arus Kas: saldo berjalan dan total masuk/keluar per bulan dihitung otomatis", () => {
+  const baris = [
+    { id: "a", nilai: { tanggal: "2026-12-05", jenis: "Keluar", jumlah: 200000 } },
+    { id: "b", nilai: { tanggal: "2026-12-01", jenis: "Masuk", jumlah: 500000 } },
+    { id: "c", nilai: { tanggal: "2027-01-02", jenis: "Masuk", jumlah: 100000 } },
+    { id: "d", nilai: { tanggal: "2027-01-03", jenis: "Keluar", jumlah: 50000 } },
+  ];
+  const h = hitungArusKas(baris);
+  assert.equal(h.masuk, 600000);
+  assert.equal(h.keluar, 250000);
+  assert.equal(h.saldo, 350000);
+  assert.equal(h.nilai.b.saldo, 500000);
+  assert.equal(h.nilai.a.saldo, 300000);
+  assert.equal(h.nilai.c.saldo, 400000);
+  assert.equal(h.nilai.d.saldo, 350000);
+  assert.deepEqual(h.bulanan, [
+    { bulan: "2026-12", masuk: 500000, keluar: 200000, penyesuaian: 0, selisih: 300000, saldoAkhir: 300000 },
+    { bulan: "2027-01", masuk: 100000, keluar: 50000, penyesuaian: 0, selisih: 50000, saldoAkhir: 350000 },
+  ]);
+  assert.equal(h.adaAkun, false);
+  assert.equal(hitungTabDaftar(TAB_REGISTRY["arus-kas"], baris).catatan.length, 1);
+  assert.equal(TAB_REGISTRY["arus-kas"].kolom.find((k) => k.id === "saldo").otomatis, true);
+  const ui = hitungTabDaftar(TAB_REGISTRY["arus-kas"], baris);
+  assert.equal(ui.kartu.length, 3);
+  assert.equal(ui.bulanan[0].label, "Des 2026");
+});
+
+test("Tagihan: sisa dihitung otomatis dari jumlah dikurangi sudah dibayar", () => {
+  const baris = [
+    { id: "a", nilai: { jenis: "Tagihan", jumlah: 1000000, dibayar: 400000 } },
+    { id: "b", nilai: { jenis: "Hutang", jumlah: 500000, dibayar: 700000 } },
+    { id: "c", nilai: { jenis: "Tagihan", jumlah: 300000 } },
+  ];
+  const h = hitungSisaTagihan(baris);
+  assert.equal(h.nilai.a.sisa, 600000);
+  assert.equal(h.nilai.b.sisa, 0);
+  assert.equal(h.nilai.c.sisa, 300000);
+  assert.equal(h.totalTagihan, 1300000);
+  assert.equal(h.totalHutang, 500000);
+  assert.equal(h.totalDibayar, 900000);
+  assert.equal(h.totalSisa, 900000);
+  assert.equal(TAB_REGISTRY.tagihan.kolom.find((k) => k.id === "sisa").otomatis, true);
+  const ui = hitungTabDaftar(TAB_REGISTRY.tagihan, baris);
+  assert.equal(ui.kartu.length, 4);
+});
+
+test("Capaian: persentase dihitung otomatis dari hasil dibagi target", () => {
+  const baris = [
+    { id: "a", nilai: { target: 100, hasil: 80 } },
+    { id: "b", nilai: { target: 200, hasil: 250 } },
+    { id: "c", nilai: { target: 0, hasil: 50 } },
+    { id: "d", nilai: { target: 100 } },
+  ];
+  const h = hitungCapaian(baris);
+  assert.equal(h.nilai.a.capaian, 80);
+  assert.equal(h.nilai.b.capaian, 125);
+  assert.equal(h.nilai.c, undefined);
+  assert.equal(h.nilai.d, undefined);
+  assert.equal(h.rata, 102.5);
+  assert.equal(h.tercapai, 1);
+  assert.equal(h.jumlah, 2);
+  for (const id of ["target-hasil", "kpi"]) {
+    assert.equal(TAB_REGISTRY[id].kolom.find((k) => k.id === "capaian").otomatis, true);
+    assert.equal(hitungTabDaftar(TAB_REGISTRY[id], baris).jenis, "capaian");
+  }
+});
+
 test("susunan tab menghormati sembunyi dan urutan", () => {
   let cfg = normalisasiTabConfig({});
   assert.deepEqual(tabTampilUntukBrand({ peran: "profesional", tabConfig: cfg }).map((t) => t.id), [
@@ -124,7 +201,7 @@ test("pustaka bisa ditambah dan dilepas tanpa mengubah tab lain", () => {
   cfg = tambahTabPustaka(cfg, "bmc");
   const ids = tabTampilUntukBrand({ peran: "akuntansi", tabConfig: cfg }).map((t) => t.id);
   assert.deepEqual(ids, [
-    "kalender", "arus-kas", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi", "pipeline", "bmc",
+    "kalender", "arus-kas", "akun", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi", "pipeline", "bmc",
   ]);
   const pipeline = tabTampilUntukBrand({ peran: "akuntansi", tabConfig: cfg }).find((t) => t.id === "pipeline");
   assert.equal(pipeline.bentuk, "daftar");
@@ -132,7 +209,7 @@ test("pustaka bisa ditambah dan dilepas tanpa mengubah tab lain", () => {
 
   cfg = lepasTabPustaka(cfg, "pipeline");
   assert.deepEqual(tabTampilUntukBrand({ peran: "akuntansi", tabConfig: cfg }).map((t) => t.id), [
-    "kalender", "arus-kas", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi", "bmc",
+    "kalender", "arus-kas", "akun", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi", "bmc",
   ]);
   // Lainnya bisa memilih tab R&D dari pustaka.
   const lainnya = tabTampilUntukBrand({ peran: "lainnya", tabConfig: tambahTabPustaka({}, "vendor") });
@@ -255,6 +332,103 @@ test("impor dan ekspor CSV tab daftar", () => {
   assert.ok(keluar.includes("Laptop,1500000,Ya"));
   assert.ok(keluar.includes("Meja,750000,Tidak"));
   assert.equal(parseCsvTabel(kolom, keluar).rows.length, 2);
+});
+
+test("Arus Kas per akun: saldo awal, tanggal mulai catat, dan penyesuaian", () => {
+  const akun = [
+    { id: "ak1", nilai: { nama: "BCA", jenis: "Bank", saldo_awal: 10000000, mulai: "2026-01-01" } },
+    { id: "ak2", nilai: { nama: "Kas", jenis: "Kas", saldo_awal: 500000 } },
+  ];
+  const baris = [
+    { id: "a", nilai: { tanggal: "2026-01-05", jenis: "Masuk", jumlah: 2000000, akun: "BCA" } },
+    { id: "b", nilai: { tanggal: "2026-01-07", jenis: "Keluar", jumlah: 500000, akun: "BCA" } },
+    { id: "c", nilai: { tanggal: "2025-12-20", jenis: "Masuk", jumlah: 999999, akun: "BCA" } },
+    { id: "d", nilai: { tanggal: "2026-01-08", jenis: "Penyesuaian", jumlah: -100000, akun: "BCA" } },
+    { id: "e", nilai: { tanggal: "2026-01-09", jenis: "Masuk", jumlah: 250000, akun: "Kas" } },
+  ];
+  const h = hitungArusKas(baris, {}, akun);
+  assert.equal(h.adaAkun, true);
+  assert.equal(h.nilai.a.saldo, 12000000);
+  assert.equal(h.nilai.b.saldo, 11500000);
+  assert.equal(h.nilai.c.saldo, 10000000);
+  assert.equal(h.nilai.d.saldo, 11400000);
+  assert.equal(h.nilai.e.saldo, 750000);
+  assert.equal(h.saldoAwalTotal, 10500000);
+  assert.equal(h.masuk, 2250000);
+  assert.equal(h.keluar, 500000);
+  assert.equal(h.penyesuaian, -100000);
+  assert.equal(h.saldo, 10500000 + 2250000 - 500000 - 100000);
+  const bca = h.saldoAkun.find((x) => x.nama === "BCA");
+  const kas = h.saldoAkun.find((x) => x.nama === "Kas");
+  assert.equal(bca.saldo, 11400000);
+  assert.equal(kas.saldo, 750000);
+  assert.equal(h.bulanan.length, 1);
+  assert.equal(h.bulanan[0].bulan, "2026-01");
+  assert.equal(h.bulanan[0].saldoAkhir, 10500000 + 2250000 - 500000 - 100000);
+
+  const ui = hitungTabDaftar(TAB_REGISTRY["arus-kas"], baris, { akun });
+  assert.equal(ui.kartu.length, 4);
+  assert.equal(ui.barisAkun.length, 2);
+  assert.equal(ui.catatan.length, 0);
+  assert.equal(ui.adaPenyesuaian, true);
+  assert.equal(TAB_REGISTRY["arus-kas"].kolom.find((k) => k.id === "jenis").opsi.includes("Penyesuaian"), true);
+  assert.equal(TAB_REGISTRY["arus-kas"].kolom.find((k) => k.id === "akun").opsiDari, "akun");
+});
+
+test("Tagihan: pembayaran masuk mengurangi sisa dan mengubah status otomatis", () => {
+  const baris = [
+    { id: "a", nilai: { jenis: "Tagihan", jumlah: 1000000 }, bayar: [{ id: "p1", tanggal: "2026-01-05", jumlah: 400000, akun: "BCA" }] },
+    { id: "b", nilai: { jenis: "Hutang", jumlah: 500000 }, bayar: [{ id: "p2", jumlah: 500000 }] },
+    { id: "c", nilai: { jenis: "Tagihan", jumlah: 300000 } },
+  ];
+  const h = hitungSisaTagihan(baris);
+  assert.equal(h.nilai.a.dibayar, 400000);
+  assert.equal(h.nilai.a.sisa, 600000);
+  assert.equal(h.nilai.a.status, "Sebagian");
+  assert.equal(h.nilai.b.dibayar, 500000);
+  assert.equal(h.nilai.b.sisa, 0);
+  assert.equal(h.nilai.b.status, "Lunas");
+  assert.equal(h.nilai.c.status, "Belum");
+  const def = TAB_REGISTRY.tagihan;
+  assert.equal(def.kolom.find((k) => k.id === "status").otomatis, true);
+  assert.equal(def.kolom.find((k) => k.id === "dibayar").otomatis, true);
+});
+
+test("Rekonsiliasi: selisih dihitung otomatis dari saldo buku dikurangi saldo bank", () => {
+  const baris = [
+    { id: "a", nilai: { saldo_buku: 1000000, saldo_bank: 900000 } },
+    { id: "b", nilai: { saldo_buku: 500000, saldo_bank: 500000 } },
+    { id: "c", nilai: { catatan: "kosong" } },
+  ];
+  const h = hitungSelisihRekonsiliasi(baris);
+  assert.equal(h.nilai.a.selisih, 100000);
+  assert.equal(h.nilai.b.selisih, 0);
+  assert.equal(h.nilai.c, undefined);
+  assert.equal(h.dicek, 2);
+  assert.equal(h.beres, 1);
+  assert.equal(h.belum, 1);
+  const ui = hitungTabDaftar(TAB_REGISTRY.rekonsiliasi, baris);
+  assert.equal(ui.jenis, "selisih");
+  assert.equal(ui.kartu.length, 3);
+});
+
+test("Tab Akun: total saldo semua akun dan saldo per akun dihitung dari Arus Kas", () => {
+  const akun = [
+    { id: "ak1", nilai: { nama: "BCA", jenis: "Bank", saldo_awal: 1000000 } },
+    { id: "ak2", nilai: { nama: "Kas", jenis: "Kas", saldo_awal: 200000 } },
+  ];
+  const arus = [
+    { id: "t1", nilai: { tanggal: "2026-01-02", jenis: "Masuk", jumlah: 300000, akun: "BCA" } },
+    { id: "t2", nilai: { tanggal: "2026-01-03", jenis: "Keluar", jumlah: 100000, akun: "Kas" } },
+  ];
+  assert.equal(TAB_REGISTRY.akun.siap, true);
+  assert.equal(TAB_REGISTRY.akun.bentuk, "daftar");
+  assert.ok(DAFTAR_PUSTAKA.some((t) => t.id === "akun"));
+  const ui = hitungTabDaftar(TAB_REGISTRY.akun, akun, { "arus-kas": arus });
+  assert.equal(ui.jenis, "akun");
+  assert.equal(ui.kartu[0].nilai, 1400000);
+  assert.equal(ui.barisAkun.find((a) => a.nama === "BCA").saldo, 1300000);
+  assert.equal(ui.barisAkun.find((a) => a.nama === "Kas").saldo, 100000);
 });
 
 test("template peran tetap jalan tanpa Wirausaha", () => {

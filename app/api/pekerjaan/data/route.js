@@ -49,6 +49,10 @@ const KUNCI_PEKERJAAN = new Set([
   "templateProyek",
 ]);
 
+// Peran pemilik data ikut dibaca supaya susunan tab peran tetap benar saat
+// data dibuka lewat akses berbagi. Peran tidak boleh diubah kolaborator.
+const KUNCI_PERAN = new Set(["peran", "peranTambahan"]);
+
 function idAman(nilai) {
   return String(nilai || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
 }
@@ -101,6 +105,9 @@ export async function GET(req) {
     const data = snap.data() || {};
     const hasil = { ok: true, ownerUid, ptId };
     KUNCI_PEKERJAAN.forEach((kunci) => {
+      if (data[kunci] !== undefined) hasil[kunci] = data[kunci];
+    });
+    KUNCI_PERAN.forEach((kunci) => {
       if (data[kunci] !== undefined) hasil[kunci] = data[kunci];
     });
     const daftarPT = Array.isArray(data.pekerjaan) ? data.pekerjaan : [];
