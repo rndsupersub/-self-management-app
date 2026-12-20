@@ -27,6 +27,8 @@ import {
   hapusTabCustom,
   papanAwal,
   normalisasiPapan,
+  parseCsvTabel,
+  csvDariTabel,
 } from "../lib/tabPekerjaan.js";
 
 test("peran Wirausaha sudah hilang sampai ke akar", () => {
@@ -66,11 +68,31 @@ test("R&D tidak berubah, peran lain tidak dapat tab R&D secara bawaan", () => {
       assert.equal(ids.includes(khusus), false, `${peran.id}: ${khusus} hanya untuk R&D`);
     }
   }
-  // Tab peran yang belum siap (tahap berikutnya) tidak ditampilkan dulu.
-  assert.deepEqual(defaultTabIds("akuntansi"), ["kalender", "evaluasi"]);
+  assert.deepEqual(defaultTabIds("akuntansi"), [
+    "kalender", "arus-kas", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi",
+  ]);
+  assert.deepEqual(defaultTabIds("teknisi"), ["kalender", "kunjungan", "work-order", "material", "absensi", "evaluasi"]);
+  assert.deepEqual(defaultTabIds("k3"), ["kalender", "insiden", "inspeksi", "checklist-apd", "sertifikat", "evaluasi"]);
+  assert.deepEqual(defaultTabIds("general-manager"), ["kalender", "kpi", "anggaran", "risiko", "keputusan", "ringkasan-tim", "evaluasi"]);
+  assert.deepEqual(defaultTabIds("content-creator"), ["kalender", "kalender-konten", "gudang-ide", "aset-konten", "performa-konten", "evaluasi"]);
   assert.deepEqual(defaultTabIds("lainnya"), ["kalender", "evaluasi"]);
-  assert.ok(TAB_PER_PERAN.akuntansi.includes("arus-kas"));
-  assert.ok(TAB_PER_PERAN["general-manager"].includes("ringkasan-tim"));
+
+  for (const peranId of Object.keys(TAB_PER_PERAN)) {
+    for (const id of defaultTabIds(peranId)) {
+      const def = TAB_REGISTRY[id];
+      assert.ok(def, `${peranId}: ${id} tidak ada`);
+      if (def.bentuk === "daftar") {
+        assert.ok(Array.isArray(def.kolom) && def.kolom.length > 0, `${peranId}: ${id} harus punya kolom`);
+        for (const kolom of def.kolom) {
+          assert.ok(kolom.id && kolom.nama && kolom.tipe, `${peranId}: kolom ${id} belum lengkap`);
+        }
+      }
+    }
+  }
+  for (const id of ["arus-kas", "forecast", "tagihan", "work-order", "material", "absensi", "inspeksi", "pengiriman", "insiden", "kpi", "tugas", "program", "kalender-konten"]) {
+    assert.equal(TAB_REGISTRY[id].siap, true, `${id} harus siap`);
+    assert.equal(TAB_REGISTRY[id].komponen, "daftar");
+  }
 });
 
 test("peran lama yang tidak dikenal tidak mendapat tab R&D", () => {
@@ -101,14 +123,16 @@ test("pustaka bisa ditambah dan dilepas tanpa mengubah tab lain", () => {
   let cfg = tambahTabPustaka({}, "pipeline");
   cfg = tambahTabPustaka(cfg, "bmc");
   const ids = tabTampilUntukBrand({ peran: "akuntansi", tabConfig: cfg }).map((t) => t.id);
-  assert.deepEqual(ids, ["kalender", "evaluasi", "pipeline", "bmc"]);
+  assert.deepEqual(ids, [
+    "kalender", "arus-kas", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi", "pipeline", "bmc",
+  ]);
   const pipeline = tabTampilUntukBrand({ peran: "akuntansi", tabConfig: cfg }).find((t) => t.id === "pipeline");
   assert.equal(pipeline.bentuk, "daftar");
   assert.ok(pipeline.kolom.length > 0);
 
   cfg = lepasTabPustaka(cfg, "pipeline");
   assert.deepEqual(tabTampilUntukBrand({ peran: "akuntansi", tabConfig: cfg }).map((t) => t.id), [
-    "kalender", "evaluasi", "bmc",
+    "kalender", "arus-kas", "forecast", "tagihan", "rekonsiliasi", "pajak", "dokumen-akuntansi", "evaluasi", "bmc",
   ]);
   // Lainnya bisa memilih tab R&D dari pustaka.
   const lainnya = tabTampilUntukBrand({ peran: "lainnya", tabConfig: tambahTabPustaka({}, "vendor") });
@@ -140,11 +164,11 @@ test("tab daftar buatan sendiri: validasi, simpan, dan hapus", () => {
   assert.deepEqual(hasil.tab.kolom[2].opsi, ["Laptop", "Mesin", "Kendaraan"]);
   assert.deepEqual(hasil.tab.ringkasan, { kolomId: "k2", mode: "total" });
 
-  const tampil = tabTampilUntukBrand({ peran: "akuntansi", tabConfig: hasil.config });
+  const tampil = tabTampilUntukBrand({ peran: "lainnya", tabConfig: hasil.config });
   assert.ok(tampil.some((t) => t.id === "tab_aset" && t.label === "Aset Tetap" && t.komponen === "daftar"));
 
   const kosong = hapusTabCustom(hasil.config, "tab_aset");
-  assert.equal(tabTampilUntukBrand({ peran: "akuntansi", tabConfig: kosong }).some((t) => t.id === "tab_aset"), false);
+  assert.equal(tabTampilUntukBrand({ peran: "lainnya", tabConfig: kosong }).some((t) => t.id === "tab_aset"), false);
   assert.equal(tampil.some((t) => t.id === "tab_aset"), true);
 });
 
@@ -205,6 +229,32 @@ test("normalisasi kolom dan config tahan data rusak", () => {
   assert.equal(kolom[1].id === "sama", false);
   assert.equal(kolom[1].tipe, "teks");
   assert.deepEqual(kolom[2].opsi, ["Ya", "Tidak"]);
+});
+
+test("impor dan ekspor CSV tab daftar", () => {
+  const kolom = [
+    { id: "nama", nama: "Nama aset", tipe: "teks", wajib: true },
+    { id: "harga", nama: "Harga beli", tipe: "angka" },
+    { id: "aktif", nama: "Aktif", tipe: "centang" },
+  ];
+  const csv = "Nama aset;Harga beli;Aktif\nLaptop;1.500.000;Ya\nMeja;750000;tidak\n;100;Ya";
+  const hasil = parseCsvTabel(kolom, csv);
+  assert.equal(hasil.ok, true);
+  assert.equal(hasil.rows.length, 2);
+  assert.equal(hasil.rows[0].nilai.nama, "Laptop");
+  assert.equal(hasil.rows[0].nilai.harga, 1500000);
+  assert.equal(hasil.rows[0].nilai.aktif, true);
+  assert.equal(hasil.rows[1].nilai.aktif, false);
+
+  assert.equal(parseCsvTabel(kolom, "").ok, false);
+  assert.equal(parseCsvTabel(kolom, "Salah;Kolom\na;b").ok, false);
+  assert.equal(parseCsvTabel(kolom, "Nama aset;Harga beli;Aktif\n;10;Ya").ok, false);
+
+  const keluar = csvDariTabel(kolom, hasil.rows);
+  assert.ok(keluar.startsWith("Nama aset,Harga beli,Aktif"));
+  assert.ok(keluar.includes("Laptop,1500000,Ya"));
+  assert.ok(keluar.includes("Meja,750000,Tidak"));
+  assert.equal(parseCsvTabel(kolom, keluar).rows.length, 2);
 });
 
 test("template peran tetap jalan tanpa Wirausaha", () => {

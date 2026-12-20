@@ -2,9 +2,10 @@
 // Tab berbentuk Daftar (tabel). Kolom ditentukan oleh pustaka atau pengguna.
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import ModalPortal from "@/components/ModalPortal";
-import { Plus, Pencil, Trash2, Search, X, ArrowUpDown } from "lucide-react";
+import { parseCsvTabel, csvDariTabel } from "@/lib/tabPekerjaan";
+import { Plus, Pencil, Trash2, Search, X, ArrowUpDown, Upload, Download } from "lucide-react";
 
 const idBaris = () =>
   `row_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -120,6 +121,8 @@ export default function TabDaftar({ definisi, data, onUpdate, canEdit = true }) 
   const [urut, setUrut] = useState(null);
   const [form, setForm] = useState(null); // { mode, id, nilai }
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const inputCsvRef = useRef(null);
 
   const ringkasan = useMemo(() => {
     const rk = definisi?.ringkasan;
@@ -208,6 +211,37 @@ export default function TabDaftar({ definisi, data, onUpdate, canEdit = true }) 
     );
   };
 
+  const eksporCsv = () => {
+    const isi = csvDariTabel(kolom, baris);
+    const blob = new Blob([`\uFEFF${isi}`], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(definisi?.label || "data").replace(/[^a-zA-Z0-9_-]+/g, "_")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const imporCsv = async (e) => {
+    const file = e.target.files?.[0];
+    if (inputCsvRef.current) inputCsvRef.current.value = "";
+    if (!file) return;
+    setError("");
+    setInfo("");
+    try {
+      const teks = await file.text();
+      const hasil = parseCsvTabel(kolom, teks);
+      if (!hasil.ok) {
+        setError(hasil.error);
+        return;
+      }
+      onUpdate([...baris, ...hasil.rows]);
+      setInfo(`${hasil.rows.length} baris diimpor dari ${file.name}.`);
+    } catch (err) {
+      setError(`Gagal membaca file: ${err?.message || "tidak diketahui"}`);
+    }
+  };
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2" data-html2canvas-ignore="true">
@@ -226,6 +260,17 @@ export default function TabDaftar({ definisi, data, onUpdate, canEdit = true }) 
             <Plus size={14} /> Tambah
           </button>
         )}
+        <button type="button" className="btn btn-outline btn-sm gap-1 border-stone-300 text-stone-700" onClick={eksporCsv} title="Unduh CSV">
+          <Download size={14} /> Ekspor CSV
+        </button>
+        {canEdit && (
+          <>
+            <input ref={inputCsvRef} type="file" accept=".csv,text/csv,.txt" className="hidden" onChange={imporCsv} />
+            <button type="button" className="btn btn-outline btn-sm gap-1 border-stone-300 text-stone-700" onClick={() => inputCsvRef.current?.click()} title="Impor dari CSV (Excel: Simpan Sebagai CSV)">
+              <Upload size={14} /> Impor CSV
+            </button>
+          </>
+        )}
         <span className="text-xs text-stone-500">{tersaring.length} baris</span>
         {ringkasan && (
           <span className="ml-auto rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700">
@@ -233,6 +278,9 @@ export default function TabDaftar({ definisi, data, onUpdate, canEdit = true }) 
           </span>
         )}
       </div>
+
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>}
+      {info && <p className="rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-800">{info}</p>}
 
       {tersaring.length === 0 ? (
         <div className="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-400">
