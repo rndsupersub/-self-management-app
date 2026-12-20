@@ -88,9 +88,10 @@ emoji dirapikan otomatis saat tampil (`lib/teks.js`).
 ## 8. Peran pengguna baru
 
 Saat pertama masuk, pengguna selain pemilik memilih peran (profesional,
-teknisi, wirausaha, pelajar, organisasi, lainnya). Peran hanya mengatur menu
-bawaan yang tampil di awal (`lib/peranPengguna.js`). Semua menu tetap bisa
-diubah lewat Kelola Menu.
+teknisi, akuntansi, pelajar, organisasi, lainnya, dan peran lain di
+`lib/peranPengguna.js`). Peran hanya mengatur menu bawaan yang tampil di awal.
+Semua menu tetap bisa diubah lewat Kelola Menu. Wirausaha tidak ada di peran
+Pekerjaan karena usaha sendiri memakai fitur Bisnis.
 
 Peran bisa diganti kapan saja lewat Kelola Menu, tab **Peran**. Menu yang sudah
 diubah manual (ganti nama, sembunyikan, atau menu custom) tidak tertimpa.

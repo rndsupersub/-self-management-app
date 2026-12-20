@@ -13,6 +13,10 @@ import LaporanPekerjaan from "@/components/LaporanPekerjaan";
 import EvaluasiPekerjaan from "@/components/EvaluasiPekerjaan";
 import DumpIdeas from "@/components/DumpIdeas";
 import BukuProyek from "@/components/BukuProyek";
+import AturTab from "@/components/AturTab";
+import TabDaftar from "@/components/TabDaftar";
+import TabCatatan from "@/components/TabCatatan";
+import TabPapan from "@/components/TabPapan";
 import ExportPDFButton from "@/components/ExportPDFButton";
 import PageHeader from "@/components/PageHeader";
 import ImporData from "@/components/ImporData";
@@ -25,8 +29,22 @@ import { DEFAULT_KATEGORI_VENDOR, DEFAULT_PERTANYAAN_VENDOR, DEFAULT_TUJUAN_KUNJ
 import { DEFAULT_FIELD_EVALUASI, DEFAULT_FIELD_EVALUASI_VENDOR, DEFAULT_PERIODE_EVALUASI } from "@/lib/evaluasiData";
 import { rapikanLabelList } from "@/lib/teks";
 import { templateKategoriPeran } from "@/lib/peranPengguna";
+import { statusTabBrand } from "@/lib/tabPekerjaan";
 import { adalahPemilik } from "@/lib/akunBaru";
-import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Plus, Lightbulb, BookOpen } from "lucide-react";
+import { Building2, Tag, Pencil, Trash2, Home, Briefcase, Calendar, Factory, FileText, BarChart3, Plus, Lightbulb, BookOpen, List, StickyNote, Shapes, UserRound } from "lucide-react";
+
+const IKON_TAB = {
+  kalender: Calendar,
+  vendor: Factory,
+  laporan: FileText,
+  evaluasi: BarChart3,
+  ide: Lightbulb,
+  buku: BookOpen,
+  daftar: List,
+  kontak: UserRound,
+  catatan: StickyNote,
+  papan: Shapes,
+};
 
 export default function BrandPage() {
   const [user, setUser] = useState(null);
@@ -322,6 +340,24 @@ export default function BrandPage() {
     await simpanKeFirestore(updated);
   };
 
+  // Atur Tab hanya untuk pemilik brand.
+  const handleUpdateTabConfig = async (configBaru) => {
+    if (!akses.owner) return;
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, tabConfig: configBaru } : b) } : p);
+    await simpanKeFirestore(updated);
+  };
+
+  // Data tab pustaka/buatan disimpan di kolom brand.tabData[tabId].
+  const handleUpdateTabData = async (tabId, value) => {
+    if (!akses.canEdit) return;
+    if (tabId === "ide") {
+      await handleUpdateDumpIdeas(value);
+      return;
+    }
+    const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, tabData: { ...(b.tabData || {}), [tabId]: value } } : b) } : p);
+    await simpanKeFirestore(updated);
+  };
+
   const handleUpdateBukuList = async (newBuku) => {
     const updated = pekerjaan.map((p) => p.id === ptId ? { ...p, brands: (p.brands || []).map((b) => b.id === brandId ? { ...b, bukuList: newBuku } : b) } : p);
     await simpanKeFirestore(updated);
@@ -356,6 +392,22 @@ export default function BrandPage() {
 
   const vendorList = brand.vendorList || [];
   const selectedVendor = selectedVendorId ? vendorList.find((v) => v.id === selectedVendorId) : null;
+  // Susunan tab mengikuti peran + aturan "Atur Tab" yang tersimpan di brand.
+  const statusTab = statusTabBrand({ peran, pemilik: adalahPemilik(user?.uid), tabConfig: brand.tabConfig });
+  const daftarTab = statusTab.aktif;
+  const tabSekarang = daftarTab.some((t) => t.id === activeTab) ? activeTab : (daftarTab[0]?.id || "kalender");
+  const definisiTab = daftarTab.find((t) => t.id === tabSekarang) || null;
+  const jumlahTab = (id) => {
+    if (id === "vendor") return ` (${vendorList.length})`;
+    if (id === "ide") return ` (${(brand.dumpIdeas || []).length})`;
+    if (id === "buku") return ` (${(brand.bukuList || []).length})`;
+    const def = daftarTab.find((t) => t.id === id);
+    if (["daftar", "catatan"].includes(def?.komponen)) {
+      const isi = brand.tabData?.[id];
+      return Array.isArray(isi) ? ` (${isi.length})` : "";
+    }
+    return "";
+  };
   // Kegiatan semua brand di PT ini, buat cek bentrok PIC / brand.
   const semuaKegiatanPt = (pt.brands || []).flatMap((b) =>
     (b.kegiatan || []).map((k) => ({ ...k, brandId: b.id, brandNama: b.nama }))
@@ -391,8 +443,8 @@ export default function BrandPage() {
               )}
               <ExportPDFButton
                 targetId="export-area-konten"
-                fileName={`${brand.nama}_${activeTab}.pdf`}
-                title={`${brand.nama} - ${activeTab}`}
+                fileName={`${brand.nama}_${tabSekarang}.pdf`}
+                title={`${brand.nama} - ${definisiTab?.label || tabSekarang}`}
               />
               {akses.canEdit && (
                 <ImporData
@@ -474,33 +526,36 @@ export default function BrandPage() {
         </div>
       )}
 
-      <div className="tabs tabs-boxed bg-white shadow border border-gray-200 mb-4 p-1 w-fit" data-html2canvas-ignore="true">
-        <button className={`tab ${activeTab === "kalender" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("kalender"); setSelectedVendorId(null); }}>
-          <Calendar size={16} className="mr-2" /> Kalender
-        </button>
-        {(adalahPemilik(user?.uid) || !peran || peran === "profesional" || peran === "lainnya") && (
-          <button className={`tab ${activeTab === "vendor" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("vendor")}>
-            <Factory size={16} className="mr-2" /> Vendor ({vendorList.length})
-          </button>
+      <div className="mb-4 flex flex-wrap items-center gap-2" data-html2canvas-ignore="true">
+        <div className="tabs tabs-boxed w-fit max-w-full flex-nowrap overflow-x-auto border border-gray-200 bg-white p-1 shadow">
+          {daftarTab.map((tab) => {
+            const Ikon = IKON_TAB[tab.ikon] || List;
+            const aktif = tabSekarang === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={`tab shrink-0 ${aktif ? "tab-active bg-stone-800 font-semibold text-white" : "text-gray-600"}`}
+                onClick={() => { setActiveTab(tab.id); setSelectedVendorId(null); }}
+              >
+                <Ikon size={16} className="mr-2" /> {tab.label}{jumlahTab(tab.id)}
+              </button>
+            );
+          })}
+        </div>
+        {akses.owner && (
+          <AturTab
+            peran={peran}
+            pemilik={adalahPemilik(user?.uid)}
+            tabConfig={brand.tabConfig}
+            onSimpan={handleUpdateTabConfig}
+            canEdit={akses.canEdit}
+          />
         )}
-        <button className={`tab ${activeTab === "laporan" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("laporan")}>
-          <FileText size={16} className="mr-2" /> Laporan
-        </button>
-        <button className={`tab ${activeTab === "evaluasi" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => setActiveTab("evaluasi")}>
-          <BarChart3 size={16} className="mr-2" /> Evaluasi
-        </button>
-        {(adalahPemilik(user?.uid) || !peran || peran === "profesional" || peran === "lainnya") && (
-          <button className={`tab ${activeTab === "ide" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("ide"); setSelectedVendorId(null); }}>
-            <Lightbulb size={16} className="mr-2" /> Dump Ideas ({(brand.dumpIdeas || []).length})
-          </button>
-        )}
-        <button className={`tab ${activeTab === "buku" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("buku"); setSelectedVendorId(null); }}>
-          <BookOpen size={16} className="mr-2" /> Buku Proyek ({(brand.bukuList || []).length})
-        </button>
       </div>
 
       <div id="export-area-konten">
-        {activeTab === "kalender" && (
+        {tabSekarang === "kalender" && (
           <KalenderPekerjaan 
             kegiatan={brand.kegiatan || []} 
             kegiatanLain={semuaKegiatanPt}
@@ -524,7 +579,7 @@ export default function BrandPage() {
           />
         )}
 
-        {activeTab === "vendor" && (adalahPemilik(user?.uid) || !peran || peran === "profesional" || peran === "lainnya") && (
+        {definisiTab?.komponen === "vendor" && (
           selectedVendor ? (
             <VendorDetail vendor={selectedVendor} canEdit={akses.canEdit} kategoriVendorList={vendorKategoriList} tujuanKunjunganList={vendorTujuanList} fieldEvaluasiVendorList={fieldEvaluasiVendorList} periodeEvaluasiList={periodeEvaluasiPekerjaanList} onUpdateVendor={handleUpdateVendor} onDeleteVendor={handleDeleteVendor} onBack={() => setSelectedVendorId(null)} />
           ) : (
@@ -532,7 +587,7 @@ export default function BrandPage() {
           )
         )}
 
-        {activeTab === "laporan" && (
+        {definisiTab?.komponen === "laporan" && (
           <LaporanPekerjaan 
             kegiatanList={brand.kegiatan || []} 
             vendorList={vendorList} // <-- TAMBAHAN PROP VENDOR
@@ -546,15 +601,15 @@ export default function BrandPage() {
           />
         )}
 
-        {activeTab === "evaluasi" && (
+        {definisiTab?.komponen === "evaluasi" && (
           <EvaluasiPekerjaan kegiatanList={brand.kegiatan || []} laporanData={brand.laporanData || {}} evaluasiData={brand.evaluasiData || {}} vendorList={vendorList} insightData={brand.insightData || []} tujuanKunjunganList={vendorTujuanList} kategoriVendorList={vendorKategoriList} prioritasList={prioritasList} sumberList={sumberList} kategoriList={kategoriPekerjaanList} fieldEvaluasiList={fieldEvaluasiPekerjaanList} periodeEvaluasiList={periodeEvaluasiPekerjaanList} fieldEvaluasiVendorList={fieldEvaluasiVendorList} onUpdateEvaluasi={handleUpdateEvaluasi} onUpdateInsightData={handleUpdateInsightData} onUpdateFieldEvaluasi={(u) => { setFieldEvaluasiPekerjaanList(u); simpanSettings({ fieldEvaluasiPekerjaanList: u }); }} onUpdatePeriodeEvaluasi={(u) => { setPeriodeEvaluasiPekerjaanList(u); simpanSettings({ periodeEvaluasiPekerjaanList: u }); }} onUpdateFieldEvaluasiVendor={(u) => { setFieldEvaluasiVendorList(u); simpanSettings({ fieldEvaluasiVendorList: u }); }} />
         )}
 
-        {activeTab === "ide" && (adalahPemilik(user?.uid) || !peran || peran === "profesional" || peran === "lainnya") && (
+        {definisiTab?.komponen === "dumpIdeas" && (
           <DumpIdeas ideList={brand.dumpIdeas || []} onUpdate={handleUpdateDumpIdeas} brandNama={brand.nama} />
         )}
 
-        {activeTab === "buku" && (
+        {definisiTab?.komponen === "buku" && (
           <BukuProyek
             bukuList={brand.bukuList || []}
             onUpdate={handleUpdateBukuList}
@@ -564,6 +619,31 @@ export default function BrandPage() {
             vendorList={vendorList}
             kegiatanList={brand.kegiatan || []}
           />
+        )}
+
+        {["daftar", "catatan", "papan"].includes(definisiTab?.komponen) && (
+          definisiTab.komponen === "daftar" ? (
+            <TabDaftar
+              definisi={definisiTab}
+              data={brand.tabData?.[tabSekarang] || []}
+              onUpdate={(nilai) => handleUpdateTabData(tabSekarang, nilai)}
+              canEdit={akses.canEdit}
+            />
+          ) : definisiTab.komponen === "catatan" ? (
+            <TabCatatan
+              definisi={definisiTab}
+              data={brand.tabData?.[tabSekarang] || []}
+              onUpdate={(nilai) => handleUpdateTabData(tabSekarang, nilai)}
+              canEdit={akses.canEdit}
+            />
+          ) : (
+            <TabPapan
+              definisi={definisiTab}
+              data={brand.tabData?.[tabSekarang] || null}
+              onUpdate={(nilai) => handleUpdateTabData(tabSekarang, nilai)}
+              canEdit={akses.canEdit}
+            />
+          )
         )}
       </div>
 
