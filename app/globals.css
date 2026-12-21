@@ -524,8 +524,30 @@ select.select:disabled {
 
   .breadcrumbs {
     max-width: 100%;
-    overflow-x: auto;
-    white-space: nowrap;
+    overflow-x: visible;
+    white-space: normal;
+  }
+
+  /* Jejak navigasi panjang turun baris supaya nama PT/brand tidak terpotong
+     di layar HP. */
+  .breadcrumbs > ul {
+    flex-wrap: wrap;
+    white-space: normal;
+    row-gap: 0.25rem;
+  }
+
+  .breadcrumbs > ul > li {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .breadcrumbs > ul > li > * {
+    min-width: 0;
+  }
+
+  .breadcrumbs > ul > li + li::before {
+    flex-shrink: 0;
   }
 
   .card-body {

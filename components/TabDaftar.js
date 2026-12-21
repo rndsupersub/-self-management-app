@@ -5,6 +5,7 @@
 import { useMemo, useRef, useState } from "react";
 import ModalPortal from "@/components/ModalPortal";
 import { parseCsvTabel, csvDariTabel, hitungTabDaftar } from "@/lib/tabPekerjaan";
+import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
 import { Plus, Pencil, Trash2, Search, X, ArrowUpDown, Upload, Download, Banknote } from "lucide-react";
 
 const idBaris = () =>
@@ -262,7 +263,7 @@ export default function TabDaftar({ definisi, data, onUpdate, canEdit = true, se
     setInfo("");
     setBayar({
       rowId: row.id,
-      tanggal: new Date().toISOString().slice(0, 10),
+      tanggal: getTanggalHariIniLokal(),
       jumlah: sisa > 0 ? sisa : "",
       akun: akunPertama,
       catatan: "",

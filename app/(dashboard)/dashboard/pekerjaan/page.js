@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { collection, doc, onSnapshot, query, setDoc, where } from "firebase/firestore";
-import { ambilDataPekerjaan } from "@/lib/pekerjaanAkses";
+import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { ambilDataPekerjaan, ambilPekerjaanDibagikan } from "@/lib/pekerjaanAkses";
 import { DEFAULT_PT, DEFAULT_PT_BARU, generateId, bersihkanTemplatePemilikPekerjaan } from "@/lib/pekerjaanData";
 import { isAkunBaru, TEMPLATE_VERSION } from "@/lib/akunBaru";
 import { pakaiTemplate, perluTulisTemplate } from "@/lib/templateAkun";
@@ -63,30 +63,42 @@ export default function PekerjaanPage() {
 
   useEffect(() => {
     if (!user) return;
-    const q = query(collection(db, "pekerjaanAkses"), where("memberUids", "array-contains", user.uid));
-    const unsubscribe = onSnapshot(q, async (snap) => {
-      const hasil = await Promise.all(
-        snap.docs.map(async (d) => {
-          const akses = d.data();
-          if (!akses.ownerUid || !akses.ptId) return null;
-          try {
-            const res = await ambilDataPekerjaan({ ownerUid: akses.ownerUid, ptId: akses.ptId });
-            const pt = (res?.pekerjaan || []).find((p) => p.id === akses.ptId);
-            if (!pt) return null;
-            return {
-              ...pt,
-              _ownerUid: akses.ownerUid,
-              _ownerNama: akses.ownerNama || akses.ownerEmail || "Pemilik",
-              _role: akses.members?.find((m) => m.uid === user.uid)?.role || "edit",
-            };
-          } catch {
-            return null;
-          }
-        })
-      );
-      setPekerjaanBersama(hasil.filter(Boolean));
-    });
-    return () => unsubscribe();
+    let aktif = true;
+    const muat = async () => {
+      try {
+        const res = await ambilPekerjaanDibagikan();
+        const daftarAkses = Array.isArray(res?.items) ? res.items : [];
+        const hasil = await Promise.all(
+          daftarAkses.map(async (akses) => {
+            if (!akses?.ownerUid || !akses?.ptId) return null;
+            try {
+              const data = await ambilDataPekerjaan({ ownerUid: akses.ownerUid, ptId: akses.ptId });
+              const pt = (data?.pekerjaan || []).find((p) => p.id === akses.ptId);
+              if (!pt) return null;
+              return {
+                ...pt,
+                _ownerUid: akses.ownerUid,
+                _ownerNama: akses.ownerNama || "Pemilik",
+                _role: akses.role || "edit",
+              };
+            } catch {
+              return null;
+            }
+          })
+        );
+        if (aktif) setPekerjaanBersama(hasil.filter(Boolean));
+      } catch {
+        // Gagal memuat daftar berbagi tidak boleh mengganggu daftar PT sendiri.
+      }
+    };
+    muat();
+    const timer = setInterval(muat, 30000);
+    window.addEventListener("focus", muat);
+    return () => {
+      aktif = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", muat);
+    };
   }, [user]);
 
   const simpanPekerjaan = async (updated) => {

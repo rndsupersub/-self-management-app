@@ -91,6 +91,35 @@ export async function GET(req) {
     }
 
     const { searchParams } = new URL(req.url);
+
+    // Daftar PT yang dibagikan ke user ini. Query ke koleksi pekerjaanAkses
+    // tidak boleh dilakukan dari browser (Firestore rules sudah membatasinya),
+    // jadi daftar ini dibaca lewat server dengan Admin SDK.
+    if (searchParams.get("list") === "1") {
+      const firestore = getFirestore(getAdminApp());
+      const snap = await firestore
+        .collection("pekerjaanAkses")
+        .where("memberUids", "array-contains", decoded.uid)
+        .get();
+      const items = [];
+      snap.forEach((docSnap) => {
+        const akses = docSnap.data() || {};
+        const ownerUid = idAman(akses.ownerUid);
+        const ptId = idAman(akses.ptId);
+        if (!ownerUid || !ptId || ownerUid === decoded.uid) return;
+        const saya = bersihkanAnggota(akses.members || []).find((m) => m.uid === decoded.uid);
+        if (!saya) return;
+        items.push({
+          ownerUid,
+          ptId,
+          ownerNama: teks(akses.ownerNama || akses.ownerEmail, 300) || "Pemilik",
+          ptNama: teks(akses.ptNama, 300),
+          role: saya.role,
+        });
+      });
+      return NextResponse.json({ ok: true, items }, { headers: headerNoStore });
+    }
+
     const ownerUid = idAman(searchParams.get("owner"));
     const ptId = idAman(searchParams.get("ptId"));
     if (!ownerUid || !ptId) {
