@@ -1,11 +1,21 @@
 // components/ImporData.js
-// Impor data dari CSV/Excel: unduh contoh, unggah, lihat pratinjau
-// (benar/salah), lalu Simpan. Hasilnya data biasa yang bisa diedit.
+// Impor data dari banyak format berkas: Excel, CSV, Word, PowerPoint, PDF.
+// Alur: pilih jenis → pilih berkas → sistem mencari tabel yang cocok →
+// periksa pratinjau & pemetaan kolom → Simpan. Hasilnya data biasa yang bisa diedit.
 "use client";
 
 import { useMemo, useRef, useState } from "react";
 import { Upload, Download, X, CheckCircle2, AlertTriangle, FileSpreadsheet } from "lucide-react";
-import { JENIS_IMPOR, contohCsv, pratinjauImpor, buatItemImpor } from "@/lib/imporData";
+import { JENIS_IMPOR, contohCsv, buatItemImpor } from "@/lib/imporData";
+import { bacaBerkasImpor, ATRIBUT_ACCEPT, FORMAT_DIDUKUNG } from "@/lib/imporBerkas";
+import {
+  analisisTabelImpor,
+  bidangDariJenis,
+  cariDugaanVendorMirip,
+  cariKandidatTabel,
+  pratinjauTabelImpor,
+  tebakPemetaan,
+} from "@/lib/imporTabel";
 
 export default function ImporData({
   jenisList = ["kegiatan"],
@@ -16,28 +26,67 @@ export default function ImporData({
 }) {
   const [terbuka, setTerbuka] = useState(false);
   const [jenis, setJenis] = useState(jenisList[0]);
-  const [teks, setTeks] = useState("");
+  const [berkas, setBerkas] = useState(null);
+  const [tabelIdx, setTabelIdx] = useState(-1);
+  const [headerRow, setHeaderRow] = useState(0);
+  const [peta, setPeta] = useState([]);
+  const [keputusanMirip, setKeputusanMirip] = useState({});
   const [namaFile, setNamaFile] = useState("");
   const [sibuk, setSibuk] = useState(false);
+  const [memuat, setMemuat] = useState(false);
   const [pesan, setPesan] = useState("");
+  const [galat, setGalat] = useState("");
   const inputRef = useRef(null);
 
+  const def = JENIS_IMPOR[jenis];
+  const bidang = useMemo(() => bidangDariJenis(jenis), [jenis]);
+  const tabel = berkas && tabelIdx >= 0 ? berkas.tabel[tabelIdx] : null;
+
   const pratinjau = useMemo(() => {
-    if (!teks.trim()) return null;
+    if (!tabel) return null;
     try {
-      return pratinjauImpor(jenis, teks, konteks);
+      return pratinjauTabelImpor(jenis, tabel.baris, headerRow, peta, konteks);
     } catch (err) {
-      return { galat: err?.message || "Gagal membaca berkas." };
+      return { galat: err?.message || "Gagal membaca tabel.", baris: [], jumlahValid: 0, jumlahSalah: 0 };
     }
-  }, [jenis, teks, konteks]);
+  }, [jenis, tabel, headerRow, peta, konteks]);
+
+  // Pemeriksaan vendor yang sudah ada / mirip (hanya untuk impor vendor).
+  const dugaanVendor = useMemo(() => {
+    if (jenis !== "vendor" || !pratinjau || pratinjau.galat) return [];
+    const daftarVendor = Array.isArray(konteks?.vendorList) ? konteks.vendorList : [];
+    return pratinjau.baris.map((b) => (b.galat.length === 0 ? cariDugaanVendorMirip(b.sel.nama, daftarVendor) : null));
+  }, [jenis, pratinjau, konteks]);
+
+  const jumlahSiapSimpan = useMemo(() => {
+    if (!pratinjau || pratinjau.galat) return 0;
+    if (jenis !== "vendor") return pratinjau.jumlahValid;
+    let jumlah = 0;
+    pratinjau.baris.forEach((b, i) => {
+      if (b.galat.length > 0) return;
+      const d = dugaanVendor[i];
+      if (d && !d.yakin && (keputusanMirip[b.no] || "baru") === "lewati") return;
+      jumlah += 1;
+    });
+    return jumlah;
+  }, [pratinjau, jenis, dugaanVendor, keputusanMirip]);
+
+  const resetBerkas = () => {
+    setBerkas(null);
+    setTabelIdx(-1);
+    setHeaderRow(0);
+    setPeta([]);
+    setKeputusanMirip({});
+    setNamaFile("");
+    setPesan("");
+    setGalat("");
+    if (inputRef.current) inputRef.current.value = "";
+  };
 
   const tutup = () => {
     if (sibuk) return;
     setTerbuka(false);
-    setTeks("");
-    setNamaFile("");
-    setPesan("");
-    if (inputRef.current) inputRef.current.value = "";
+    resetBerkas();
   };
 
   const unduhContoh = () => {
@@ -51,34 +100,133 @@ export default function ImporData({
     URL.revokeObjectURL(url);
   };
 
+  // Pasang hasil pembacaan berkas ke tampilan untuk jenis impor yang dipilih.
+  const terapkanHasil = (hasil, jenisId) => {
+    const kandidat = cariKandidatTabel(jenisId, hasil.tabel, konteks);
+    if (kandidat) {
+      setTabelIdx(kandidat.index);
+      setHeaderRow(kandidat.headerRow);
+      setPeta(kandidat.peta);
+      setGalat("");
+      return;
+    }
+    const defBaru = JENIS_IMPOR[jenisId];
+    setTabelIdx(0);
+    setHeaderRow(0);
+    setPeta(tebakPemetaan(bidangDariJenis(jenisId), hasil.tabel[0]?.baris?.[0] || []).peta);
+    setGalat(
+      `Berkas terbaca (${hasil.tabel.length} lembar/tabel), tetapi tidak ada tabel yang cocok dengan ${defBaru?.label || jenisId}. ` +
+        `Pilih lembar lain di bawah, atau atur baris judul & pemetaan kolom secara manual.`
+    );
+  };
+
   const bacaFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setNamaFile(file.name);
     setPesan("");
+    setGalat("");
+    setBerkas(null);
+    setTabelIdx(-1);
+    setPeta([]);
+    setHeaderRow(0);
+    setMemuat(true);
     try {
-      const isi = await file.text();
-      setTeks(isi);
+      const hasil = await bacaBerkasImpor(file);
+      setBerkas(hasil);
+      terapkanHasil(hasil, jenis);
     } catch (err) {
-      setPesan(`Gagal membaca berkas: ${err?.message || "tidak diketahui"}`);
+      setGalat(err?.message || "Gagal membaca berkas.");
+    } finally {
+      setMemuat(false);
+      if (inputRef.current) inputRef.current.value = "";
     }
+  };
+
+  const pilihJenis = (id) => {
+    if (id === jenis) return;
+    setJenis(id);
+    setPesan("");
+    setGalat("");
+    setKeputusanMirip({});
+    if (berkas) terapkanHasil(berkas, id);
+  };
+
+  const pilihTabel = (idx) => {
+    if (!berkas) return;
+    setTabelIdx(idx);
+    setPesan("");
+    setKeputusanMirip({});
+    const a = analisisTabelImpor(jenis, berkas.tabel[idx].baris, konteks);
+    if (a) {
+      setHeaderRow(a.headerRow);
+      setPeta(a.peta);
+      setGalat("");
+    } else {
+      setHeaderRow(0);
+      setPeta(tebakPemetaan(bidang, berkas.tabel[idx].baris[0] || []).peta);
+      setGalat("Tidak ada judul kolom yang cocok otomatis di tabel ini. Atur baris judul dan pemetaan kolom di bawah.");
+    }
+  };
+
+  const gantiBarisJudul = (nomorSatuBasis) => {
+    if (!tabel) return;
+    const r = Math.max(0, Math.min(tabel.baris.length - 1, Number(nomorSatuBasis || 1) - 1));
+    setHeaderRow(r);
+    setPeta(tebakPemetaan(bidang, tabel.baris[r] || []).peta);
+    setKeputusanMirip({});
+    setGalat("");
+  };
+
+  const gantiPeta = (kolom, field) => {
+    setKeputusanMirip({});
+    setPeta((lama) => {
+      const baru = Array.isArray(lama) ? [...lama] : [];
+      while (baru.length < (tabel?.baris?.[headerRow]?.length || 0)) baru.push("");
+      baru[kolom] = field;
+      return baru;
+    });
   };
 
   const simpan = async () => {
     if (!pratinjau || pratinjau.galat || sibuk) return;
-    const item = pratinjau.baris
-      .filter((b) => b.galat.length === 0)
-      .map((b) => buatItemImpor(jenis, b.sel, konteks))
-      .filter(Boolean);
+    const item = [];
+    let dilewati = 0;
+    pratinjau.baris.forEach((b, i) => {
+      if (b.galat.length > 0) return;
+      let sel = b.sel;
+      if (jenis === "vendor") {
+        const d = dugaanVendor[i];
+        if (d && !d.yakin) {
+          const pilihan = keputusanMirip[b.no] || "baru";
+          if (pilihan === "lewati") {
+            dilewati += 1;
+            return;
+          }
+          // Pengguna memilih menggabung ke vendor yang sudah ada: pakai nama
+          // vendor itu supaya aturan penggabungan yang sudah ada yang bekerja.
+          if (pilihan === "gabung") sel = { ...sel, nama: d.vendor.nama };
+        }
+      }
+      const dibuat = buatItemImpor(jenis, sel, konteks);
+      if (dibuat) item.push(dibuat);
+    });
     if (item.length === 0) {
-      setPesan("Tidak ada baris benar yang bisa disimpan.");
+      setPesan(dilewati > 0 ? "Semua baris yang benar dilewati." : "Tidak ada baris benar yang bisa disimpan.");
       return;
     }
     setSibuk(true);
     try {
       await onImpor(jenis, item);
-      setPesan(`${item.length} data ${JENIS_IMPOR[jenis]?.label || jenis} berhasil disimpan.`);
-      setTeks("");
+      setPesan(
+        `${item.length} data ${JENIS_IMPOR[jenis]?.label || jenis} berhasil disimpan.` +
+          (dilewati > 0 ? ` ${dilewati} baris dilewati.` : "")
+      );
+      setBerkas(null);
+      setTabelIdx(-1);
+      setHeaderRow(0);
+      setPeta([]);
+      setKeputusanMirip({});
       setNamaFile("");
       if (inputRef.current) inputRef.current.value = "";
     } catch (err) {
@@ -90,7 +238,10 @@ export default function ImporData({
 
   if (!canEdit) return null;
 
-  const def = JENIS_IMPOR[jenis];
+  const headers = tabel?.baris?.[headerRow] || [];
+  const warnaPesan = /Gagal|Tidak|berkas terbaca|tidak ada/i.test(pesan)
+    ? "border-red-200 bg-red-50 text-red-700"
+    : "border-emerald-200 bg-emerald-50 text-emerald-700";
 
   return (
     <>
@@ -99,7 +250,7 @@ export default function ImporData({
         className="btn btn-outline btn-sm gap-1 text-stone-700"
         onClick={() => setTerbuka(true)}
         data-html2canvas-ignore="true"
-        title="Impor data dari Excel/CSV"
+        title="Impor data dari Excel, CSV, Word, PowerPoint, atau PDF"
       >
         <Upload size={14} /> {label}
       </button>
@@ -112,7 +263,7 @@ export default function ImporData({
           <div className="w-full max-w-3xl rounded-2xl border border-stone-200 bg-white shadow-xl">
             <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
               <h3 className="flex items-center gap-2 text-base font-bold text-stone-800">
-                <FileSpreadsheet size={18} /> Impor Data dari Excel/CSV
+                <FileSpreadsheet size={18} /> Impor Data
               </h3>
               <button className="btn btn-ghost btn-xs text-stone-500" type="button" onClick={tutup}>
                 <X size={16} />
@@ -128,13 +279,7 @@ export default function ImporData({
                       key={id}
                       type="button"
                       className={`btn btn-xs ${jenis === id ? "btn-neutral" : "btn-ghost text-stone-600"}`}
-                      onClick={() => {
-                        setJenis(id);
-                        setTeks("");
-                        setNamaFile("");
-                        setPesan("");
-                        if (inputRef.current) inputRef.current.value = "";
-                      }}
+                      onClick={() => pilihJenis(id)}
                     >
                       {JENIS_IMPOR[id]?.label || id}
                     </button>
@@ -145,12 +290,14 @@ export default function ImporData({
               <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600 space-y-2">
                 <p className="font-semibold text-stone-700">Cara pakai</p>
                 <ol className="list-decimal space-y-1 pl-4">
-                  <li>Unduh contoh format CSV, lalu buka di Excel/Google Sheets.</li>
-                  <li>Isi data di bawah baris judul. Simpan sebagai CSV (pemisah koma atau titik koma).</li>
-                  <li>Unggah berkas di sini, periksa pratinjau, lalu tekan Simpan.</li>
+                  <li>Pilih berkas — tidak perlu disimpan ulang ke CSV. Excel, CSV, Word, PowerPoint, dan PDF bisa langsung diunggah.</li>
+                  <li>Website mencari sendiri tabel yang cocok dengan jenis data yang dipilih.</li>
+                  <li>Periksa pratinjau. Kalau perlu, pilih lembar lain atau sesuaikan pemetaan kolom.</li>
+                  <li>Tekan Simpan untuk memasukkan baris yang benar.</li>
                 </ol>
+                <p className="text-[11px] text-stone-500">Format: {FORMAT_DIDUKUNG}.</p>
                 <button type="button" className="btn btn-outline btn-xs text-stone-700 gap-1" onClick={unduhContoh}>
-                  <Download size={13} /> Unduh contoh ({def?.kolom.map((k) => def.judulKolom[k]).join("; ")})
+                  <Download size={13} /> Unduh contoh CSV ({def?.kolom.map((k) => def.judulKolom[k]).join("; ")})
                 </button>
               </div>
 
@@ -158,32 +305,100 @@ export default function ImporData({
                 <input
                   ref={inputRef}
                   type="file"
-                  accept=".csv,.txt,text/csv"
+                  accept={ATRIBUT_ACCEPT}
                   className="file-input file-input-bordered file-input-sm w-full max-w-md text-xs"
                   onChange={bacaFile}
+                  disabled={memuat || sibuk}
                 />
                 {namaFile && <span className="text-xs text-stone-500">{namaFile}</span>}
+                {memuat && <span className="text-xs text-stone-500">Membaca berkas...</span>}
               </div>
 
-              {pesan && (
-                <p
-                  className={`rounded-lg border px-3 py-2 text-xs ${
-                    pesan.includes("Gagal") || pesan.includes("Tidak ada")
-                      ? "border-red-200 bg-red-50 text-red-700"
-                      : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  }`}
-                >
-                  {pesan}
-                </p>
+              {pesan && <p className={`rounded-lg border px-3 py-2 text-xs ${warnaPesan}`}>{pesan}</p>}
+
+              {galat && (
+                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{galat}</p>
+              )}
+
+              {berkas && (
+                <div className="space-y-2 rounded-xl border border-stone-200 p-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-stone-600">
+                      Lembar / tabel yang dibaca
+                      <select
+                        className="select select-bordered select-xs max-w-md text-xs font-normal"
+                        value={tabelIdx}
+                        onChange={(e) => pilihTabel(Number(e.target.value))}
+                      >
+                        {berkas.tabel.map((t, i) => (
+                          <option key={`${t.nama}-${i}`} value={i}>
+                            {t.nama} ({t.baris.length} baris)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {tabel && (
+                      <label className="flex flex-col gap-1 text-xs font-semibold text-stone-600">
+                        Baris judul kolom
+                        <input
+                          type="number"
+                          min={1}
+                          max={tabel.baris.length}
+                          value={headerRow + 1}
+                          onChange={(e) => gantiBarisJudul(e.target.value)}
+                          className="input input-bordered input-xs w-24 text-xs font-normal"
+                        />
+                      </label>
+                    )}
+                  </div>
+                  {tabel && (
+                    <p className="text-[11px] text-stone-500">
+                      Sumber: {tabel.asal}. Kolom di bawah ini berasal dari baris judul ke-{headerRow + 1}. Pilih tujuan tiap kolom;
+                      pilih &quot;Abaikan&quot; untuk kolom yang tidak dipakai. Beberapa kolom boleh menuju tujuan yang sama.
+                    </p>
+                  )}
+                  {tabel && (
+                    <details className="rounded-lg border border-stone-200 bg-stone-50/60 px-2 py-1 text-xs" open={peta.length === 0}>
+                      <summary className="cursor-pointer py-1 font-semibold text-stone-700">
+                        Pemetaan kolom ({headers.filter((h, i) => String(h || "").trim() || peta[i]).length} kolom)
+                      </summary>
+                      <div className="grid gap-2 pb-2 pt-1 sm:grid-cols-2">
+                        {headers.map((h, i) => {
+                          const judulKolom = String(h || "").trim();
+                          if (!judulKolom && !peta[i]) return null;
+                          return (
+                            <label key={i} className="flex items-center gap-2 text-xs">
+                              <span className="min-w-0 flex-1 truncate text-stone-600" title={judulKolom || `Kolom ${i + 1}`}>
+                                {judulKolom || `(tanpa judul) kolom ${i + 1}`}
+                              </span>
+                              <span className="text-stone-400">→</span>
+                              <select
+                                value={peta[i] || ""}
+                                onChange={(e) => gantiPeta(i, e.target.value)}
+                                className="select select-bordered select-xs w-32 text-xs"
+                              >
+                                <option value="">Abaikan</option>
+                                {def?.kolom.map((k) => (
+                                  <option key={k} value={k}>
+                                    {def.judulKolom[k] || k}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          );
+                        })}
+                        {headers.length === 0 && <p className="text-xs italic text-stone-500">Tidak ada judul kolom.</p>}
+                      </div>
+                    </details>
+                  )}
+                </div>
               )}
 
               {pratinjau?.galat && (
-                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                  {pratinjau.galat}
-                </p>
+                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{pratinjau.galat}</p>
               )}
 
-              {pratinjau && !pratinjau.galat && (
+              {berkas && pratinjau && !pratinjau.galat && (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     <span className="font-semibold text-stone-700">Pratinjau</span>
@@ -196,27 +411,29 @@ export default function ImporData({
                   </div>
 
                   {pratinjau.baris.length === 0 ? (
-                    <p className="text-xs italic text-stone-500">Berkas tidak berisi data.</p>
+                    <p className="text-xs italic text-stone-500">Tidak ada baris data di bawah baris judul yang dipilih.</p>
                   ) : (
                     <div className="max-h-72 overflow-auto rounded-lg border border-stone-200">
                       <table className="table table-xs w-full">
                         <thead className="sticky top-0 bg-stone-50">
                           <tr>
                             <th>#</th>
-                            {pratinjau.headers.map((k) => (
-                              <th key={k} className="whitespace-nowrap">{def?.judulKolom[k] || k}</th>
+                            {def?.kolom.map((k) => (
+                              <th key={k} className="whitespace-nowrap">{def.judulKolom[k] || k}</th>
                             ))}
                             <th>Status</th>
+                            {jenis === "vendor" && <th className="min-w-[220px]">Kecocokan vendor</th>}
                           </tr>
                         </thead>
                         <tbody>
-                          {pratinjau.baris.slice(0, 200).map((b) => {
+                          {pratinjau.baris.slice(0, 200).map((b, i) => {
                             const benar = b.galat.length === 0;
+                            const dugaan = dugaanVendor[i];
                             return (
                               <tr key={b.no} className={benar ? "" : "bg-red-50/60"}>
                                 <td className="text-stone-400">{b.no}</td>
-                                {pratinjau.headers.map((k) => (
-                                  <td key={k} className="whitespace-nowrap">{b.sel[k] || "-"}</td>
+                                {def.kolom.map((k) => (
+                                  <td key={k} className="whitespace-pre-line align-top">{b.sel[k] || "-"}</td>
                                 ))}
                                 <td>
                                   {benar ? (
@@ -225,6 +442,34 @@ export default function ImporData({
                                     <span className="text-red-700">{b.galat.join(" ")}</span>
                                   )}
                                 </td>
+                                {jenis === "vendor" && (
+                                  <td>
+                                    {!benar ? (
+                                      <span className="text-stone-400">-</span>
+                                    ) : dugaan?.yakin ? (
+                                      <span className="text-emerald-700">
+                                        Digabung ke <b>{dugaan.vendor.nama}</b>
+                                      </span>
+                                    ) : dugaan ? (
+                                      <div className="space-y-1">
+                                        <p className="text-amber-700">
+                                          Mungkin sama dengan <b>{dugaan.vendor.nama}</b> ({Math.round(dugaan.skor * 100)}%)
+                                        </p>
+                                        <select
+                                          className="select select-bordered select-xs w-full text-xs"
+                                          value={keputusanMirip[b.no] || "baru"}
+                                          onChange={(e) => setKeputusanMirip((lama) => ({ ...lama, [b.no]: e.target.value }))}
+                                        >
+                                          <option value="baru">Buat vendor baru</option>
+                                          <option value="gabung">Gabung ke {dugaan.vendor.nama}</option>
+                                          <option value="lewati">Lewati baris ini</option>
+                                        </select>
+                                      </div>
+                                    ) : (
+                                      <span className="text-stone-400">Vendor baru</span>
+                                    )}
+                                  </td>
+                                )}
                               </tr>
                             );
                           })}
@@ -248,10 +493,10 @@ export default function ImporData({
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                disabled={sibuk || !pratinjau || pratinjau.galat || pratinjau.jumlahValid === 0}
+                disabled={sibuk || memuat || !pratinjau || pratinjau.galat || jumlahSiapSimpan === 0}
                 onClick={simpan}
               >
-                {sibuk ? "Menyimpan..." : `Simpan ${pratinjau?.jumlahValid || 0} baris benar`}
+                {sibuk ? "Menyimpan..." : `Simpan ${jumlahSiapSimpan} data`}
               </button>
             </div>
           </div>

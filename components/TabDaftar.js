@@ -2,11 +2,12 @@
 // Tab berbentuk Daftar (tabel). Kolom ditentukan oleh pustaka atau pengguna.
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import ModalPortal from "@/components/ModalPortal";
-import { parseCsvTabel, csvDariTabel, hitungTabDaftar } from "@/lib/tabPekerjaan";
+import ImporTabelDaftar from "@/components/ImporTabelDaftar";
+import { csvDariTabel, hitungTabDaftar } from "@/lib/tabPekerjaan";
 import { getTanggalHariIniLokal } from "@/lib/tanggalLokal";
-import { Plus, Pencil, Trash2, Search, X, ArrowUpDown, Upload, Download, Banknote } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, X, ArrowUpDown, Download, Banknote } from "lucide-react";
 
 const idBaris = () =>
   `row_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -157,7 +158,6 @@ export default function TabDaftar({ definisi, data, onUpdate, canEdit = true, se
   const [bayar, setBayar] = useState(null);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-  const inputCsvRef = useRef(null);
 
   // Opsi pilihan yang diambil dari tab lain (mis. daftar nama akun).
   const opsiKolom = (k) => {
@@ -354,24 +354,13 @@ export default function TabDaftar({ definisi, data, onUpdate, canEdit = true, se
     URL.revokeObjectURL(url);
   };
 
-  const imporCsv = async (e) => {
-    const file = e.target.files?.[0];
-    if (inputCsvRef.current) inputCsvRef.current.value = "";
-    if (!file) return;
-    setError("");
-    setInfo("");
-    try {
-      const teks = await file.text();
-      const hasil = parseCsvTabel(kolomInput, teks);
-      if (!hasil.ok) {
-        setError(hasil.error);
-        return;
-      }
-      onUpdate([...baris, ...hasil.rows]);
-      setInfo(`${hasil.rows.length} baris diimpor dari ${file.name}.`);
-    } catch (err) {
-      setError(`Gagal membaca file: ${err?.message || "tidak diketahui"}`);
-    }
+  const imporDariBerkas = async (daftarNilai) => {
+    const rows = daftarNilai.map((nilai) => ({
+      id: idBaris(),
+      nilai,
+      dibuat: new Date().toISOString(),
+    }));
+    await onUpdate([...baris, ...rows]);
   };
 
   return (
@@ -395,14 +384,7 @@ export default function TabDaftar({ definisi, data, onUpdate, canEdit = true, se
         <button type="button" className="btn btn-outline btn-sm gap-1 border-stone-300 text-stone-700" onClick={eksporCsv} title="Unduh CSV">
           <Download size={14} /> Ekspor CSV
         </button>
-        {canEdit && (
-          <>
-            <input ref={inputCsvRef} type="file" accept=".csv,text/csv,.txt" className="hidden" onChange={imporCsv} />
-            <button type="button" className="btn btn-outline btn-sm gap-1 border-stone-300 text-stone-700" onClick={() => inputCsvRef.current?.click()} title="Impor dari CSV (Excel: Simpan Sebagai CSV)">
-              <Upload size={14} /> Impor CSV
-            </button>
-          </>
-        )}
+        {canEdit && <ImporTabelDaftar kolom={kolomInput} onImpor={imporDariBerkas} />}
         <span className="text-xs text-stone-500">{tersaring.length} baris</span>
         {ringkasan && !hitung?.kartu?.length && (
           <span className="ml-auto rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700">
