@@ -1,12 +1,13 @@
 // app/(auth)/login/page.js
 "use client";
 
-import { useState } from "react";
-import { signInWithPopup, signOut } from "firebase/auth";
+import { useEffect, useState } from "react";
+import { signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from "firebase/auth";
 import { auth, provider, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { verifyPassword, hashPassword } from "@/lib/authdata";
+import { perluRedirectGoogle } from "@/lib/googleAuth";
 import { User, Eye, EyeOff, Lock, ArrowRight, Save, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export default function Login() {
@@ -27,52 +28,91 @@ export default function Login() {
 
   const router = useRouter();
 
+  const prosesUserGoogle = async (user) => {
+    const userRef = doc(db, "users", user.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      // Bedakan akun yang belum pernah daftar dengan akun Viewer lama,
+      // supaya pesannya jelas dan tidak menyuruh orang menebak.
+      let viewerLama = false;
+      try {
+        const viewerSnap = await getDoc(doc(db, "viewers", user.uid));
+        viewerLama = viewerSnap.exists();
+      } catch (err) {}
+
+      await signOut(auth);
+      setError(
+        viewerLama
+          ? "Akun ini terdaftar sebagai Viewer lama. Viewer sekarang tidak perlu login. Silakan Sign Up sebagai User dengan akun Google yang sama untuk membuat workspace sendiri."
+          : "Akun ini belum terdaftar sebagai User. Silakan Sign Up dulu."
+      );
+      return false;
+    }
+
+    const data = userSnap.data();
+    if (!data.passwordHash) {
+      await signOut(auth);
+      setError("Akun ini belum punya password. Silakan Sign Up ulang.");
+      return false;
+    }
+
+    setUserData({ ...data, _uid: user.uid });
+    setStep("password");
+    return true;
+  };
+
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError("");
 
     try {
       const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      const userRef = doc(db, "users", user.uid);
-      const userSnap = await getDoc(userRef);
-
-      if (!userSnap.exists()) {
-        // Bedakan akun yang belum pernah daftar dengan akun Viewer lama,
-        // supaya pesannya jelas dan tidak menyuruh orang menebak.
-        let viewerLama = false;
-        try {
-          const viewerSnap = await getDoc(doc(db, "viewers", user.uid));
-          viewerLama = viewerSnap.exists();
-        } catch (err) {}
-
-        await signOut(auth);
-        setError(
-          viewerLama
-            ? "Akun ini terdaftar sebagai Viewer lama. Viewer sekarang tidak perlu login. Silakan Sign Up sebagai User dengan akun Google yang sama untuk membuat workspace sendiri."
-            : "Akun ini belum terdaftar sebagai User. Silakan Sign Up dulu."
-        );
-        setLoading(false);
-        return;
-      }
-
-      const data = userSnap.data();
-      if (!data.passwordHash) {
-        await signOut(auth);
-        setError("Akun ini belum punya password. Silakan Sign Up ulang.");
-        setLoading(false);
-        return;
-      }
-
-      setUserData({ ...data, _uid: user.uid });
-      setStep("password");
+      await prosesUserGoogle(result.user);
       setLoading(false);
     } catch (err) {
+      // Popup bisa gagal karena skrip Google diblokir jaringan. Coba jalur
+      // pengalihan halaman yang tidak membutuhkan skrip tersebut.
+      if (perluRedirectGoogle(err)) {
+        console.warn("[login] Popup gagal, mencoba lewat pengalihan halaman:", err?.code);
+        try {
+          await signInWithRedirect(auth, provider);
+          return; // halaman akan dialihkan ke Google
+        } catch (err2) {
+          console.error("[login] Redirect error:", err2);
+          setError("Login gagal: " + err2.message);
+          setLoading(false);
+          return;
+        }
+      }
       console.error("[login] Error:", err);
       setError("Login gagal: " + err.message);
       setLoading(false);
     }
   };
+
+  // Selesaikan login setelah kembali dari halaman Google (signInWithRedirect).
+  useEffect(() => {
+    let aktif = true;
+    (async () => {
+      try {
+        const hasil = await getRedirectResult(auth);
+        if (!aktif || !hasil?.user) return;
+        setLoading(true);
+        await prosesUserGoogle(hasil.user);
+        if (aktif) setLoading(false);
+      } catch (err) {
+        console.error("[login] Redirect result error:", err);
+        if (aktif) {
+          setError("Login gagal: " + err.message);
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      aktif = false;
+    };
+  }, []);
 
   const handleVerifyPassword = async () => {
     if (!password) {
@@ -253,7 +293,7 @@ export default function Login() {
                   onClick={handleCancel}
                   disabled={loading}
                 >
-                  ← Batal
+                  â† Batal
                 </button>
                 <button
                   className="text-stone-500 transition hover:text-stone-900"
@@ -352,7 +392,7 @@ export default function Login() {
                 onClick={() => { setStep("password"); setNewPassword(""); setConfirmPassword(""); setResetError(""); }}
                 disabled={loading || resetSuccess}
               >
-                ← Batal reset
+                â† Batal reset
               </button>
             </div>
           )}

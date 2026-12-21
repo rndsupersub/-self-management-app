@@ -2,12 +2,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { signInWithPopup, signOut } from "firebase/auth";
+import { signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from "firebase/auth";
 import { auth, provider, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { hashPassword, validatePassword, validateEmail, nowISO } from "@/lib/authdata";
 import { TEMPLATE_VERSION } from "@/lib/akunBaru";
+import { perluRedirectGoogle } from "@/lib/googleAuth";
 import { UserPlus, User, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 
 export default function Signup() {
@@ -24,37 +25,77 @@ export default function Signup() {
 
   const router = useRouter();
 
+  const lanjutkanSignupGoogle = async (user) => {
+    const userRef = doc(db, "users", user.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (userSnap.exists() && userSnap.data().passwordHash) {
+      setError("Akun ini udah terdaftar sebagai User. Silakan login.");
+      return false;
+    }
+
+    setGoogleUser({
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName || "",
+      photoURL: user.photoURL || "",
+    });
+    setNama(user.displayName || "");
+    setStep("form");
+    return true;
+  };
+
   const handleGoogleSignup = async () => {
     setLoading(true);
     setError("");
 
     try {
       const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      const userRef = doc(db, "users", user.uid);
-      const userSnap = await getDoc(userRef);
-
-      if (userSnap.exists() && userSnap.data().passwordHash) {
-        setError("Akun ini udah terdaftar sebagai User. Silakan login.");
-        setLoading(false);
-        return;
-      }
-
-      setGoogleUser({
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName || "",
-        photoURL: user.photoURL || "",
-      });
-      setNama(user.displayName || "");
-      setStep("form");
+      await lanjutkanSignupGoogle(result.user);
       setLoading(false);
     } catch (err) {
+      // Popup bisa gagal karena skrip Google diblokir jaringan. Coba jalur
+      // pengalihan halaman yang tidak membutuhkan skrip tersebut.
+      if (perluRedirectGoogle(err)) {
+        console.warn("[signup] Popup gagal, mencoba lewat pengalihan halaman:", err?.code);
+        try {
+          await signInWithRedirect(auth, provider);
+          return; // halaman akan dialihkan ke Google
+        } catch (err2) {
+          console.error("[signup] Redirect error:", err2);
+          setError("Sign up gagal: " + err2.message);
+          setLoading(false);
+          return;
+        }
+      }
       console.error("[signup] Error:", err);
       setError("Sign up gagal: " + err.message);
       setLoading(false);
     }
   };
+
+  // Lanjutkan pendaftaran setelah kembali dari halaman Google.
+  useEffect(() => {
+    let aktif = true;
+    (async () => {
+      try {
+        const hasil = await getRedirectResult(auth);
+        if (!aktif || !hasil?.user) return;
+        setLoading(true);
+        await lanjutkanSignupGoogle(hasil.user);
+        if (aktif) setLoading(false);
+      } catch (err) {
+        console.error("[signup] Redirect result error:", err);
+        if (aktif) {
+          setError("Sign up gagal: " + err.message);
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      aktif = false;
+    };
+  }, []);
 
   const handleSubmit = async () => {
     setError("");
@@ -282,7 +323,7 @@ export default function Signup() {
                 }}
                 disabled={loading}
               >
-                ← Batal
+                â† Batal
               </button>
             </div>
           )}
