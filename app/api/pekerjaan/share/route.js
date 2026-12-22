@@ -144,7 +144,7 @@ export async function GET(req) {
         ok: true,
         ownerUid,
         ptId,
-        role: owner ? "owner" : "edit",
+        role: owner ? "owner" : saya.role,
         // Daftar anggota cuma untuk pemilik.
         members: owner ? anggota : [],
         updatedAt: data?.updatedAt || "",
