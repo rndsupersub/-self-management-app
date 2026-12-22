@@ -6,7 +6,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Upload, Download, X, CheckCircle2, AlertTriangle, FileSpreadsheet } from "lucide-react";
-import { JENIS_IMPOR, contohCsv, buatItemImpor } from "@/lib/imporData";
+import { JENIS_IMPOR, cocokItem, contohCsv, buatItemImpor } from "@/lib/imporData";
 import { bacaBerkasImpor, ATRIBUT_ACCEPT, FORMAT_DIDUKUNG } from "@/lib/imporBerkas";
 import {
   analisisTabelImpor,
@@ -31,6 +31,8 @@ export default function ImporData({
   const [headerRow, setHeaderRow] = useState(0);
   const [peta, setPeta] = useState([]);
   const [keputusanMirip, setKeputusanMirip] = useState({});
+  const [kategoriBawaan, setKategoriBawaan] = useState("");
+  const [kategoriPerBaris, setKategoriPerBaris] = useState({});
   const [namaFile, setNamaFile] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [memuat, setMemuat] = useState(false);
@@ -42,7 +44,7 @@ export default function ImporData({
   const bidang = useMemo(() => bidangDariJenis(jenis), [jenis]);
   const tabel = berkas && tabelIdx >= 0 ? berkas.tabel[tabelIdx] : null;
 
-  const pratinjau = useMemo(() => {
+  const pratinjauDasar = useMemo(() => {
     if (!tabel) return null;
     try {
       return pratinjauTabelImpor(jenis, tabel.baris, headerRow, peta, konteks);
@@ -50,6 +52,37 @@ export default function ImporData({
       return { galat: err?.message || "Gagal membaca tabel.", baris: [], jumlahValid: 0, jumlahSalah: 0 };
     }
   }, [jenis, tabel, headerRow, peta, konteks]);
+
+  const daftarKategoriVendor = useMemo(
+    () => (Array.isArray(konteks?.vendorKategoriList) ? konteks.vendorKategoriList : []),
+    [konteks]
+  );
+
+  // Untuk vendor, kategori tidak boleh diisi diam-diam dengan "Lainnya".
+  // Baris tanpa kategori sah harus dipilihkan kategori bawaan atau per baris.
+  const pratinjau = useMemo(() => {
+    if (jenis !== "vendor") return pratinjauDasar;
+    if (!pratinjauDasar || pratinjauDasar.galat) return pratinjauDasar;
+    const baris = pratinjauDasar.baris.map((b) => {
+      const dariFile = String(b.sel.kategori || "").trim();
+      const pilihan = kategoriPerBaris[b.no] !== undefined
+        ? kategoriPerBaris[b.no]
+        : (dariFile || kategoriBawaan);
+      const sel = pilihan === b.sel.kategori ? b.sel : { ...b.sel, kategori: pilihan };
+      const galat = [...b.galat];
+      if (!pilihan) galat.push("Kategori vendor belum dipilih.");
+      else if (daftarKategoriVendor.length > 0 && !cocokItem(daftarKategoriVendor, pilihan)) {
+        galat.push(`Kategori "${pilihan}" tidak dikenali.`);
+      }
+      return { ...b, sel, galat };
+    });
+    return {
+      ...pratinjauDasar,
+      baris,
+      jumlahValid: baris.filter((b) => b.galat.length === 0).length,
+      jumlahSalah: baris.filter((b) => b.galat.length > 0).length,
+    };
+  }, [pratinjauDasar, jenis, kategoriPerBaris, kategoriBawaan, daftarKategoriVendor]);
 
   // Pemeriksaan vendor yang sudah ada / mirip (hanya untuk impor vendor).
   const dugaanVendor = useMemo(() => {
@@ -77,6 +110,8 @@ export default function ImporData({
     setHeaderRow(0);
     setPeta([]);
     setKeputusanMirip({});
+    setKategoriBawaan("");
+    setKategoriPerBaris({});
     setNamaFile("");
     setPesan("");
     setGalat("");
@@ -130,6 +165,8 @@ export default function ImporData({
     setTabelIdx(-1);
     setPeta([]);
     setHeaderRow(0);
+    setKategoriBawaan("");
+    setKategoriPerBaris({});
     setMemuat(true);
     try {
       const hasil = await bacaBerkasImpor(file);
@@ -149,6 +186,8 @@ export default function ImporData({
     setPesan("");
     setGalat("");
     setKeputusanMirip({});
+    setKategoriBawaan("");
+    setKategoriPerBaris({});
     if (berkas) terapkanHasil(berkas, id);
   };
 
@@ -157,6 +196,8 @@ export default function ImporData({
     setTabelIdx(idx);
     setPesan("");
     setKeputusanMirip({});
+    setKategoriBawaan("");
+    setKategoriPerBaris({});
     const a = analisisTabelImpor(jenis, berkas.tabel[idx].baris, konteks);
     if (a) {
       setHeaderRow(a.headerRow);
@@ -175,11 +216,14 @@ export default function ImporData({
     setHeaderRow(r);
     setPeta(tebakPemetaan(bidang, tabel.baris[r] || []).peta);
     setKeputusanMirip({});
+    setKategoriBawaan("");
+    setKategoriPerBaris({});
     setGalat("");
   };
 
   const gantiPeta = (kolom, field) => {
     setKeputusanMirip({});
+    setKategoriPerBaris({});
     setPeta((lama) => {
       const baru = Array.isArray(lama) ? [...lama] : [];
       while (baru.length < (tabel?.baris?.[headerRow]?.length || 0)) baru.push("");
@@ -227,6 +271,8 @@ export default function ImporData({
       setHeaderRow(0);
       setPeta([]);
       setKeputusanMirip({});
+      setKategoriBawaan("");
+      setKategoriPerBaris({});
       setNamaFile("");
       if (inputRef.current) inputRef.current.value = "";
     } catch (err) {
@@ -394,6 +440,31 @@ export default function ImporData({
                 </div>
               )}
 
+              {jenis === "vendor" && berkas && pratinjau && !pratinjau.galat && (
+                <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">
+                  <label className="flex flex-col gap-1 font-semibold text-stone-700 sm:max-w-md">
+                    Kategori untuk vendor yang belum punya kategori di file
+                    <select
+                      className="select select-bordered select-xs w-full text-xs font-normal"
+                      value={kategoriBawaan}
+                      onChange={(e) => setKategoriBawaan(e.target.value)}
+                    >
+                      <option value="">— pilih kategori —</option>
+                      {daftarKategoriVendor.map((k) => (
+                        <option key={k.id} value={k.label}>
+                          {k.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="text-[11px] text-stone-600">
+                    Tidak ada lagi pengisian otomatis ke &quot;Lainnya&quot;. Pilih kategori di sini untuk semua baris yang belum
+                    punya kategori, atau atur per baris lewat kolom Kategori di pratinjau. Baris yang kategorinya belum dipilih
+                    tidak bisa disimpan.
+                  </p>
+                </div>
+              )}
+
               {pratinjau?.galat && (
                 <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{pratinjau.galat}</p>
               )}
@@ -433,7 +504,29 @@ export default function ImporData({
                               <tr key={b.no} className={benar ? "" : "bg-red-50/60"}>
                                 <td className="text-stone-400">{b.no}</td>
                                 {def.kolom.map((k) => (
-                                  <td key={k} className="whitespace-pre-line align-top">{b.sel[k] || "-"}</td>
+                                  <td key={k} className="whitespace-pre-line align-top">
+                                    {jenis === "vendor" && k === "kategori" ? (
+                                      <select
+                                        className="select select-bordered select-xs min-w-[140px] text-xs"
+                                        value={b.sel[k] || ""}
+                                        onChange={(e) =>
+                                          setKategoriPerBaris((lama) => ({ ...lama, [b.no]: e.target.value }))
+                                        }
+                                      >
+                                        <option value="">— pilih —</option>
+                                        {daftarKategoriVendor.map((kat) => (
+                                          <option key={kat.id} value={kat.label}>
+                                            {kat.label}
+                                          </option>
+                                        ))}
+                                        {b.sel[k] && !cocokItem(daftarKategoriVendor, b.sel[k]) && (
+                                          <option value={b.sel[k]}>{b.sel[k]} (tidak dikenali)</option>
+                                        )}
+                                      </select>
+                                    ) : (
+                                      b.sel[k] || "-"
+                                    )}
+                                  </td>
                                 ))}
                                 <td>
                                   {benar ? (
