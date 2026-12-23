@@ -580,6 +580,12 @@ export default function SettingKeuangan({
             ))}
           </div>
 
+          {activeJenisKategori === "keluar" && (
+            <p className="text-[11px] text-gray-500 mb-2">
+              Kategori di tab Keluar juga dipakai saat mencatat <strong>Pakai Tabungan</strong>.
+            </p>
+          )}
+
           {/* FORM TAMBAH KATEGORI */}
           <div className="flex gap-2 mb-3">
             <input

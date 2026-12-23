@@ -37,7 +37,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
   const sampaiTanggal = tanggalPotong < hariIni ? tanggalPotong : null;
 
   const periode = useMemo(() => ringkasPeriode(keuanganTransaksi, rentang), [keuanganTransaksi, rentang]);
-  const pengeluaranPeriode = periode.total.keluar + periode.total.sedekah;
+  const pengeluaranPeriode = periode.total.keluar + periode.total.sedekah + periode.total.pakai_tabungan;
 
   const cash = useMemo(() => hitungCash(keuanganTransaksi, sampaiTanggal), [keuanganTransaksi, sampaiTanggal]);
   const pengeluaranMinggu = useMemo(() => hitungPengeluaranMingguIni(keuanganTransaksi, acuan), [keuanganTransaksi, acuan]);
@@ -88,7 +88,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
   }, [goalsList, dompetList, keuanganTransaksi, sampaiTanggal]);
 
   const topPengeluaran = useMemo(() => {
-    const flat = periode.list.filter((t) => t.jenis === "keluar" || t.jenis === "sedekah");
+    const flat = periode.list.filter((t) => t.jenis === "keluar" || t.jenis === "sedekah" || t.jenis === "pakai_tabungan");
 
     // Resolusi kategori satu sumber: lib/keuanganData
     // (kategoriId → kategori lama → nama dompet), sama seperti tab Riwayat.
@@ -111,7 +111,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
     const bentuk = (s) => ({
       label: s.label,
       sekarangMasuk: s.masuk,
-      sekarangKeluar: s.keluar + s.sedekah,
+      sekarangKeluar: s.keluar + s.sedekah + (s.pakai_tabungan || 0),
       laluMasuk: null,
       laluKeluar: null,
     });

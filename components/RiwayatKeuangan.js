@@ -45,6 +45,7 @@ const LABEL_JENIS = {
   masuk: "Masuk",
   keluar: "Keluar",
   tabungan: "Tabungan",
+  pakai_tabungan: "Pakai Tabungan",
   sedekah: "Sedekah",
 };
 
@@ -52,6 +53,7 @@ const WARNA_JENIS = {
   masuk: "text-green-700 bg-green-50 border-green-200",
   keluar: "text-error bg-red-50 border-red-200",
   tabungan: "text-stone-700 bg-stone-100 border-stone-200",
+  pakai_tabungan: "text-amber-800 bg-amber-50 border-amber-200",
   sedekah: "text-orange-700 bg-orange-50 border-orange-200",
 };
 
@@ -236,7 +238,7 @@ export default function RiwayatKeuangan({
 
   const { sekarang, banding, segmen, segmenLalu, labelPeriode, labelPembanding, insight, penjelasan } =
     analisis;
-  const keluarTotal = sekarang.total.keluar + sekarang.total.sedekah;
+  const keluarTotal = sekarang.total.keluar + sekarang.total.sedekah + sekarang.total.pakai_tabungan;
 
   // Segmen periode ini dan periode lalu disejajarkan dari ujung terakhir, supaya
   // "hari ke-1" bertemu "hari ke-1", bukan "hari ke-1" bertemu "hari ke-5".
@@ -247,9 +249,9 @@ export default function RiwayatKeuangan({
       return {
         label: s.label,
         sekarangMasuk: s.masuk,
-        sekarangKeluar: s.keluar + s.sedekah,
+        sekarangKeluar: s.keluar + s.sedekah + (s.pakai_tabungan || 0),
         laluMasuk: p?.masuk ?? null,
-        laluKeluar: p ? p.keluar + p.sedekah : null,
+        laluKeluar: p ? p.keluar + p.sedekah + (p.pakai_tabungan || 0) : null,
       };
     });
   }, [segmen, segmenLalu]);
@@ -387,9 +389,10 @@ export default function RiwayatKeuangan({
           selisih={banding.keluar}
           warna={keluarTotal > 0 ? "text-error" : "text-gray-800"}
           catatan={
-            sekarang.total.sedekah > 0
-              ? `termasuk sedekah ${formatRupiah(sekarang.total.sedekah)}`
-              : null
+            [
+              sekarang.total.sedekah > 0 ? `termasuk sedekah ${formatRupiah(sekarang.total.sedekah)}` : null,
+              sekarang.total.pakai_tabungan > 0 ? `termasuk pakai tabungan ${formatRupiah(sekarang.total.pakai_tabungan)}` : null,
+            ].filter(Boolean).join(" · ") || null
           }
         />
         <Kartu

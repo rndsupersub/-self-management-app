@@ -9,7 +9,7 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [confirmHapus, setConfirmHapus] = useState(null);
-  const [formData, setFormData] = useState({ nama: "", target: "" });
+  const [formData, setFormData] = useState({ nama: "", target: "", rutinBulanan: false });
   const [errorMsg, setErrorMsg] = useState("");
 
   const goalsData = useMemo(() => {
@@ -37,12 +37,12 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
   }, [goalsData]);
 
   const handleBukaForm = () => {
-    setFormData({ nama: "", target: "" });
+    setFormData({ nama: "", target: "", rutinBulanan: false });
     setEditingId(null); setErrorMsg(""); setShowForm(true);
   };
 
   const handleBukaEdit = (goal) => {
-    setFormData({ nama: goal.nama, target: goal.target || "" });
+    setFormData({ nama: goal.nama, target: goal.target || "", rutinBulanan: !!goal.rutinBulanan });
     setEditingId(goal.id); setErrorMsg(""); setShowForm(true);
   };
 
@@ -77,13 +77,13 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
           d.id === walletId ? { ...d, nama, tipe: "target" } : d
         );
       }
-      const newGoal = { id: editingId, nama, target, walletId };
+      const newGoal = { id: editingId, nama, target, walletId, rutinBulanan: !!formData.rutinBulanan };
       const updated = (goalsList || []).map((g) => (g.id === editingId ? newGoal : g));
       if (onUpdateDompetList) onUpdateDompetList(dompetBaru);
       onUpdateGoalsList(updated);
     } else {
       const walletId = generateId("dompet");
-      const newGoal = { id: generateId("goal"), nama, target, walletId };
+      const newGoal = { id: generateId("goal"), nama, target, walletId, rutinBulanan: !!formData.rutinBulanan };
       if (onUpdateDompetList) onUpdateDompetList([...dompetAwal, buatDompet(walletId)]);
       onUpdateGoalsList([...(goalsList || []), newGoal]);
     }
@@ -148,10 +148,17 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">Target (Rp) *</label>
+              <label className="text-xs font-semibold text-gray-600 mb-1 block">{formData.rutinBulanan ? "Target per Bulan (Rp) *" : "Target (Rp) *"}</label>
               <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="2000000" value={formData.target} onChange={(e) => setFormData({ ...formData, target: e.target.value })} />
               {formData.target && <p className="text-xs text-gray-500 mt-1">= {formatRupiah(formData.target)}</p>}
             </div>
+
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" className="checkbox checkbox-sm mt-0.5" checked={!!formData.rutinBulanan} onChange={(e) => setFormData({ ...formData, rutinBulanan: e.target.checked })} />
+              <span className="text-xs text-gray-600">
+                <strong>Dana rutin bulanan</strong> — target diisi ulang tiap bulan (contoh: Service Motor). Sisa yang belum dipakai ikut dihitung bulan berikutnya.
+              </span>
+            </label>
 
             <p className="text-[10px] text-gray-500">
               Dompet tabungan dibuat otomatis untuk goal ini (1 goal = 1 dompet). Uang yang ditabung ke dompet tersebut menambah progress goal.
@@ -184,7 +191,7 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
                     <h4 className="text-base font-bold text-gray-800 flex items-center gap-1">
                       {goal.persen >= 100 && <CheckCircle2 size={16} className="text-green-600"/>} {goal.nama}
                     </h4>
-                    <p className="text-xs text-gray-500 mt-0.5">Sumber: {getWalletNama(goal.walletId)}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Sumber: {getWalletNama(goal.walletId)}{goal.rutinBulanan ? " • Rutin bulanan" : " • Sekali jalan"}</p>
                   </div>
                   <div className="flex gap-1">
                     <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => handleBukaEdit(goal)}><Pencil size={14}/></button>
@@ -194,7 +201,7 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
                 <progress className={`progress w-full h-3 ${getProgressColor(goal.persen)}`} value={goal.persen} max="100" />
                 <div className="flex justify-between text-xs mt-2">
                   <span className="text-gray-600">{formatRupiah(goal.saldo)}</span>
-                  <span className="font-semibold text-gray-700">{goal.persen}% dari {formatRupiah(goal.target)}</span>
+                  <span className="font-semibold text-gray-700">{goal.persen}% dari {formatRupiah(goal.target)}{goal.rutinBulanan ? "/bulan" : ""}</span>
                 </div>
                 {goal.persen < 100 && <p className="text-xs text-gray-500 mt-1">Kurang: {formatRupiah(goal.target - goal.saldo)}</p>}
               </div>

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_DOMPET, generateId, formatRupiah, hitungProgressWallet, hitungTotalByJenis, resolveWalletSumberPemasukan } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, generateId, formatRupiah, hitungProgressWallet, hitungPemakaianWallet, hitungTotalByJenis, resolveWalletSumberPemasukan } from "@/lib/keuanganData";
 import { Wallet, ArrowUpRight, Target, AlertTriangle, Plus, Pencil, Save, Trash2, X, Landmark } from "lucide-react";
 
 // Dompet Target tidak ditambah di sini: dompet target dibuat otomatis dari
@@ -102,7 +102,14 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
     if (d.tipe === "target") {
       // Target dompet target selalu diambil dari goal pasangannya.
       const goal = goalDompet(d.id);
-      return { utama: "Terkumpul", nilai: progress.realisasi, target: goal?.target || 0 };
+      const target = goal?.target || 0;
+      return {
+        utama: "Terkumpul",
+        nilai: progress.realisasi,
+        target,
+        terpakai: hitungPemakaianWallet(keuanganTransaksi, d.id),
+        sisa: Math.max(target - progress.realisasi, 0),
+      };
     }
     return { utama: "Terpakai", nilai: progress.realisasi, budget: d.budget || 0 };
   };
@@ -129,8 +136,9 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
           ) : d.tipe === "target" ? (
             <>
               <p className="text-sm text-gray-700">Terkumpul: <strong>{formatRupiah(info.nilai)}</strong></p>
-              <p className="text-xs text-gray-500">Target: {formatRupiah(info.target || 0)}</p>
-              <p className="text-[10px] text-gray-400">Target & nama diatur di Kelola Goals</p>
+              <p className="text-xs text-gray-500">Target: {formatRupiah(info.target || 0)} • Sisa: {formatRupiah(info.sisa || 0)}</p>
+              <p className="text-xs text-amber-700">Terpakai: {formatRupiah(info.terpakai || 0)}</p>
+              <p className="text-[10px] text-gray-400">Target &amp; nama diatur di Kelola Goals. Saldo berkurang lewat &quot;Pakai Tabungan&quot;.</p>
             </>
           ) : (
             <>
@@ -146,7 +154,7 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
   return (
     <div className="space-y-4">
       <div className="alert alert-info py-2 text-xs flex items-center gap-2">
-        <Wallet size={16} /> <span><strong>Pemasukan</strong> untuk sumber uang masuk (gaji harian/mingguan/bulanan). <strong>Spending</strong> untuk pengeluaran harian (punya budget periode). <strong>Target</strong> dibuat otomatis dari Kelola Goals (1 goal = 1 dompet).</span>
+        <Wallet size={16} /> <span><strong>Pemasukan</strong> untuk sumber uang masuk (gaji harian/mingguan/bulanan). <strong>Spending</strong> untuk pengeluaran harian (punya budget periode). <strong>Target</strong> dibuat otomatis dari Kelola Goals (1 goal = 1 dompet). Saldo dompet target berkurang saat kamu mencatat <strong>Pakai Tabungan</strong>.</span>
       </div>
 
       <div className="flex justify-between items-center flex-wrap gap-2">

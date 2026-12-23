@@ -48,7 +48,7 @@ import { ambilUsernameBot } from "@/lib/telegramBots";
 import { chatGrup, dipanggilBotUtama } from "@/lib/telegramGrup";
 import { resolveUser } from "@/lib/telegramUser";
 import { syncUserToSheets } from "@/lib/sheetsSync";
-import { deriveWalletId, getKategoriList, terapkanAksiTransaksi } from "@/lib/keuanganData";
+import { deriveWalletId, getKategoriList, terapkanAksiTransaksi, ARAH_UANG, cekPakaiTabungan } from "@/lib/keuanganData";
 import { getMingguRange, getBulanRange } from "@/lib/laporanData";
 import { getPeriodeRange } from "@/lib/evaluasiData";
 
@@ -733,13 +733,29 @@ async function saveWizard(firestore, userData, state) {
   if (menuId === "keuangan") {
     const tanggalTrx = f.tanggal || todayStr;
     const kategoriList = getKategoriList(userData.keuanganKategori);
+    const dompetList = Array.isArray(userData.keuanganDompet) ? userData.keuanganDompet : [];
+    const tipeDompet = ARAH_UANG[f.jenis]?.tipeDompet || "spending";
+    // Dompet dipilih di wizard. Kalau tidak ada (data lama), turunkan seperti
+    // sebelumnya. Dengan begitu dompet baru langsung bisa dipakai di bot.
+    const dompetPilihan = dompetList.find(
+      (d) => d?.id === f.walletId && d?.tipe === tipeDompet
+    );
+    const walletId =
+      dompetPilihan?.id ||
+      deriveWalletId(kategoriList, f.jenis, f.kategoriId, dompetList);
+    const nominal = parseInt(f.nominal) || 0;
+    if (
+      f.jenis === "pakai_tabungan" &&
+      !dompetList.some((d) => d?.id === walletId && d?.tipe === "target")
+    ) {
+      throw new Error("Dompet tabungan belum ada. Atur dulu di web (Kelola Dompet).");
+    }
     const trxBaru = {
       id: `trx_${Date.now()}`,
       jenis: f.jenis,
-      nominal: parseInt(f.nominal) || 0,
+      nominal,
       kategoriId: f.kategoriId || "",
-      // Dompet diturunkan dari kategori (sama kayak web), bukan ditanya manual.
-      walletId: deriveWalletId(kategoriList, f.jenis, f.kategoriId, userData.keuanganDompet || []),
+      walletId,
       metode: f.metode || "Cash",
       catatan: f.catatan || "",
       sumber: "telegram",
@@ -751,6 +767,15 @@ async function saveWizard(firestore, userData, state) {
     await firestore.runTransaction(async (tx) => {
       const snap = await tx.get(userRef);
       const transaksi = snap.data()?.keuanganTransaksi || {};
+      if (f.jenis === "pakai_tabungan") {
+        const galat = cekPakaiTabungan({
+          keuanganTransaksi: transaksi,
+          walletId,
+          nominal,
+          tanggal: tanggalTrx,
+        });
+        if (galat) throw new Error(galat);
+      }
       tx.update(userRef, {
         keuanganTransaksi: terapkanAksiTransaksi(transaksi, {
           aksi: "tambah",
