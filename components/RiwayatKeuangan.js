@@ -21,7 +21,7 @@ import {
   Target,
   Lightbulb,
 } from "lucide-react";
-import { DEFAULT_KATEGORI, DEFAULT_DOMPET, formatRupiah } from "@/lib/keuanganData";
+import { DEFAULT_KATEGORI, DEFAULT_DOMPET, formatRupiah, infoPakaiTabungan } from "@/lib/keuanganData";
 import { PERIODE_RIWAYAT, analisisRiwayat } from "@/lib/riwayatKeuangan";
 import { getTanggalHariIniLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import GrafikGaris from "@/components/GrafikGaris";
@@ -122,6 +122,22 @@ function Penjelasan({ data, labelSekarang, labelLalu }) {
         </div>
 
         <p className="text-sm text-gray-700 leading-relaxed">{data.ringkas}</p>
+
+        {(data.pelanggaranTabungan || []).length > 0 && (
+          <div className="rounded border border-red-200 bg-red-50 p-2.5">
+            <p className="text-xs font-semibold text-red-800 flex items-center gap-1 mb-1">
+              <AlertTriangle size={13} /> Tabungan dipakai tidak sesuai tujuan
+            </p>
+            <ul className="space-y-1">
+              {(data.pelanggaranTabungan || []).map((p, i) => (
+                <li key={i} className="text-xs text-red-800 leading-relaxed flex gap-1.5">
+                  <span className="text-red-400">•</span>
+                  <span>{p.pesan}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {(data.penyebab || []).length > 0 && (
           <div>
@@ -224,6 +240,7 @@ export default function RiwayatKeuangan({
   keuanganTransaksi = {},
   kategoriList = DEFAULT_KATEGORI,
   dompetList = DEFAULT_DOMPET,
+  goalsList = [],
 }) {
   const [kunci, setKunci] = useState("bulan");
   const hariIni = getTanggalHariIniLokal();
@@ -533,7 +550,12 @@ export default function RiwayatKeuangan({
                       </p>
                     </div>
                     <div className="space-y-1">
-                      {list.map((trx) => (
+                      {list.map((trx) => {
+                        const infoTabungan =
+                          trx.jenis === "pakai_tabungan"
+                            ? infoPakaiTabungan(trx, goalsList, dompetList, kategoriList)
+                            : null;
+                        return (
                         <div
                           key={trx.id || `${trx.jenis}-${trx.nominal}-${trx.catatan}`}
                           className={`flex justify-between items-start gap-2 p-2 rounded border text-xs ${
@@ -547,13 +569,26 @@ export default function RiwayatKeuangan({
                                 {trx.catatan || "-"}
                               </span>
                             </p>
+                            {infoTabungan && (
+                              <p className="text-[11px] mt-0.5 flex flex-wrap items-center gap-1 opacity-90">
+                                <span>
+                                  Dari tabungan: {infoTabungan.namaDompet} · {infoTabungan.namaKategori}
+                                </span>
+                                {infoTabungan.dicek && !infoTabungan.sesuai && (
+                                  <span className="badge badge-xs bg-red-100 text-red-700 border-red-300 font-semibold">
+                                    Tidak sesuai tujuan
+                                  </span>
+                                )}
+                              </p>
+                            )}
                           </div>
                           <span className="font-bold whitespace-nowrap">
                             {trx.jenis === "masuk" ? "+" : "-"}
                             {formatRupiah(trx.nominal)}
                           </span>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 );

@@ -2,14 +2,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DEFAULT_GOALS, DEFAULT_DOMPET, generateId, formatRupiah, hitungProgressGoal } from "@/lib/keuanganData";
+import { DEFAULT_GOALS, DEFAULT_DOMPET, DEFAULT_KATEGORI_BARU, generateId, formatRupiah, hitungProgressGoal, daftarKategori, kategoriDiizinkanGoal } from "@/lib/keuanganData";
 import { Target, Wallet, PieChart, Pencil, Trash2, Plus, Save, X, AlertTriangle, CheckCircle2 } from "lucide-react";
 
-export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = DEFAULT_DOMPET, keuanganTransaksi = {}, onUpdateGoalsList, onUpdateDompetList }) {
+export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = DEFAULT_DOMPET, keuanganTransaksi = {}, kategoriList = DEFAULT_KATEGORI_BARU, onUpdateGoalsList, onUpdateDompetList }) {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [confirmHapus, setConfirmHapus] = useState(null);
-  const [formData, setFormData] = useState({ nama: "", target: "", rutinBulanan: false });
+  const [formData, setFormData] = useState({ nama: "", target: "", rutinBulanan: false, kategoriBoleh: [] });
+  const kategoriKeluar = useMemo(() => daftarKategori(kategoriList, "keluar"), [kategoriList]);
   const [errorMsg, setErrorMsg] = useState("");
 
   const goalsData = useMemo(() => {
@@ -37,12 +38,16 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
   }, [goalsData]);
 
   const handleBukaForm = () => {
-    setFormData({ nama: "", target: "", rutinBulanan: false });
+    setFormData({ nama: "", target: "", rutinBulanan: false, kategoriBoleh: [] });
     setEditingId(null); setErrorMsg(""); setShowForm(true);
   };
 
   const handleBukaEdit = (goal) => {
-    setFormData({ nama: goal.nama, target: goal.target || "", rutinBulanan: !!goal.rutinBulanan });
+    const bolehTersimpan = Array.isArray(goal.kategoriBoleh) ? goal.kategoriBoleh.filter(Boolean) : [];
+    const kategoriBoleh = bolehTersimpan.length > 0
+      ? bolehTersimpan
+      : kategoriDiizinkanGoal(goal, kategoriList).map((k) => k.id);
+    setFormData({ nama: goal.nama, target: goal.target || "", rutinBulanan: !!goal.rutinBulanan, kategoriBoleh });
     setEditingId(goal.id); setErrorMsg(""); setShowForm(true);
   };
 
@@ -53,6 +58,9 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
     if (!nama) { setErrorMsg("Nama goal wajib diisi."); return; }
     const target = parseInt(formData.target);
     if (!target || target <= 0) { setErrorMsg("Target harus lebih dari 0."); return; }
+    const kategoriBoleh = (Array.isArray(formData.kategoriBoleh) ? formData.kategoriBoleh : []).filter((id) =>
+      kategoriKeluar.some((k) => k.id === id)
+    );
 
     const dompetAwal = Array.isArray(dompetList) ? dompetList : [];
     const dompetAda = (id) => dompetAwal.some((d) => d.id === id && d.tipe === "target");
@@ -77,13 +85,13 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
           d.id === walletId ? { ...d, nama, tipe: "target" } : d
         );
       }
-      const newGoal = { id: editingId, nama, target, walletId, rutinBulanan: !!formData.rutinBulanan };
+      const newGoal = { id: editingId, nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, ...(kategoriBoleh.length > 0 ? { kategoriBoleh } : {}) };
       const updated = (goalsList || []).map((g) => (g.id === editingId ? newGoal : g));
       if (onUpdateDompetList) onUpdateDompetList(dompetBaru);
       onUpdateGoalsList(updated);
     } else {
       const walletId = generateId("dompet");
-      const newGoal = { id: generateId("goal"), nama, target, walletId, rutinBulanan: !!formData.rutinBulanan };
+      const newGoal = { id: generateId("goal"), nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, ...(kategoriBoleh.length > 0 ? { kategoriBoleh } : {}) };
       if (onUpdateDompetList) onUpdateDompetList([...dompetAwal, buatDompet(walletId)]);
       onUpdateGoalsList([...(goalsList || []), newGoal]);
     }
@@ -104,6 +112,10 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
     setConfirmHapus(null);
   };
   const getWalletNama = (walletId) => dompetList.find((d) => d.id === walletId)?.nama || walletId;
+  const labelBolehDipakai = (goal) => {
+    const daftar = kategoriDiizinkanGoal(goal, kategoriList);
+    return daftar.length > 0 ? daftar.map((k) => k.nama).join(", ") : "tidak ada kategori";
+  };
   const getProgressColor = (persen) => persen >= 100 ? "progress-success" : persen >= 50 ? "progress-primary" : "progress-warning";
 
   return (
@@ -160,6 +172,32 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
               </span>
             </label>
 
+            <div>
+              <label className="text-xs font-semibold text-gray-600 mb-1 block">Boleh dipakai untuk</label>
+              <div className="flex flex-wrap gap-1">
+                {kategoriKeluar.map((k) => (
+                  <button
+                    type="button"
+                    key={k.id}
+                    className={`btn btn-xs ${formData.kategoriBoleh.includes(k.id) ? "btn-primary" : "btn-outline"}`}
+                    onClick={() =>
+                      setFormData((f) => ({
+                        ...f,
+                        kategoriBoleh: f.kategoriBoleh.includes(k.id)
+                          ? f.kategoriBoleh.filter((x) => x !== k.id)
+                          : [...f.kategoriBoleh, k.id],
+                      }))
+                    }
+                  >
+                    {k.nama}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-gray-500 mt-1">
+                Kategori yang boleh memakai uang tabungan goal ini. Kalau tidak ada yang dipilih, dipakai aturan otomatis dari nama goal: Dana Darurat → Darurat/Tak Terduga, Tabungan Umum → semua kategori, lainnya → tidak boleh dipakai.
+              </p>
+            </div>
+
             <p className="text-[10px] text-gray-500">
               Dompet tabungan dibuat otomatis untuk goal ini (1 goal = 1 dompet). Uang yang ditabung ke dompet tersebut menambah progress goal.
             </p>
@@ -192,6 +230,7 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
                       {goal.persen >= 100 && <CheckCircle2 size={16} className="text-green-600"/>} {goal.nama}
                     </h4>
                     <p className="text-xs text-gray-500 mt-0.5">Sumber: {getWalletNama(goal.walletId)}{goal.rutinBulanan ? " • Rutin bulanan" : " • Sekali jalan"}</p>
+                    <p className="text-[10px] text-gray-500">Boleh dipakai untuk: {labelBolehDipakai(goal)}</p>
                   </div>
                   <div className="flex gap-1">
                     <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => handleBukaEdit(goal)}><Pencil size={14}/></button>

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_DOMPET, generateId, formatRupiah, hitungProgressWallet, hitungPemakaianWallet, hitungTotalByJenis, resolveWalletSumberPemasukan } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_KATEGORI_BARU, generateId, formatRupiah, formatTanggalPendek, hitungProgressWallet, hitungPemakaianWallet, hitungTotalByJenis, resolveWalletSumberPemasukan, daftarPemakaianTabungan } from "@/lib/keuanganData";
 import { Wallet, ArrowUpRight, Target, AlertTriangle, Plus, Pencil, Save, Trash2, X, Landmark } from "lucide-react";
 
 // Dompet Target tidak ditambah di sini: dompet target dibuat otomatis dari
@@ -32,7 +32,7 @@ const WARNA_OPTIONS = [
   { id: "gray", label: "Abu-abu", bg: "bg-gray-500" },
 ];
 
-export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList = [], sumberPemasukanList = [], keuanganTransaksi = {}, onUpdateDompetList }) {
+export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList = [], sumberPemasukanList = [], keuanganTransaksi = {}, kategoriList = DEFAULT_KATEGORI_BARU, onUpdateDompetList }) {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [confirmHapus, setConfirmHapus] = useState(null);
@@ -108,6 +108,7 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
         nilai: progress.realisasi,
         target,
         terpakai: hitungPemakaianWallet(keuanganTransaksi, d.id),
+        pemakaian: daftarPemakaianTabungan(keuanganTransaksi, { walletId: d.id, kategoriList, dompetList }),
         sisa: Math.max(target - progress.realisasi, 0),
       };
     }
@@ -138,6 +139,17 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
               <p className="text-sm text-gray-700">Terkumpul: <strong>{formatRupiah(info.nilai)}</strong></p>
               <p className="text-xs text-gray-500">Target: {formatRupiah(info.target || 0)} • Sisa: {formatRupiah(info.sisa || 0)}</p>
               <p className="text-xs text-amber-700">Terpakai: {formatRupiah(info.terpakai || 0)}</p>
+              {(info.pemakaian || []).length > 0 && (
+                <div className="mt-1 space-y-0.5">
+                  <p className="text-[10px] font-semibold text-gray-500">Rincian pemakaian:</p>
+                  {info.pemakaian.map((p) => (
+                    <p key={p.id} className="text-[10px] text-gray-600 break-words">
+                      • {formatTanggalPendek(p.tanggal)} · {p.namaKategori} · {formatRupiah(p.nominal)}
+                      {p.catatan ? ` · ${p.catatan}` : ""}
+                    </p>
+                  ))}
+                </div>
+              )}
               <p className="text-[10px] text-gray-400">Target &amp; nama diatur di Kelola Goals. Saldo berkurang lewat &quot;Pakai Tabungan&quot;.</p>
             </>
           ) : (

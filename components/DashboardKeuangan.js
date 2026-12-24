@@ -2,7 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING, DEFAULT_KATEGORI, formatRupiah, hitungCash, hitungPengeluaranMingguIni, hitungHealthScore, hitungProgressWallet, getWalletStatus, hitungProgressGoal, generateSmartAlert, namaKategoriTransaksi, getBulanRange, getTanggalHariIni, tambahHari } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING, DEFAULT_KATEGORI, formatRupiah, hitungCash, hitungTotalTabungan, daftarPemakaianTabungan, formatTanggalPendek, hitungPengeluaranMingguIni, hitungHealthScore, hitungProgressWallet, getWalletStatus, hitungProgressGoal, generateSmartAlert, namaKategoriTransaksi, getBulanRange, getTanggalHariIni, tambahHari } from "@/lib/keuanganData";
 import { Wallet, ArrowUpRight, Calendar, Activity, HeartPulse, Target, Landmark, MessageSquare, TrendingUp, BarChart3, Bell, CheckCircle2, AlertTriangle, Info, ChevronLeft, ChevronRight } from "lucide-react";
 import GrafikGaris from "@/components/GrafikGaris";
 import { segmenPeriode, ringkasPeriode } from "@/lib/riwayatKeuangan";
@@ -40,6 +40,15 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
   const pengeluaranPeriode = periode.total.keluar + periode.total.sedekah + periode.total.pakai_tabungan;
 
   const cash = useMemo(() => hitungCash(keuanganTransaksi, sampaiTanggal), [keuanganTransaksi, sampaiTanggal]);
+  const tabunganSaya = useMemo(
+    () => hitungTotalTabungan(keuanganTransaksi, sampaiTanggal),
+    [keuanganTransaksi, sampaiTanggal]
+  );
+  const totalAset = cash + tabunganSaya;
+  const pemakaianTabungan = useMemo(
+    () => daftarPemakaianTabungan(keuanganTransaksi, { kategoriList, dompetList, sampaiTanggal }),
+    [keuanganTransaksi, kategoriList, dompetList, sampaiTanggal]
+  );
   const pengeluaranMinggu = useMemo(() => hitungPengeluaranMingguIni(keuanganTransaksi, acuan), [keuanganTransaksi, acuan]);
   const healthScore = useMemo(
     () => hitungHealthScore(dompetList, goalsList, keuanganTransaksi, setting, tanggalPotong),
@@ -217,13 +226,48 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
         </div>
       </div>
 
-      {/* 4 KARTU RINGKASAN */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* 6 KARTU RINGKASAN */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         <div className={`card shadow border ${cash < 0 ? "bg-red-50 border-red-300" : cash < 300000 ? "bg-yellow-50 border-yellow-300" : "bg-white border-gray-200"}`}>
           <div className="card-body p-4">
             <p className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Wallet size={14}/> Cash Tersedia</p>
             <p className={`text-xl font-bold ${cash < 0 ? "text-error" : cash < 300000 ? "text-yellow-700" : "text-gray-800"}`}>{formatRupiah(cash)}</p>
             {sampaiTanggal && <p className="text-[10px] text-gray-400 mt-1">per {tanggalPotong}</p>}
+          </div>
+        </div>
+
+        <div className="card bg-white shadow border border-gray-200">
+          <div className="card-body p-4">
+            <p className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Landmark size={14}/> Tabungan Saya</p>
+            <p className="text-xl font-bold text-stone-700">{formatRupiah(tabunganSaya)}</p>
+            <p className="text-[10px] text-gray-400 mt-1">
+              Semua setoran − pakai tabungan{sampaiTanggal ? ` · per ${tanggalPotong}` : ""}
+            </p>
+            {pemakaianTabungan.length > 0 && (
+              <div className="mt-2 border-t border-gray-100 pt-1.5 space-y-0.5">
+                <p className="text-[10px] font-semibold text-gray-500">Pemakaian tabungan terakhir:</p>
+                {pemakaianTabungan.slice(0, 5).map((p) => (
+                  <p key={p.id} className="text-[10px] text-gray-600 break-words">
+                    {formatTanggalPendek(p.tanggal)} · {p.namaDompet} · {p.namaKategori} · {formatRupiah(p.nominal)}
+                    {p.catatan ? ` · ${p.catatan}` : ""}
+                  </p>
+                ))}
+                {pemakaianTabungan.length > 5 && (
+                  <p className="text-[10px] text-gray-400">+{pemakaianTabungan.length - 5} pemakaian lain</p>
+                )}
+                <p className="text-[10px] text-gray-400">Rincian per dompet ada di Kelola Dompet.</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className={`card shadow border ${totalAset < 0 ? "bg-red-50 border-red-300" : "bg-white border-gray-200"}`}>
+          <div className="card-body p-4">
+            <p className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Wallet size={14}/> Total Aset</p>
+            <p className={`text-xl font-bold ${totalAset < 0 ? "text-error" : "text-gray-800"}`}>{formatRupiah(totalAset)}</p>
+            <p className="text-[10px] text-gray-400 mt-1">
+              Cash Tersedia + Tabungan Saya{sampaiTanggal ? ` · per ${tanggalPotong}` : ""}
+            </p>
           </div>
         </div>
 
