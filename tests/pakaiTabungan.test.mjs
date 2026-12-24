@@ -15,6 +15,7 @@ import {
   daftarKategori,
   daftarPemakaianTabungan,
   deriveWalletId,
+  dompetDiizinkanGoal,
   hitungCash,
   hitungPemakaianWallet,
   hitungPengeluaranBulanIni,
@@ -22,7 +23,6 @@ import {
   hitungSaldoWallet,
   hitungTotalTabungan,
   infoPakaiTabungan,
-  kategoriDiizinkanGoal,
   pelanggaranPakaiTabungan,
   saldoTabunganTersedia,
 } from "../lib/keuanganData.js";
@@ -180,28 +180,40 @@ test("Tabungan Saya dan Total Aset sesuai contoh: 100rb masuk, 30rb belanja, 5rb
   assert.equal(hitungCash(setelahPakai) + hitungTotalTabungan(setelahPakai), 63000);
 });
 
-test("aturan default boleh dipakai: Dana Darurat, Tabungan Umum, dan goal lain", () => {
+const DOMPET_SPENDING = [
+  { id: "operasional", nama: "Operasional", tipe: "spending" },
+  { id: "lifestyle", nama: "Lifestyle", tipe: "spending" },
+  { id: "keluarga", nama: "Keluarga", tipe: "spending" },
+  { id: "survey", nama: "Survey", tipe: "spending" },
+  { id: "dana_main", nama: "Dana Main", tipe: "spending" },
+  { id: "tak_terduga", nama: "Tak Terduga", tipe: "spending" },
+  { id: "investasi_emas", nama: "Investasi Emas", tipe: "target" },
+  { id: "dana_darurat", nama: "Dana Darurat", tipe: "target" },
+  { id: "tabungan", nama: "Tabungan", tipe: "target" },
+];
+
+test("aturan default boleh dipakai memakai dompet pengeluaran, bukan kategori", () => {
   const danaDarurat = { id: "g1", nama: "Dana Darurat", walletId: "dana_darurat" };
   const tabunganUmum = { id: "g2", nama: "Tabungan Umum", walletId: "tabungan" };
   const emas = { id: "g3", nama: "Investasi Emas", walletId: "investasi_emas" };
 
   assert.deepEqual(
-    kategoriDiizinkanGoal(danaDarurat, DEFAULT_KATEGORI).map((k) => k.id),
-    ["kat_darurat", "kat_tak_terduga"]
+    dompetDiizinkanGoal(danaDarurat, DOMPET_SPENDING).map((d) => d.id),
+    ["tak_terduga"]
   );
   assert.equal(
-    kategoriDiizinkanGoal(tabunganUmum, DEFAULT_KATEGORI).length,
-    DEFAULT_KATEGORI.keluar.length
+    dompetDiizinkanGoal(tabunganUmum, DOMPET_SPENDING).length,
+    DOMPET_SPENDING.filter((d) => d.tipe === "spending").length
   );
-  assert.equal(kategoriDiizinkanGoal(emas, DEFAULT_KATEGORI).length, 0);
+  assert.equal(dompetDiizinkanGoal(emas, DOMPET_SPENDING).length, 0);
 
   // Pengaturan sendiri menggantikan tebakan nama goal.
   assert.deepEqual(
-    kategoriDiizinkanGoal(
-      { ...emas, kategoriBoleh: ["kat_operasional"] },
-      DEFAULT_KATEGORI
-    ).map((k) => k.id),
-    ["kat_operasional"]
+    dompetDiizinkanGoal(
+      { ...emas, dompetBoleh: ["operasional"] },
+      DOMPET_SPENDING
+    ).map((d) => d.id),
+    ["operasional"]
   );
 });
 
@@ -217,6 +229,7 @@ test("pemakaian tabungan yang tidak sesuai tujuan terdeteksi di daftar dan penje
     nominal: 2000,
     walletId: "investasi_emas",
     kategoriId: "kat_operasional",
+    dompetKeluar: "operasional",
     catatan: "",
   };
   const sesuai = {
@@ -224,19 +237,32 @@ test("pemakaian tabungan yang tidak sesuai tujuan terdeteksi di daftar dan penje
     id: "p2",
     walletId: "dana_darurat",
     kategoriId: "kat_darurat",
+    dompetKeluar: "tak_terduga",
   };
 
-  const infoPelanggar = infoPakaiTabungan(pelanggar, goals, DEFAULT_DOMPET, DEFAULT_KATEGORI);
+  const infoPelanggar = infoPakaiTabungan(pelanggar, goals, DOMPET_SPENDING, DEFAULT_KATEGORI);
   assert.equal(infoPelanggar.dicek, true);
   assert.equal(infoPelanggar.sesuai, false);
   assert.equal(infoPelanggar.namaDompet, "Investasi Emas");
   assert.equal(infoPelanggar.namaKategori, "Operasional");
-  assert.equal(infoPakaiTabungan(sesuai, goals, DEFAULT_DOMPET, DEFAULT_KATEGORI).sesuai, true);
+  assert.equal(infoPelanggar.dompetUntukId, "operasional");
+  assert.equal(infoPelanggar.namaUntuk, "Operasional");
+  assert.equal(
+    infoPakaiTabungan(sesuai, goals, DOMPET_SPENDING, DEFAULT_KATEGORI).sesuai,
+    true
+  );
+
+  // Transaksi lama tanpa dompetKeluar: dompet pengeluaran ditebak dari kategori.
+  const lama = { ...pelanggar, id: "p3", dompetKeluar: undefined };
+  const infoLama = infoPakaiTabungan(lama, goals, DOMPET_SPENDING, DEFAULT_KATEGORI);
+  assert.equal(infoLama.dicek, true);
+  assert.equal(infoLama.namaUntuk, "Operasional");
+  assert.equal(infoLama.sesuai, false);
 
   const pelanggaran = pelanggaranPakaiTabungan(
     [pelanggar, sesuai],
     goals,
-    DEFAULT_DOMPET,
+    DOMPET_SPENDING,
     DEFAULT_KATEGORI
   );
   assert.equal(pelanggaran.length, 1);
@@ -247,18 +273,19 @@ test("pemakaian tabungan yang tidak sesuai tujuan terdeteksi di daftar dan penje
 
   const daftar = daftarPemakaianTabungan(
     { "2026-12-23": [pelanggar] },
-    { walletId: "investasi_emas", kategoriList: DEFAULT_KATEGORI, dompetList: DEFAULT_DOMPET }
+    { walletId: "investasi_emas", kategoriList: DEFAULT_KATEGORI, dompetList: DOMPET_SPENDING }
   );
   assert.equal(daftar.length, 1);
   assert.equal(daftar[0].namaDompet, "Investasi Emas");
   assert.equal(daftar[0].namaKategori, "Operasional");
+  assert.equal(daftar[0].namaUntuk, "Operasional");
 
   const hasil = analisisRiwayat(
     { "2026-12-23": [pelanggar] },
     "bulan",
     {
       kategoriList: DEFAULT_KATEGORI,
-      dompetList: DEFAULT_DOMPET,
+      dompetList: DOMPET_SPENDING,
       goalsList: goals,
       hariIni: "2026-12-24",
     }

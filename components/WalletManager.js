@@ -144,7 +144,7 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
                   <p className="text-[10px] font-semibold text-gray-500">Rincian pemakaian:</p>
                   {info.pemakaian.map((p) => (
                     <p key={p.id} className="text-[10px] text-gray-600 break-words">
-                      • {formatTanggalPendek(p.tanggal)} · {p.namaKategori} · {formatRupiah(p.nominal)}
+                      • {formatTanggalPendek(p.tanggal)} · {p.namaUntuk || p.namaKategori} · {formatRupiah(p.nominal)}
                       {p.catatan ? ` · ${p.catatan}` : ""}
                     </p>
                   ))}

@@ -572,7 +572,7 @@ export default function RiwayatKeuangan({
                             {infoTabungan && (
                               <p className="text-[11px] mt-0.5 flex flex-wrap items-center gap-1 opacity-90">
                                 <span>
-                                  Dari tabungan: {infoTabungan.namaDompet} · {infoTabungan.namaKategori}
+                                  Dari tabungan: {infoTabungan.namaDompet} · {infoTabungan.namaUntuk}
                                 </span>
                                 {infoTabungan.dicek && !infoTabungan.sesuai && (
                                   <span className="badge badge-xs bg-red-100 text-red-700 border-red-300 font-semibold">

@@ -2,15 +2,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DEFAULT_GOALS, DEFAULT_DOMPET, DEFAULT_KATEGORI_BARU, generateId, formatRupiah, hitungProgressGoal, daftarKategori, kategoriDiizinkanGoal } from "@/lib/keuanganData";
+import { DEFAULT_GOALS, DEFAULT_DOMPET, generateId, formatRupiah, hitungProgressGoal, dompetDiizinkanGoal } from "@/lib/keuanganData";
 import { Target, Wallet, PieChart, Pencil, Trash2, Plus, Save, X, AlertTriangle, CheckCircle2 } from "lucide-react";
 
-export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = DEFAULT_DOMPET, keuanganTransaksi = {}, kategoriList = DEFAULT_KATEGORI_BARU, onUpdateGoalsList, onUpdateDompetList }) {
+export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = DEFAULT_DOMPET, keuanganTransaksi = {}, onUpdateGoalsList, onUpdateDompetList }) {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [confirmHapus, setConfirmHapus] = useState(null);
-  const [formData, setFormData] = useState({ nama: "", target: "", rutinBulanan: false, kategoriBoleh: [] });
-  const kategoriKeluar = useMemo(() => daftarKategori(kategoriList, "keluar"), [kategoriList]);
+  const [formData, setFormData] = useState({ nama: "", target: "", rutinBulanan: false, dompetBoleh: [] });
+  const dompetSpending = useMemo(() => (Array.isArray(dompetList) ? dompetList : []).filter((d) => d && d.tipe === "spending"), [dompetList]);
   const [errorMsg, setErrorMsg] = useState("");
 
   const goalsData = useMemo(() => {
@@ -38,16 +38,16 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
   }, [goalsData]);
 
   const handleBukaForm = () => {
-    setFormData({ nama: "", target: "", rutinBulanan: false, kategoriBoleh: [] });
+    setFormData({ nama: "", target: "", rutinBulanan: false, dompetBoleh: [] });
     setEditingId(null); setErrorMsg(""); setShowForm(true);
   };
 
   const handleBukaEdit = (goal) => {
-    const bolehTersimpan = Array.isArray(goal.kategoriBoleh) ? goal.kategoriBoleh.filter(Boolean) : [];
-    const kategoriBoleh = bolehTersimpan.length > 0
+    const bolehTersimpan = Array.isArray(goal.dompetBoleh) ? goal.dompetBoleh.filter(Boolean) : [];
+    const dompetBoleh = bolehTersimpan.length > 0
       ? bolehTersimpan
-      : kategoriDiizinkanGoal(goal, kategoriList).map((k) => k.id);
-    setFormData({ nama: goal.nama, target: goal.target || "", rutinBulanan: !!goal.rutinBulanan, kategoriBoleh });
+      : dompetDiizinkanGoal(goal, dompetList).map((d) => d.id);
+    setFormData({ nama: goal.nama, target: goal.target || "", rutinBulanan: !!goal.rutinBulanan, dompetBoleh });
     setEditingId(goal.id); setErrorMsg(""); setShowForm(true);
   };
 
@@ -58,8 +58,8 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
     if (!nama) { setErrorMsg("Nama goal wajib diisi."); return; }
     const target = parseInt(formData.target);
     if (!target || target <= 0) { setErrorMsg("Target harus lebih dari 0."); return; }
-    const kategoriBoleh = (Array.isArray(formData.kategoriBoleh) ? formData.kategoriBoleh : []).filter((id) =>
-      kategoriKeluar.some((k) => k.id === id)
+    const dompetBoleh = (Array.isArray(formData.dompetBoleh) ? formData.dompetBoleh : []).filter((id) =>
+      dompetSpending.some((d) => d.id === id)
     );
 
     const dompetAwal = Array.isArray(dompetList) ? dompetList : [];
@@ -85,13 +85,13 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
           d.id === walletId ? { ...d, nama, tipe: "target" } : d
         );
       }
-      const newGoal = { id: editingId, nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, ...(kategoriBoleh.length > 0 ? { kategoriBoleh } : {}) };
+      const newGoal = { id: editingId, nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, ...(dompetBoleh.length > 0 ? { dompetBoleh } : {}) };
       const updated = (goalsList || []).map((g) => (g.id === editingId ? newGoal : g));
       if (onUpdateDompetList) onUpdateDompetList(dompetBaru);
       onUpdateGoalsList(updated);
     } else {
       const walletId = generateId("dompet");
-      const newGoal = { id: generateId("goal"), nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, ...(kategoriBoleh.length > 0 ? { kategoriBoleh } : {}) };
+      const newGoal = { id: generateId("goal"), nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, ...(dompetBoleh.length > 0 ? { dompetBoleh } : {}) };
       if (onUpdateDompetList) onUpdateDompetList([...dompetAwal, buatDompet(walletId)]);
       onUpdateGoalsList([...(goalsList || []), newGoal]);
     }
@@ -113,8 +113,8 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
   };
   const getWalletNama = (walletId) => dompetList.find((d) => d.id === walletId)?.nama || walletId;
   const labelBolehDipakai = (goal) => {
-    const daftar = kategoriDiizinkanGoal(goal, kategoriList);
-    return daftar.length > 0 ? daftar.map((k) => k.nama).join(", ") : "tidak ada kategori";
+    const daftar = dompetDiizinkanGoal(goal, dompetList);
+    return daftar.length > 0 ? daftar.map((d) => d.nama).join(", ") : "tidak ada dompet pengeluaran";
   };
   const getProgressColor = (persen) => persen >= 100 ? "progress-success" : persen >= 50 ? "progress-primary" : "progress-warning";
 
@@ -175,26 +175,26 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
             <div>
               <label className="text-xs font-semibold text-gray-600 mb-1 block">Boleh dipakai untuk</label>
               <div className="flex flex-wrap gap-1">
-                {kategoriKeluar.map((k) => (
+                {dompetSpending.map((d) => (
                   <button
                     type="button"
-                    key={k.id}
-                    className={`btn btn-xs ${formData.kategoriBoleh.includes(k.id) ? "btn-primary" : "btn-outline"}`}
+                    key={d.id}
+                    className={`btn btn-xs ${formData.dompetBoleh.includes(d.id) ? "btn-primary" : "btn-outline"}`}
                     onClick={() =>
                       setFormData((f) => ({
                         ...f,
-                        kategoriBoleh: f.kategoriBoleh.includes(k.id)
-                          ? f.kategoriBoleh.filter((x) => x !== k.id)
-                          : [...f.kategoriBoleh, k.id],
+                        dompetBoleh: f.dompetBoleh.includes(d.id)
+                          ? f.dompetBoleh.filter((x) => x !== d.id)
+                          : [...f.dompetBoleh, d.id],
                       }))
                     }
                   >
-                    {k.nama}
+                    {d.nama}
                   </button>
                 ))}
               </div>
               <p className="text-[10px] text-gray-500 mt-1">
-                Kategori yang boleh memakai uang tabungan goal ini. Kalau tidak ada yang dipilih, dipakai aturan otomatis dari nama goal: Dana Darurat → Darurat/Tak Terduga, Tabungan Umum → semua kategori, lainnya → tidak boleh dipakai.
+                Dompet pengeluaran yang boleh memakai uang tabungan goal ini. Kalau tidak ada yang dipilih, dipakai aturan otomatis dari nama goal: Dana Darurat → dompet Darurat/Tak Terduga, Tabungan Umum → semua dompet pengeluaran, lainnya → tidak boleh dipakai.
               </p>
             </div>
 

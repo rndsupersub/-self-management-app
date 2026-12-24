@@ -248,7 +248,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
                 <p className="text-[10px] font-semibold text-gray-500">Pemakaian tabungan terakhir:</p>
                 {pemakaianTabungan.slice(0, 5).map((p) => (
                   <p key={p.id} className="text-[10px] text-gray-600 break-words">
-                    {formatTanggalPendek(p.tanggal)} · {p.namaDompet} · {p.namaKategori} · {formatRupiah(p.nominal)}
+                    {formatTanggalPendek(p.tanggal)} · {p.namaDompet} · {p.namaUntuk || p.namaKategori} · {formatRupiah(p.nominal)}
                     {p.catatan ? ` · ${p.catatan}` : ""}
                   </p>
                 ))}

@@ -18,7 +18,7 @@ export default function KalenderTransaksi({
   const [editingId, setEditingId] = useState(null);
   const [editingTanggal, setEditingTanggal] = useState(null);
 
-  const [formData, setFormData] = useState({ jenis: "keluar", kategori: "", dompet: "", nominal: "", metode: "Cash", catatan: "" });
+  const [formData, setFormData] = useState({ jenis: "keluar", kategori: "", dompet: "", dompetKeluar: "", nominal: "", metode: "Cash", catatan: "" });
   const [errorMsg, setErrorMsg] = useState("");
   const [menyimpan, setMenyimpan] = useState(false);
 
@@ -78,13 +78,20 @@ export default function KalenderTransaksi({
     return daftar[0]?.id || "";
   };
 
-  const handleBukaForm = () => { setFormData({ jenis: "keluar", kategori: "", dompet: dompetAwal("keluar"), nominal: "", metode: "Cash", catatan: "" }); setEditingId(null); setEditingTanggal(null); setErrorMsg(""); setShowForm(true); };
+  const dompetSpending = (Array.isArray(dompetList) ? dompetList : []).filter((d) => d && d.tipe === "spending");
+  const dompetKeluarAwal = (kategoriId, walletId) => {
+    if (walletId && dompetSpending.some((d) => d.id === walletId)) return walletId;
+    const turunan = deriveWalletId(kategoriList, "keluar", kategoriId, dompetList);
+    if (turunan && dompetSpending.some((d) => d.id === turunan)) return turunan;
+    return dompetSpending[0]?.id || "";
+  };
+  const handleBukaForm = () => { setFormData({ jenis: "keluar", kategori: "", dompet: dompetAwal("keluar"), dompetKeluar: dompetKeluarAwal(""), nominal: "", metode: "Cash", catatan: "" }); setEditingId(null); setEditingTanggal(null); setErrorMsg(""); setShowForm(true); };
   const handleBukaEdit = (trx) => {
     if (!trx?.id) {
       alert("Transaksi lama ini belum punya ID. Hapus lalu input ulang sebagai transaksi baru.");
       return;
     }
-    setFormData({ jenis: trx.jenis, kategori: trx.kategoriId || "", dompet: dompetAwal(trx.jenis, trx.kategoriId, trx.walletId), nominal: trx.nominal || "", metode: trx.metode || "Cash", catatan: trx.catatan || "" });
+    setFormData({ jenis: trx.jenis, kategori: trx.kategoriId || "", dompet: dompetAwal(trx.jenis, trx.kategoriId, trx.walletId), dompetKeluar: dompetKeluarAwal(trx.kategoriId || trx.kategori || "", trx.dompetKeluar), nominal: trx.nominal || "", metode: trx.metode || "Cash", catatan: trx.catatan || "" });
     setEditingId(trx.id); setEditingTanggal(selectedDate); setErrorMsg(""); setShowForm(true);
   };
 
@@ -96,6 +103,7 @@ export default function KalenderTransaksi({
       jenis,
       kategori: "",
       dompet: dompetAwal(jenis),
+      dompetKeluar: dompetKeluarAwal(""),
     }));
   };
 
@@ -148,7 +156,7 @@ export default function KalenderTransaksi({
     // Kelola Dompet, jadi angkanya tidak lagi bergantung pada nama kategori.
     const walletId = formData.dompet;
     const sekarang = new Date().toISOString();
-    const trx = { jenis: formData.jenis, kategoriId: formData.kategori, nominal, metode: formData.metode, catatan: formData.catatan, walletId, updatedAt: sekarang };
+    const trx = { jenis: formData.jenis, kategoriId: formData.kategori, nominal, metode: formData.metode, catatan: formData.catatan, walletId, ...(formData.jenis === "pakai_tabungan" && formData.dompetKeluar ? { dompetKeluar: formData.dompetKeluar } : {}), updatedAt: sekarang };
     if (editingId) {
       trx.id = editingId;
       // Transaksi otomatis yang nominalnya diubah manual tidak ditimpa lagi
@@ -350,7 +358,7 @@ export default function KalenderTransaksi({
                     // Pilih dompet yang paling cocok dengan kategori, tapi user
                     // tetap bisa mengganti dompetnya sendiri di sebelah kanan.
                     const kategoriId = e.target.value;
-                    setFormData({ ...formData, kategori: kategoriId, dompet: dompetAwal(formData.jenis, kategoriId) });
+                    setFormData({ ...formData, kategori: kategoriId, dompet: dompetAwal(formData.jenis, kategoriId), ...(formData.jenis === "pakai_tabungan" ? { dompetKeluar: dompetKeluarAwal(kategoriId) } : {}) });
                   }}>
                     <option value="">-- Pilih Kategori --</option>
                     {daftarKategori(kategoriList, formData.jenis).map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
@@ -367,6 +375,16 @@ export default function KalenderTransaksi({
                   <p className="text-[10px] text-gray-500 mt-1">{hintDompet}</p>
                 </div>
               </div>
+              {formData.jenis === "pakai_tabungan" && (
+                <div>
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Dompet Pengeluaran</label>
+                  <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.dompetKeluar} onChange={(e) => setFormData({ ...formData, dompetKeluar: e.target.value })}>
+                    {dompetSpending.length === 0 && <option value="">Belum ada dompet pengeluaran</option>}
+                    {dompetSpending.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
+                  </select>
+                  <p className="text-[10px] text-gray-500 mt-1">Pilih dompet pengeluaran yang memakai uang tabungan ini.</p>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs font-semibold text-gray-600 mb-1 block">Nominal (Rp)</label>
