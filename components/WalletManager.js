@@ -155,7 +155,11 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
           ) : (
             <>
               <p className="text-sm text-gray-700">Terpakai: <strong>{formatRupiah(info.nilai)}</strong></p>
-              <p className="text-xs text-gray-500">Budget: {formatRupiah(info.budget || 0)}</p>
+              {info.budget > 0 ? (
+                <p className="text-xs text-gray-500">Budget: {formatRupiah(info.budget)}</p>
+              ) : (
+                <p className="text-xs text-gray-500">Tanpa budget per periode</p>
+              )}
             </>
           )}
         </div>

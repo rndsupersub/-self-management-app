@@ -20,6 +20,7 @@ import {
   hitungPemakaianWallet,
   hitungPengeluaranBulanIni,
   hitungProgressGoal,
+  hitungProgressWallet,
   hitungSaldoWallet,
   hitungTotalTabungan,
   infoPakaiTabungan,
@@ -215,6 +216,51 @@ test("aturan default boleh dipakai memakai dompet pengeluaran, bukan kategori", 
     ).map((d) => d.id),
     ["operasional"]
   );
+
+  // Pengaturan kosong yang tersimpan = sengaja tidak boleh dipakai dompet mana pun.
+  assert.equal(
+    dompetDiizinkanGoal({ ...danaDarurat, dompetBoleh: [] }, DOMPET_SPENDING).length,
+    0
+  );
+});
+
+test("budget dompet pengeluaran ikut menghitung pakai tabungan yang memilih dompet itu", () => {
+  const trx = {
+    "2026-12-02": [{ id: "s1", jenis: "tabungan", nominal: 500000, walletId: "bayar_hutang" }],
+    "2026-12-03": [
+      { id: "k1", jenis: "keluar", nominal: 50000, walletId: "operasional" },
+      {
+        id: "p1",
+        jenis: "pakai_tabungan",
+        nominal: 200000,
+        walletId: "bayar_hutang",
+        dompetKeluar: "operasional",
+        kategoriId: "kat_operasional",
+      },
+    ],
+  };
+  const operasional = {
+    id: "operasional",
+    nama: "Operasional",
+    tipe: "spending",
+    periode: "bulanan",
+    budget: 500000,
+  };
+  assert.equal(hitungProgressWallet(operasional, trx, "2026-12-10").realisasi, 250000);
+
+  // Transaksi lama tanpa dompetKeluar tidak mengubah budget dompet mana pun.
+  const lama = {
+    "2026-12-03": [
+      {
+        id: "p2",
+        jenis: "pakai_tabungan",
+        nominal: 100000,
+        walletId: "bayar_hutang",
+        kategoriId: "kat_operasional",
+      },
+    ],
+  };
+  assert.equal(hitungProgressWallet(operasional, lama, "2026-12-10").realisasi, 0);
 });
 
 test("pemakaian tabungan yang tidak sesuai tujuan terdeteksi di daftar dan penjelasan", () => {

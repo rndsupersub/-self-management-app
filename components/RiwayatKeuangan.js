@@ -249,8 +249,8 @@ export default function RiwayatKeuangan({
 
   const analisis = useMemo(
     () =>
-      analisisRiwayat(keuanganTransaksi, kunci, { kategoriList, dompetList, mulai, selesai }),
-    [keuanganTransaksi, kunci, kategoriList, dompetList, mulai, selesai]
+      analisisRiwayat(keuanganTransaksi, kunci, { kategoriList, dompetList, goalsList, mulai, selesai }),
+    [keuanganTransaksi, kunci, kategoriList, dompetList, goalsList, mulai, selesai]
   );
 
   const { sekarang, banding, segmen, segmenLalu, labelPeriode, labelPembanding, insight, penjelasan } =

@@ -43,9 +43,10 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
   };
 
   const handleBukaEdit = (goal) => {
-    const bolehTersimpan = Array.isArray(goal.dompetBoleh) ? goal.dompetBoleh.filter(Boolean) : [];
-    const dompetBoleh = bolehTersimpan.length > 0
-      ? bolehTersimpan
+    // Goal yang sudah punya pengaturan (termasuk kosong) memakai isi tersimpan.
+    // Goal lama tanpa field dompetBoleh menampilkan aturan otomatis yang berlaku.
+    const dompetBoleh = Array.isArray(goal.dompetBoleh)
+      ? goal.dompetBoleh.filter(Boolean)
       : dompetDiizinkanGoal(goal, dompetList).map((d) => d.id);
     setFormData({ nama: goal.nama, target: goal.target || "", rutinBulanan: !!goal.rutinBulanan, dompetBoleh });
     setEditingId(goal.id); setErrorMsg(""); setShowForm(true);
@@ -85,13 +86,15 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
           d.id === walletId ? { ...d, nama, tipe: "target" } : d
         );
       }
-      const newGoal = { id: editingId, nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, ...(dompetBoleh.length > 0 ? { dompetBoleh } : {}) };
+      // Selalu simpan dompetBoleh, termasuk kosong (= sengaja tidak boleh
+      // dipakai dompet pengeluaran mana pun).
+      const newGoal = { id: editingId, nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, dompetBoleh };
       const updated = (goalsList || []).map((g) => (g.id === editingId ? newGoal : g));
       if (onUpdateDompetList) onUpdateDompetList(dompetBaru);
       onUpdateGoalsList(updated);
     } else {
       const walletId = generateId("dompet");
-      const newGoal = { id: generateId("goal"), nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, ...(dompetBoleh.length > 0 ? { dompetBoleh } : {}) };
+      const newGoal = { id: generateId("goal"), nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, dompetBoleh };
       if (onUpdateDompetList) onUpdateDompetList([...dompetAwal, buatDompet(walletId)]);
       onUpdateGoalsList([...(goalsList || []), newGoal]);
     }
@@ -114,7 +117,7 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
   const getWalletNama = (walletId) => dompetList.find((d) => d.id === walletId)?.nama || walletId;
   const labelBolehDipakai = (goal) => {
     const daftar = dompetDiizinkanGoal(goal, dompetList);
-    return daftar.length > 0 ? daftar.map((d) => d.nama).join(", ") : "tidak ada dompet pengeluaran";
+    return daftar.length > 0 ? daftar.map((d) => d.nama).join(", ") : "tidak boleh dipakai";
   };
   const getProgressColor = (persen) => persen >= 100 ? "progress-success" : persen >= 50 ? "progress-primary" : "progress-warning";
 
@@ -194,7 +197,7 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
                 ))}
               </div>
               <p className="text-[10px] text-gray-500 mt-1">
-                Dompet pengeluaran yang boleh memakai uang tabungan goal ini. Kalau tidak ada yang dipilih, dipakai aturan otomatis dari nama goal: Dana Darurat → dompet Darurat/Tak Terduga, Tabungan Umum → semua dompet pengeluaran, lainnya → tidak boleh dipakai.
+                Dompet pengeluaran yang boleh memakai uang tabungan goal ini. Kalau tidak ada yang dipilih, uang goal ini tidak boleh dipakai lewat dompet pengeluaran mana pun. Goal lama yang belum pernah diatur memakai aturan otomatis dari nama goal: Dana Darurat → dompet Darurat/Tak Terduga, Tabungan Umum → semua dompet pengeluaran, lainnya → tidak boleh.
               </p>
             </div>
 

@@ -79,19 +79,17 @@ export default function KalenderTransaksi({
   };
 
   const dompetSpending = (Array.isArray(dompetList) ? dompetList : []).filter((d) => d && d.tipe === "spending");
-  const dompetKeluarAwal = (kategoriId, walletId) => {
-    if (walletId && dompetSpending.some((d) => d.id === walletId)) return walletId;
-    const turunan = deriveWalletId(kategoriList, "keluar", kategoriId, dompetList);
-    if (turunan && dompetSpending.some((d) => d.id === turunan)) return turunan;
-    return dompetSpending[0]?.id || "";
-  };
-  const handleBukaForm = () => { setFormData({ jenis: "keluar", kategori: "", dompet: dompetAwal("keluar"), dompetKeluar: dompetKeluarAwal(""), nominal: "", metode: "Cash", catatan: "" }); setEditingId(null); setEditingTanggal(null); setErrorMsg(""); setShowForm(true); };
+  // "Dompet Pengeluaran" untuk Pakai Tabungan dipilih langsung oleh user.
+  // Jangan ditebak dari kategori supaya budget dompet lain tidak terpotong diam-diam.
+  const dompetKeluarAwal = (walletId) =>
+    walletId && dompetSpending.some((d) => d.id === walletId) ? walletId : "";
+  const handleBukaForm = () => { setFormData({ jenis: "keluar", kategori: "", dompet: dompetAwal("keluar"), dompetKeluar: "", nominal: "", metode: "Cash", catatan: "" }); setEditingId(null); setEditingTanggal(null); setErrorMsg(""); setShowForm(true); };
   const handleBukaEdit = (trx) => {
     if (!trx?.id) {
       alert("Transaksi lama ini belum punya ID. Hapus lalu input ulang sebagai transaksi baru.");
       return;
     }
-    setFormData({ jenis: trx.jenis, kategori: trx.kategoriId || "", dompet: dompetAwal(trx.jenis, trx.kategoriId, trx.walletId), dompetKeluar: dompetKeluarAwal(trx.kategoriId || trx.kategori || "", trx.dompetKeluar), nominal: trx.nominal || "", metode: trx.metode || "Cash", catatan: trx.catatan || "" });
+    setFormData({ jenis: trx.jenis, kategori: trx.kategoriId || "", dompet: dompetAwal(trx.jenis, trx.kategoriId, trx.walletId), dompetKeluar: dompetKeluarAwal(trx.dompetKeluar), nominal: trx.nominal || "", metode: trx.metode || "Cash", catatan: trx.catatan || "" });
     setEditingId(trx.id); setEditingTanggal(selectedDate); setErrorMsg(""); setShowForm(true);
   };
 
@@ -103,7 +101,7 @@ export default function KalenderTransaksi({
       jenis,
       kategori: "",
       dompet: dompetAwal(jenis),
-      dompetKeluar: dompetKeluarAwal(""),
+      dompetKeluar: "",
     }));
   };
 
@@ -136,6 +134,11 @@ export default function KalenderTransaksi({
     }
     const dompetValid = dompetPilihan.some((d) => d.id === formData.dompet);
     if (!dompetValid) { setErrorMsg("Pilih dompet yang sesuai jenis transaksi dulu."); return; }
+    // Pakai Tabungan wajib memilih dompet pengeluaran yang budgetnya terpakai.
+    if (formData.jenis === "pakai_tabungan") {
+      if (dompetSpending.length === 0) { setErrorMsg("Belum ada dompet pengeluaran. Buat dulu di tab Kelola Dompet."); return; }
+      if (!dompetKeluarAwal(formData.dompetKeluar)) { setErrorMsg("Pilih dompet pengeluaran dulu."); return; }
+    }
     const nominal = parseInt(formData.nominal);
     if (!nominal || nominal <= 0) { setErrorMsg("Nominal harus lebih dari 0."); return; }
     const tanggalTransaksi = editingId ? (editingTanggal || selectedDate) : selectedDate;
@@ -156,7 +159,7 @@ export default function KalenderTransaksi({
     // Kelola Dompet, jadi angkanya tidak lagi bergantung pada nama kategori.
     const walletId = formData.dompet;
     const sekarang = new Date().toISOString();
-    const trx = { jenis: formData.jenis, kategoriId: formData.kategori, nominal, metode: formData.metode, catatan: formData.catatan, walletId, ...(formData.jenis === "pakai_tabungan" && formData.dompetKeluar ? { dompetKeluar: formData.dompetKeluar } : {}), updatedAt: sekarang };
+    const trx = { jenis: formData.jenis, kategoriId: formData.kategori, nominal, metode: formData.metode, catatan: formData.catatan, walletId, ...(formData.jenis === "pakai_tabungan" ? { dompetKeluar: formData.dompetKeluar } : {}), updatedAt: sekarang };
     if (editingId) {
       trx.id = editingId;
       // Transaksi otomatis yang nominalnya diubah manual tidak ditimpa lagi
@@ -357,8 +360,13 @@ export default function KalenderTransaksi({
                   <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.kategori} onChange={(e) => {
                     // Pilih dompet yang paling cocok dengan kategori, tapi user
                     // tetap bisa mengganti dompetnya sendiri di sebelah kanan.
+                    // Untuk Pakai Tabungan, ganti kategori tidak mengubah dompet
+                    // sumber (goal) maupun dompet pengeluaran yang sudah dipilih.
                     const kategoriId = e.target.value;
-                    setFormData({ ...formData, kategori: kategoriId, dompet: dompetAwal(formData.jenis, kategoriId), ...(formData.jenis === "pakai_tabungan" ? { dompetKeluar: dompetKeluarAwal(kategoriId) } : {}) });
+                    setFormData((lama) => {
+                      if (lama.jenis === "pakai_tabungan") return { ...lama, kategori: kategoriId };
+                      return { ...lama, kategori: kategoriId, dompet: dompetAwal(lama.jenis, kategoriId) };
+                    });
                   }}>
                     <option value="">-- Pilih Kategori --</option>
                     {daftarKategori(kategoriList, formData.jenis).map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
@@ -380,9 +388,10 @@ export default function KalenderTransaksi({
                   <label className="text-xs font-semibold text-gray-600 mb-1 block">Dompet Pengeluaran</label>
                   <select className="select select-bordered select-sm w-full text-gray-800 bg-white" value={formData.dompetKeluar} onChange={(e) => setFormData({ ...formData, dompetKeluar: e.target.value })}>
                     {dompetSpending.length === 0 && <option value="">Belum ada dompet pengeluaran</option>}
+                    {dompetSpending.length > 0 && <option value="">-- Pilih Dompet Pengeluaran --</option>}
                     {dompetSpending.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
                   </select>
-                  <p className="text-[10px] text-gray-500 mt-1">Pilih dompet pengeluaran yang memakai uang tabungan ini.</p>
+                  <p className="text-[10px] text-gray-500 mt-1">Wajib dipilih. Budget dompet ini yang terpakai, dan harus termasuk &quot;Boleh dipakai untuk&quot; di goal pemilik tabungan.</p>
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">

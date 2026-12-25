@@ -353,7 +353,7 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
                   </span>
                 </div>
                 <progress className={`progress w-full h-2 ${d.status.warna === "red" ? "progress-error" : d.status.warna === "yellow" ? "progress-warning" : "progress-success"}`} value={Math.min(d.persen, 100)} max="100" />
-                <div className="flex justify-between text-xs text-gray-500 mt-1"><span>{d.tipe === "target" ? "Terkumpul " : ""}{formatRupiah(d.realisasi)} / {formatRupiah(d.budget)}</span><span>{d.persen}%</span></div>
+                <div className="flex justify-between text-xs text-gray-500 mt-1"><span>{d.tipe === "target" ? "Terkumpul " : ""}{formatRupiah(d.realisasi)}{d.budget > 0 ? ` / ${formatRupiah(d.budget)}` : " · tanpa budget"}</span><span>{d.budget > 0 ? `${d.persen}%` : ""}</span></div>
               </div>
             ))}
           </div>
