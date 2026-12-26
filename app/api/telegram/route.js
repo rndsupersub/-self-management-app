@@ -21,6 +21,7 @@ import {
   buildRingkasan,
   buildRingkasanVendor,
   progressLabel,
+  stepsWizard,
   getVendorFieldsSteps,
   generateWizardId,
   today,
@@ -294,8 +295,9 @@ async function startWizard(firestore, chatId, wizardKey, userData, extraFields =
 
   let startStep = 0;
   if (extraFields.ptId || extraFields.brandId) {
-    for (let i = 0; i < config.steps.length; i++) {
-      if (fields[config.steps[i].key] === undefined) {
+    const mulaiSteps = stepsWizard(wizardKey, { menuId: wizardKey, fields });
+    for (let i = 0; i < mulaiSteps.length; i++) {
+      if (fields[mulaiSteps[i].key] === undefined) {
         startStep = i;
         break;
       }
@@ -323,7 +325,7 @@ async function renderStep(firestore, chatId, state, userData) {
   let config = WIZARD_CONFIG[state.menuId];
   if (!config) config = CUSTOM_MENU_WIZARD;
 
-  const steps = config.steps;
+  const steps = stepsWizard(state.menuId, state);
   const stepIdx = state.currentStep;
 
   if (stepIdx >= steps.length) {
@@ -433,9 +435,7 @@ async function renderStep(firestore, chatId, state, userData) {
 
 // ========== WIZARD BIASA — HANDLE INPUT ==========
 async function handleWizardInput(firestore, chatId, text, state, userData) {
-  let config = WIZARD_CONFIG[state.menuId];
-  if (!config) config = CUSTOM_MENU_WIZARD;
-  const step = config.steps[state.currentStep];
+  const step = stepsWizard(state.menuId, state)[state.currentStep];
   if (!step) {
     await clearState(firestore, chatId);
     await sendTelegramMessage(chatId, `⚠️ Wizard udah selesai. Kirim /help.`);
@@ -449,6 +449,14 @@ async function handleWizardInput(firestore, chatId, text, state, userData) {
       const num = parseInt(text.replace(/[^\d-]/g, ""));
       if (isNaN(num)) {
         await sendTelegramMessage(chatId, `⚠️ Harus angka. Coba lagi:`);
+        return;
+      }
+      // Tolak nilai di bawah batas minimum (mis. nominal 0 atau minus).
+      if (step.min !== undefined && num < step.min) {
+        await sendTelegramMessage(
+          chatId,
+          `⚠️ ${step.minMessage || `Minimal ${step.min}.`} Coba lagi:`
+        );
         return;
       }
       state.fields[step.key] = num;
@@ -495,9 +503,13 @@ async function handleWizardCallback(firestore, chatId, data, state, userData, me
 
   if (action === "wiz_pick") {
     const value = parts.slice(1).join("|");
-    const step = config.steps[state.currentStep];
+    const step = stepsWizard(state.menuId, state)[state.currentStep];
     if (!step) return;
     state.fields[step.key] = value;
+    // Ganti jenis transaksi = dompet pengeluaran lama tidak berlaku lagi.
+    if (step.key === "jenis" && value !== "pakai_tabungan") {
+      delete state.fields.dompetKeluar;
+    }
     state.currentStep++;
     state.awaiting = null;
     await setState(firestore, chatId, state);
@@ -507,7 +519,7 @@ async function handleWizardCallback(firestore, chatId, data, state, userData, me
 
   if (action === "wiz_date") {
     const opt = parts[1];
-    const step = config.steps[state.currentStep];
+    const step = stepsWizard(state.menuId, state)[state.currentStep];
     if (!step) return;
     if (opt === "today") state.fields[step.key] = today();
     else if (opt === "besok") state.fields[step.key] = besok();
@@ -521,7 +533,7 @@ async function handleWizardCallback(firestore, chatId, data, state, userData, me
 
   if (action === "wiz_date_manual") {
     state.awaiting = "date_manual";
-    state.awaitingKey = config.steps[state.currentStep]?.key;
+    state.awaitingKey = stepsWizard(state.menuId, state)[state.currentStep]?.key;
     await setState(firestore, chatId, state);
     await sendTelegramMessage(chatId, `✏️ Ketik tanggal format <code>YYYY-MM-DD</code>:`);
     return;
@@ -744,11 +756,26 @@ async function saveWizard(firestore, userData, state) {
       dompetPilihan?.id ||
       deriveWalletId(kategoriList, f.jenis, f.kategoriId, dompetList);
     const nominal = parseInt(f.nominal) || 0;
-    if (
-      f.jenis === "pakai_tabungan" &&
-      !dompetList.some((d) => d?.id === walletId && d?.tipe === "target")
-    ) {
-      throw new Error("Dompet tabungan belum ada. Atur dulu di web (Kelola Dompet).");
+    if (!nominal || nominal <= 0) {
+      throw new Error("Nominal harus lebih dari 0.");
+    }
+    // Pakai Tabungan: sumber uang dari dompet target, budget yang terpakai di
+    // dompet pengeluaran pilihan user. Aturannya sama dengan form web.
+    let dompetKeluar = "";
+    if (f.jenis === "pakai_tabungan") {
+      if (
+        !dompetList.some((d) => d?.id === walletId && d?.tipe === "target")
+      ) {
+        throw new Error("Dompet tabungan belum ada. Atur dulu di web (Kelola Dompet).");
+      }
+      const dompetSpending = dompetList.filter((d) => d?.tipe === "spending");
+      if (dompetSpending.length === 0) {
+        throw new Error("Belum ada dompet pengeluaran. Buat dulu di tab Kelola Dompet.");
+      }
+      dompetKeluar = dompetSpending.some((d) => d.id === f.dompetKeluar)
+        ? f.dompetKeluar
+        : "";
+      if (!dompetKeluar) throw new Error("Pilih dompet pengeluaran dulu.");
     }
     const trxBaru = {
       id: `trx_${Date.now()}`,
@@ -756,6 +783,7 @@ async function saveWizard(firestore, userData, state) {
       nominal,
       kategoriId: f.kategoriId || "",
       walletId,
+      ...(f.jenis === "pakai_tabungan" ? { dompetKeluar } : {}),
       metode: f.metode || "Cash",
       catatan: f.catatan || "",
       sumber: "telegram",
