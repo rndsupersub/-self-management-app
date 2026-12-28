@@ -1,5 +1,9 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
 
+> **Wajib dibaca sebelum mengubah website:** [Prinsip Website](docs/prinsip-website.md)
+> adalah aturan tetap dari pemilik website. Aturan ini berlaku untuk semua
+> pengelola — sekarang maupun pengelola berikutnya.
+
 ## Getting Started
 
 First, run the development server:
