@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_DOMPET, DEFAULT_KATEGORI_BARU, generateId, formatRupiah, formatTanggalPendek, hitungProgressWallet, hitungPemakaianWallet, hitungTotalByJenis, resolveWalletSumberPemasukan, daftarPemakaianTabungan } from "@/lib/keuanganData";
+import { DEFAULT_DOMPET, DEFAULT_KATEGORI_BARU, generateId, formatRupiah, formatTanggalPendek, formatTanggalRencana, hitungProgressWallet, hitungPemakaianWallet, hitungTotalByJenis, resolveWalletSumberPemasukan, daftarPemakaianTabungan, hitungTerbayarRencana } from "@/lib/keuanganData";
 import { Wallet, ArrowUpRight, Target, AlertTriangle, Plus, Pencil, Save, Trash2, X, Landmark } from "lucide-react";
 
 // Dompet Target tidak ditambah di sini: dompet target dibuat otomatis dari
@@ -36,11 +36,11 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [confirmHapus, setConfirmHapus] = useState(null);
-  const [formData, setFormData] = useState({ nama: "", tipe: "spending", periode: "mingguan", budget: "", warna: "blue" });
+  const [formData, setFormData] = useState({ nama: "", tipe: "spending", periode: "mingguan", budget: "", warna: "blue", targetTotal: "", rencanaMulai: "", rencanaTenggat: "" });
   const [errorMsg, setErrorMsg] = useState("");
 
   const handleBukaForm = () => {
-    setFormData({ nama: "", tipe: "spending", periode: "mingguan", budget: "", warna: "blue" });
+    setFormData({ nama: "", tipe: "spending", periode: "mingguan", budget: "", warna: "blue", targetTotal: "", rencanaMulai: "", rencanaTenggat: "" });
     setEditingId(null); setErrorMsg(""); setShowForm(true);
   };
 
@@ -51,6 +51,9 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
       periode: dompet.periode || "mingguan",
       budget: dompet.budget || "",
       warna: dompet.warna || "blue",
+      targetTotal: dompet.targetTotal || "",
+      rencanaMulai: dompet.rencanaMulai || "",
+      rencanaTenggat: dompet.rencanaTenggat || "",
     });
     setEditingId(dompet.id); setErrorMsg(""); setShowForm(true);
   };
@@ -60,6 +63,12 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
     if (!formData.nama.trim()) { setErrorMsg("Nama dompet wajib diisi."); return; }
     const budget = formData.tipe === "spending" ? parseInt(formData.budget) || 0 : 0;
     if (budget < 0) { setErrorMsg("Budget nggak boleh negatif."); return; }
+    const targetTotal = formData.tipe === "spending" ? parseInt(formData.targetTotal) || 0 : 0;
+    if (targetTotal < 0) { setErrorMsg("Total target nggak boleh negatif."); return; }
+    if (formData.tipe === "spending" && formData.rencanaMulai && formData.rencanaTenggat && formData.rencanaTenggat < formData.rencanaMulai) {
+      setErrorMsg("Tanggal tenggat nggak boleh sebelum tanggal mulai.");
+      return;
+    }
 
     const newDompet = {
       id: editingId || generateId("dompet"),
@@ -68,6 +77,9 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
       periode: formData.tipe === "spending" ? formData.periode : "alltime",
       budget,
       warna: formData.warna,
+      targetTotal,
+      rencanaMulai: formData.tipe === "spending" ? formData.rencanaMulai || "" : "",
+      rencanaTenggat: formData.tipe === "spending" ? formData.rencanaTenggat || "" : "",
     };
 
     let updated;
@@ -117,6 +129,13 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
 
   const renderKartu = (d) => {
     const info = infoDompet(d);
+    const targetRencana = d.tipe === "spending" ? Number(d.targetTotal) || 0 : 0;
+    const terbayarRencana = targetRencana > 0
+      ? hitungTerbayarRencana(keuanganTransaksi, d.id, d.rencanaMulai || "")
+      : 0;
+    const persenRencana = targetRencana > 0
+      ? Math.max(0, Math.min(100, Math.round((terbayarRencana / targetRencana) * 100)))
+      : 0;
     return (
       <div key={d.id} className="card bg-white shadow border border-gray-200">
         <div className="card-body p-4">
@@ -159,6 +178,19 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
                 <p className="text-xs text-gray-500">Budget: {formatRupiah(info.budget)}</p>
               ) : (
                 <p className="text-xs text-gray-500">Tanpa budget per periode</p>
+              )}
+              {targetRencana > 0 && (
+                <div className="mt-2 border-t border-stone-200 pt-2">
+                  <p className="text-sm text-gray-700">
+                    Rencana: <strong>{formatRupiah(terbayarRencana)}</strong> / {formatRupiah(targetRencana)} ({persenRencana}%)
+                  </p>
+                  <progress className="progress w-full h-2 mt-1" value={persenRencana} max="100" />
+                  <p className="mt-1 text-xs text-gray-500">
+                    Sisa: {formatRupiah(Math.max(targetRencana - terbayarRencana, 0))}
+                    {d.rencanaMulai ? ` · dihitung sejak ${formatTanggalRencana(d.rencanaMulai)}` : ""}
+                    {d.rencanaTenggat ? ` · tenggat ${formatTanggalRencana(d.rencanaTenggat)}` : ""}
+                  </p>
+                </div>
               )}
             </>
           )}
@@ -219,6 +251,32 @@ export default function WalletManager({ dompetList = DEFAULT_DOMPET, goalsList =
                 <label className="text-xs font-semibold text-gray-600 mb-1 block">Budget per Periode (Rp)</label>
                 <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="0" value={formData.budget} onChange={(e) => setFormData({ ...formData, budget: e.target.value })} />
                 {formData.budget && <p className="text-xs text-gray-500 mt-1">= {formatRupiah(formData.budget)}</p>}
+              </div>
+            )}
+
+            {formData.tipe === "spending" && (
+              <div className="border-t border-stone-200 pt-3">
+                <p className="text-xs font-bold text-gray-700">Rencana (opsional)</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-gray-500">
+                  Isi kalau pengeluaran ini punya total yang mau diselesaikan. Kosongkan kalau hanya punya budget rutin tanpa total, misalnya Service Motor.
+                </p>
+                <div className="mt-2">
+                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Total target (Rp)</label>
+                  <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="0 = tanpa total" value={formData.targetTotal} onChange={(e) => setFormData({ ...formData, targetTotal: e.target.value })} />
+                </div>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600 mb-1 block">Mulai dihitung (opsional)</label>
+                    <input type="date" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formData.rencanaMulai} onChange={(e) => setFormData({ ...formData, rencanaMulai: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-600 mb-1 block">Tenggat (opsional)</label>
+                    <input type="date" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formData.rencanaTenggat} onChange={(e) => setFormData({ ...formData, rencanaTenggat: e.target.value })} />
+                  </div>
+                </div>
+                <p className="mt-1 text-[10px] leading-relaxed text-gray-500">
+                  Budget di atas menjadi kewajiban per periode. Tanggal mulai kosong berarti semua transaksi dompet ini dihitung.
+                </p>
               </div>
             )}
 

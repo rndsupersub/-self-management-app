@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { DEFAULT_DOMPET, DEFAULT_GOALS, DEFAULT_SETTING, DEFAULT_KATEGORI, formatRupiah, hitungCash, hitungTotalTabungan, daftarPemakaianTabungan, formatTanggalPendek, hitungPengeluaranMingguIni, hitungHealthScore, hitungProgressWallet, getWalletStatus, hitungProgressGoal, generateSmartAlert, namaKategoriTransaksi, getBulanRange, getTanggalHariIni, tambahHari } from "@/lib/keuanganData";
 import { Wallet, ArrowUpRight, Calendar, Activity, HeartPulse, Target, Landmark, MessageSquare, TrendingUp, BarChart3, Bell, CheckCircle2, AlertTriangle, Info, ChevronLeft, ChevronRight } from "lucide-react";
 import GrafikGaris from "@/components/GrafikGaris";
+import RencanaKeuangan from "@/components/RencanaKeuangan";
 import { segmenPeriode, ringkasPeriode } from "@/lib/riwayatKeuangan";
 import { formatTanggalLokal, parseTanggalLokal } from "@/lib/tanggalLokal";
 import { MODE_PERIODE_DASHBOARD, getRentangDashboard, geserAcuan, labelKartuPeriode, bisaMajuPeriode } from "@/lib/periodeDashboard";
@@ -300,6 +301,12 @@ export default function DashboardKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
           </div>
         </div>
       </div>
+
+      <RencanaKeuangan
+        dompetList={dompetList}
+        goalsList={goalsList}
+        keuanganTransaksi={keuanganTransaksi}
+      />
 
       {/* ARUS UANG PERIODE: MASUK, KELUAR, TABUNGAN, SEDEKAH */}
       <div className="card bg-white shadow border border-gray-200">

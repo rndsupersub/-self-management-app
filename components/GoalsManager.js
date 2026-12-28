@@ -2,14 +2,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DEFAULT_GOALS, DEFAULT_DOMPET, generateId, formatRupiah, hitungProgressGoal, dompetDiizinkanGoal } from "@/lib/keuanganData";
+import { DEFAULT_GOALS, DEFAULT_DOMPET, generateId, formatRupiah, formatTanggalRencana, hitungProgressGoal, hitungSisaBulanTenggat, dompetDiizinkanGoal } from "@/lib/keuanganData";
 import { Target, Wallet, PieChart, Pencil, Trash2, Plus, Save, X, AlertTriangle, CheckCircle2 } from "lucide-react";
 
 export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = DEFAULT_DOMPET, keuanganTransaksi = {}, onUpdateGoalsList, onUpdateDompetList }) {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [confirmHapus, setConfirmHapus] = useState(null);
-  const [formData, setFormData] = useState({ nama: "", target: "", rutinBulanan: false, dompetBoleh: [] });
+  const [formData, setFormData] = useState({ nama: "", target: "", tenggat: "", rutinBulanan: false, dompetBoleh: [] });
   const dompetSpending = useMemo(() => (Array.isArray(dompetList) ? dompetList : []).filter((d) => d && d.tipe === "spending"), [dompetList]);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -38,7 +38,7 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
   }, [goalsData]);
 
   const handleBukaForm = () => {
-    setFormData({ nama: "", target: "", rutinBulanan: false, dompetBoleh: [] });
+    setFormData({ nama: "", target: "", tenggat: "", rutinBulanan: false, dompetBoleh: [] });
     setEditingId(null); setErrorMsg(""); setShowForm(true);
   };
 
@@ -48,7 +48,7 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
     const dompetBoleh = Array.isArray(goal.dompetBoleh)
       ? goal.dompetBoleh.filter(Boolean)
       : dompetDiizinkanGoal(goal, dompetList).map((d) => d.id);
-    setFormData({ nama: goal.nama, target: goal.target || "", rutinBulanan: !!goal.rutinBulanan, dompetBoleh });
+    setFormData({ nama: goal.nama, target: goal.target || "", tenggat: goal.tenggat || "", rutinBulanan: !!goal.rutinBulanan, dompetBoleh });
     setEditingId(goal.id); setErrorMsg(""); setShowForm(true);
   };
 
@@ -88,13 +88,13 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
       }
       // Selalu simpan dompetBoleh, termasuk kosong (= sengaja tidak boleh
       // dipakai dompet pengeluaran mana pun).
-      const newGoal = { id: editingId, nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, dompetBoleh };
+      const newGoal = { id: editingId, nama, target, tenggat: formData.tenggat || "", walletId, rutinBulanan: !!formData.rutinBulanan, dompetBoleh };
       const updated = (goalsList || []).map((g) => (g.id === editingId ? newGoal : g));
       if (onUpdateDompetList) onUpdateDompetList(dompetBaru);
       onUpdateGoalsList(updated);
     } else {
       const walletId = generateId("dompet");
-      const newGoal = { id: generateId("goal"), nama, target, walletId, rutinBulanan: !!formData.rutinBulanan, dompetBoleh };
+      const newGoal = { id: generateId("goal"), nama, target, tenggat: formData.tenggat || "", walletId, rutinBulanan: !!formData.rutinBulanan, dompetBoleh };
       if (onUpdateDompetList) onUpdateDompetList([...dompetAwal, buatDompet(walletId)]);
       onUpdateGoalsList([...(goalsList || []), newGoal]);
     }
@@ -166,6 +166,12 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
               <label className="text-xs font-semibold text-gray-600 mb-1 block">{formData.rutinBulanan ? "Target per Bulan (Rp) *" : "Target (Rp) *"}</label>
               <input type="number" className="input input-bordered input-sm w-full text-gray-800 bg-white" placeholder="2000000" value={formData.target} onChange={(e) => setFormData({ ...formData, target: e.target.value })} />
               {formData.target && <p className="text-xs text-gray-500 mt-1">= {formatRupiah(formData.target)}</p>}
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-gray-600 mb-1 block">Tenggat (opsional)</label>
+              <input type="date" className="input input-bordered input-sm w-full text-gray-800 bg-white" value={formData.tenggat} onChange={(e) => setFormData({ ...formData, tenggat: e.target.value })} />
+              <p className="text-[10px] text-gray-500 mt-1">Kosongkan kalau tanpa batas waktu. Kalau diisi, tampil sisa bulan dan saran tabungan per bulan.</p>
             </div>
 
             <label className="flex items-start gap-2 cursor-pointer">
@@ -246,6 +252,18 @@ export default function GoalsManager({ goalsList = DEFAULT_GOALS, dompetList = D
                   <span className="font-semibold text-gray-700">{goal.persen}% dari {formatRupiah(goal.target)}{goal.rutinBulanan ? "/bulan" : ""}</span>
                 </div>
                 {goal.persen < 100 && <p className="text-xs text-gray-500 mt-1">Kurang: {formatRupiah(goal.target - goal.saldo)}</p>}
+                {goal.tenggat && (() => {
+                  const sisaBulan = hitungSisaBulanTenggat(goal.tenggat);
+                  const sisaDana = Math.max((goal.target || 0) - (goal.saldo || 0), 0);
+                  return (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Tenggat {formatTanggalRencana(goal.tenggat)}
+                      {sisaBulan > 0
+                        ? ` · ${sisaBulan} bulan lagi · perlu ${formatRupiah(Math.ceil(sisaDana / sisaBulan))}/bulan`
+                        : " · sudah lewat"}
+                    </p>
+                  );
+                })()}
               </div>
             </div>
           ))}

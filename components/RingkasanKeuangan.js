@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { DEFAULT_DOMPET, DEFAULT_GOALS, formatRupiah, hitungCash, hitungPengeluaranBulanIni, hitungHealthScore, hitungProgressGoal, generateSmartAlert } from "@/lib/keuanganData";
 import { Wallet, ArrowUpRight, Activity, Target, Bell, AlertTriangle, CheckCircle2, Info, ChevronDown, ChevronUp } from "lucide-react";
+import RencanaKeuangan from "@/components/RencanaKeuangan";
 
 export default function RingkasanKeuangan({ dompetList = DEFAULT_DOMPET, goalsList = DEFAULT_GOALS, keuanganTransaksi = {}, setting = {}, onClickDetail }) {
   const [showAllGoals, setShowAllGoals] = useState(false);
@@ -21,6 +22,13 @@ export default function RingkasanKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
         <h2 className="font-display text-[28px] font-extrabold leading-none text-gray-800 flex items-center gap-2"><Wallet size={20} className="text-primary"/> Ringkasan Keuangan</h2>
         <button className="btn btn-ghost btn-xs text-gray-600" onClick={onClickDetail}>Lihat Detail →</button>
       </div>
+
+      <RencanaKeuangan
+        dompetList={dompetList}
+        goalsList={goalsList}
+        keuanganTransaksi={keuanganTransaksi}
+        compact
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {/* CASH */}
