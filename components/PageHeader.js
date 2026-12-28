@@ -11,7 +11,7 @@ export default function PageHeader({
 }) {
   return (
     <div
-      className={`mb-8 flex flex-wrap items-end justify-between gap-4 ${className}`}
+      className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${className}`}
       data-html2canvas-ignore={ignore ? "true" : undefined}
     >
       <div className="flex min-w-0 items-start gap-3">
@@ -19,13 +19,13 @@ export default function PageHeader({
           <Icon
             size={20}
             strokeWidth={1.6}
-            className="mt-1.5 shrink-0 text-stone-400"
+            className="mt-2 shrink-0 text-stone-400"
             aria-hidden="true"
           />
         ) : null}
         <div className="min-w-0">
           <h1
-            className="break-words text-2xl font-semibold leading-tight tracking-[-0.035em] text-stone-900 md:text-[30px]"
+            className="break-words font-display text-[44px] font-black leading-[0.88] tracking-normal text-stone-900 md:text-[56px]"
             title={typeof title === "string" ? title : undefined}
           >
             {title}

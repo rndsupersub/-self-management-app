@@ -199,11 +199,11 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
   );
 
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+    <section className="border-t border-[#121826] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-gray-800">
-            <Briefcase size={16} /> Fokus Jadwal Proyek
+          <h2 className="flex items-center gap-2 font-display text-[28px] font-extrabold leading-none text-gray-800">
+            <Briefcase size={20} /> Fokus Jadwal Proyek
           </h2>
           <p className="text-xs text-gray-500">
             {keterangan} · {totalAktif} kegiatan aktif · {kelompok.selesai.length} selesai 7 hari terakhir
@@ -263,9 +263,9 @@ export default function FokusProyek({ pekerjaan = [], bisnisBrands = [] }) {
           }
           return (
             <div key={bagian.id} className={`rounded-xl border p-3 ${bagian.warna}`}>
-              <p className="flex items-center justify-between text-xs font-bold">
+              <p className="flex items-start justify-between gap-2 text-xs font-bold">
                 <span>{bagian.judul}</span>
-                <span className="rounded-full bg-white px-2 py-0.5 text-[11px]">{daftar.length}</span>
+                <span className="font-display text-[44px] font-extrabold leading-[0.8]">{daftar.length}</span>
               </p>
               {daftar.length === 0 ? (
                 <p className="mt-2 text-[11px] opacity-70">Tidak ada.</p>

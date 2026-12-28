@@ -3,26 +3,32 @@
 Aturan ini berlaku untuk semua user (baru maupun lama) dan dipakai sebagai
 template tampilan website. Sumber utama aturan: `app/globals.css`.
 
-## 1. Warna
+## 1. Warna — Cobalt
 
-Arah visual: editorial calm. Latar kertas hangat, tinta pekat, kartu datar.
-Hierarki dibuat lewat tipografi dan ruang kosong, bukan kotak dan border.
+Arah visual: editorial yang tenang. Latar kertas, tinta pekat, satu aksen biru
+Cobalt, kartu datar. Hierarki dibuat lewat tipografi dan ruang kosong, bukan
+kotak dan border.
 
 | Peran | Nilai |
 | --- | --- |
-| Latar halaman | `#f5f4f0` |
+| Latar halaman | `#f4f3ef` |
 | Latar kartu | `#ffffff` |
-| Latar lembut | `#faf9f6` |
-| Garis tepi | `rgba(28, 25, 23, 0.09)` |
-| Garis tegas | `rgba(28, 25, 23, 0.18)` |
-| Teks utama | `#1c1917` |
-| Teks kedua | `#57534e` |
-| Teks bantu | `#857f77` (jangan lebih muda untuk teks penting) |
+| Latar lembut | `#fbfaf7` |
+| Garis tepi | `#d2d5db` |
+| Garis tegas | `#b9c0cc` |
+| Teks utama (tinta) | `#121826` |
+| Teks kedua | `#3d4658` |
+| Teks bantu | `#6f7580` |
+| Aksen Cobalt | `#2f5bff` |
+| Aksen Cobalt gelap (hover) | `#2347d4` |
+| Aksen Cobalt lembut | `#a9baff` |
+
+Aksen Cobalt dipakai hemat: hanya untuk menu aktif, tombol utama, tab aktif,
+dan angka kunci. Warna latar kertas dan tinta mendominasi tampilan.
 
 ### Warna status
 
-Satu set token untuk semua halaman. Warna hanya untuk arti, dengan latar
-tipis dan teks gelap yang tenang:
+Warna status tetap seperti sebelumnya — hanya untuk arti, bukan hiasan:
 
 | Status | Token | Nilai utama | Teks | Latar | Garis |
 | --- | --- | --- | --- | --- | --- |
@@ -36,51 +42,62 @@ Kelas siap pakai: `.status-berhasil`, `.status-peringatan`, `.status-bahaya`,
 red, rose, amber, yellow, orange, blue, indigo) diarahkan otomatis ke token
 yang sama di `globals.css`.
 
-## 2. Skala bayangan
+Grafik **Tren Keuangan** tetap memakai grafik garis seperti yang sudah ada:
+hijau untuk pemasukan, merah untuk pengeluaran/sedekah. Itu warna data, bukan
+aksen kedua.
+
+## 2. Tipografi
+
+- **Barlow Condensed** untuk judul halaman (h1, h2 bagian), menu utama, dan
+  angka kunci.
+- **Plus Jakarta Sans** untuk semua isi, label, tabel, dan tombol.
+
+| Peran | Ukuran | Berat |
+| --- | --- | --- |
+| Judul halaman | 44–56 px | 800–900 |
+| Judul bagian | 28–31 px | 800 |
+| Judul kartu | 15–16 px | 600 |
+| Isi | 15 px | 400–500 |
+| Teks bantu | 13 px | 400–500 |
+| Label kecil | 12 px | 600–800 |
+
+Jarak baris 1.5–1.6 untuk isi. Judul multi-baris minimal 0.86–0.9. Teks penting
+tidak dipotong "...". Tombol memakai huruf kapital kecil dengan jarak huruf.
+
+## 3. Skala bayangan
 
 | Tingkat | Pemakaian | Nilai |
 | --- | --- | --- |
 | 1 | isi kartu, tabel, input | `none` |
 | 2 | kartu hover/aktif | `none` |
-| 3 | modal, menu dropdown, toast | `0 16px 48px rgba(28, 25, 23, 0.14)` |
+| 3 | modal, menu dropdown, toast | `0 16px 48px rgba(18, 24, 38, 0.16)` |
 
 Kartu datar. Bayangan hanya untuk lapisan yang mengambang di atas halaman.
 
-## 3. Skala sudut bulat
+## 4. Skala sudut bulat
 
-4px (penanda kecil) · 8px (input) · 10px (kartu) · 12px (modal) · 16px (panel
-besar) · 999px (badge bulat, avatar). Token: `--radius-1` sampai `--radius-6`,
-`--radius-kartu`, `--radius-tombol`, `--radius-input`, `--radius-modal`.
+Hampir siku: 0 px untuk tombol dan input, 2 px untuk kartu, badge, dan panel.
+Garis pemisah memakai 1 px; tidak ada kartu di dalam kartu tanpa alasan.
+Token: `--radius-1` sampai `--radius-6`, `--radius-kartu`, `--radius-tombol`,
+`--radius-input`, `--radius-modal`.
 
-## 4. Gradasi
+## 5. Gradasi
 
 Tidak dipakai. `--gradasi-lembut` dan `--gradasi-utama` bernilai `none`.
 
-## 5. Jarak
+## 6. Jarak
 
-Kelipatan 4: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64.
-Jarak antargrup 16, antarkartu 12–16, antarseksi 24–32, tepi halaman 16 (HP)
-dan 24–32 (layar besar).
+Skala: 4, 8, 12, 16, 24, 32, 48, 64. Jarak antargrup 16, antarkartu 12–16,
+antarseksi 24–32, tepi halaman 16 (HP) dan 24–32 (layar besar). Jarak judul ke
+deskripsi minimal 24, deskripsi ke aksi berikutnya 24–32.
 
-## 6. Tipografi
-
-Font: Plus Jakarta Sans.
-
-| Peran | Ukuran | Berat |
-| --- | --- | --- |
-| Judul halaman | 24–30px | 600–700 |
-| Judul bagian | 18–20px | 700 |
-| Judul kartu | 15–16px | 600 |
-| Isi | 15px | 400–500 |
-| Teks bantu | 13px | 400–500 |
-| Label kecil | 12px | 600 |
-
-Jarak baris 1.6 untuk isi, 1.05–1.2 untuk judul. Teks penting tidak dipotong "...".
-
-## 7. Efek
+## 7. Efek dan foto
 
 Setiap efek harus punya alasan. Satu aksi utama per tampilan. Ikon satu gaya
 (lucide), ukuran 14–18, warna mengikuti teks. Animasi 120–160 ms.
+
+Foto hitam-putih cukup satu untuk Beranda dan Login (`public/meja-kerja.jpg`).
+Tidak ada foto dekoratif di halaman kerja lain.
 
 Emoji tidak dipakai di tombol dan judul. Label data lama yang masih memuat
 emoji dirapikan otomatis saat tampil (`lib/teks.js`).

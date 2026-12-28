@@ -129,6 +129,22 @@ export default function PekerjaanPage() {
 
   if (loading) return <div className="p-6">Loading...</div>;
 
+  const jumlahBrand = pekerjaan.reduce((n, pt) => n + (pt.brands?.length || 0), 0);
+  const jumlahKegiatan = pekerjaan.reduce(
+    (n, pt) => n + (pt.brands || []).reduce((s, brand) => s + (brand.kegiatan?.length || 0), 0),
+    0
+  );
+  const jumlahVendor = pekerjaan.reduce(
+    (n, pt) => n + (pt.brands || []).reduce((s, brand) => s + (brand.vendorList?.length || 0), 0),
+    0
+  );
+  const ringkasanPekerjaan = [
+    ["PT", pekerjaan.length],
+    ["Brand", jumlahBrand],
+    ["Kegiatan", jumlahKegiatan],
+    ["Vendor", jumlahVendor],
+  ];
+
   return (
     <div className="max-w-6xl mx-auto">
       <div className="text-sm breadcrumbs mb-4 text-gray-500" data-html2canvas-ignore="true">
@@ -141,6 +157,7 @@ export default function PekerjaanPage() {
       <PageHeader
         icon={Briefcase}
         title="Pekerjaan"
+        description="Semua PT dan brand dalam satu tempat: kegiatan, vendor, laporan, evaluasi, ide, dan buku proyek."
         actions={
           <>
             <button className="btn btn-outline btn-sm gap-1 text-stone-700" onClick={() => router.push("/dashboard/portofolio")} title="Ringkasan semua PT dan brand">
@@ -152,6 +169,22 @@ export default function PekerjaanPage() {
           </>
         }
       />
+
+      <div className="mb-6 grid grid-cols-2 border-y border-[#121826] sm:grid-cols-4">
+        {ringkasanPekerjaan.map(([label, jumlah], i) => (
+          <div
+            key={label}
+            className={`flex items-baseline gap-3 py-4 ${i > 0 ? "border-l border-stone-200 pl-4 sm:pl-5" : ""}`}
+          >
+            <span className="font-display text-[50px] font-extrabold leading-[0.8] text-[var(--biru)]">
+              {String(jumlah).padStart(2, "0")}
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-stone-500">
+              {label}
+            </span>
+          </div>
+        ))}
+      </div>
 
       {showForm && (
         <div className="card bg-white shadow border border-gray-200 mb-4" data-html2canvas-ignore="true">

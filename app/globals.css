@@ -1139,3 +1139,344 @@ body {
 .hover\:text-rose-700:hover {
   color: var(--status-bahaya-teks);
 }
+
+/* ===== Arah visual Cobalt =====
+   Kertas, tinta, dan satu aksen biru. Hierarki lewat tipografi dan ruang,
+   bukan kotak bertumpuk. Warna status/fungsi tetap dipakai untuk arti. */
+:root {
+  --biru: #2f5bff;
+  --biru-gelap: #2347d4;
+  --biru-lembut: #a9baff;
+  --warna-latar: #f4f3ef;
+  --warna-kartu: #ffffff;
+  --warna-lembut: #fbfaf7;
+  --warna-garis: #d2d5db;
+  --warna-garis-tegas: #b9c0cc;
+  --warna-teks: #121826;
+  --warna-teks-kedua: #3d4658;
+  --warna-teks-bantu: #6f7580;
+
+  --radius-1: 0px;
+  --radius-2: 2px;
+  --radius-3: 2px;
+  --radius-4: 2px;
+  --radius-5: 2px;
+  --radius-6: 2px;
+  --radius-kartu: 2px;
+  --radius-tombol: 0px;
+  --radius-input: 0px;
+  --radius-modal: 0px;
+  --radius-selector: 0rem;
+  --radius-field: 0rem;
+  --radius-box: 0rem;
+
+  --color-primary: var(--biru);
+  --color-primary-content: #ffffff;
+  --color-secondary: #596378;
+  --color-secondary-content: #ffffff;
+  --color-accent: #e8edff;
+  --color-accent-content: #121826;
+  --color-neutral: #121826;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f3ef;
+  --color-base-300: #e3e5e8;
+  --color-base-content: #121826;
+
+  --color-stone-50: #f8f8f4;
+  --color-stone-100: #eeeff0;
+  --color-stone-200: #dce0e6;
+  --color-stone-300: #bfc6d0;
+  --color-stone-400: #8d95a3;
+  --color-stone-500: #6f7580;
+  --color-stone-600: #535c6d;
+  --color-stone-700: #3d4658;
+  --color-stone-800: #242d40;
+  --color-stone-900: #121826;
+  --color-stone-950: #0b101b;
+  --color-gray-50: #f7f7f4;
+  --color-gray-100: #eceef1;
+  --color-gray-200: #dce0e6;
+  --color-gray-300: #bfc6d0;
+  --color-gray-400: #8d95a3;
+  --color-gray-500: #6f7580;
+  --color-gray-600: #535c6d;
+  --color-gray-700: #3d4658;
+  --color-gray-800: #242d40;
+  --color-gray-900: #121826;
+}
+
+body {
+  background-color: var(--warna-latar);
+  color: var(--warna-teks);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+h1,
+h2 {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  letter-spacing: 0;
+}
+
+.font-display {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+
+/* Kartu dan permukaan dibuat hampir bersudut siku, tanpa bayangan. */
+.card {
+  border: 1px solid var(--warna-garis);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.btn {
+  border-radius: 0;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: none;
+}
+
+.btn-primary {
+  background-color: var(--biru);
+  background-image: none;
+  border-color: var(--biru);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background-color: var(--biru-gelap);
+  background-image: none;
+  border-color: var(--biru-gelap);
+}
+
+.btn-outline {
+  border-color: var(--warna-garis-tegas);
+  background: #ffffff;
+  color: var(--warna-teks);
+}
+
+.btn-outline:hover {
+  border-color: var(--warna-teks);
+  background: var(--warna-teks);
+  color: #ffffff;
+}
+
+.btn-neutral {
+  background: var(--warna-teks);
+  border-color: var(--warna-teks);
+  color: #ffffff;
+}
+
+.btn-ghost:hover {
+  background-color: #e9edff;
+}
+
+.btn:focus-visible,
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  outline: 2px solid var(--biru-lembut);
+  outline-offset: 2px;
+}
+
+.input,
+.select,
+.textarea {
+  border-radius: 0;
+  border-color: var(--warna-garis-tegas);
+  background: #ffffff;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--biru);
+  box-shadow: none;
+  outline: none;
+}
+
+.tabs-boxed {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--warna-teks) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 1.25rem;
+  align-items: flex-end;
+}
+
+.tabs-boxed .tab {
+  border-radius: 0 !important;
+  border-bottom: 2px solid transparent;
+  background: transparent !important;
+  color: var(--warna-teks-bantu) !important;
+  padding: 0 0 0.5rem !important;
+  min-height: 0;
+  height: auto;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: none !important;
+}
+
+.tabs-boxed .tab-active {
+  color: var(--warna-teks) !important;
+  border-bottom-color: var(--biru) !important;
+  background: transparent !important;
+}
+
+.badge {
+  border-radius: 2px;
+}
+
+.alert {
+  border-radius: 0;
+}
+
+.progress {
+  border-radius: 0;
+}
+
+.modal-box {
+  border: 1px solid var(--warna-teks);
+  border-radius: 0;
+  box-shadow: 0 16px 48px rgba(18, 24, 38, 0.16);
+}
+
+.dropdown-content,
+.menu.bg-white {
+  border: 1px solid var(--warna-teks);
+  border-radius: 0;
+}
+
+.table thead th {
+  background: transparent;
+  color: var(--warna-teks-bantu);
+  border-bottom: 1px solid var(--warna-teks);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.table tbody tr {
+  border-color: var(--warna-garis);
+}
+
+.table tbody tr:hover {
+  background: #f7f8fb;
+}
+
+/* Halaman masuk/daftar mengikuti arah editorial yang sama. */
+.auth-page {
+  background: var(--warna-latar);
+}
+
+.auth-brand {
+  position: relative;
+  padding: 40px;
+  background: #121826 url("/meja-kerja.jpg") center / cover no-repeat;
+  color: #ffffff;
+  isolation: isolate;
+}
+
+.auth-brand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(18, 24, 38, 0.28) 18%, rgba(18, 24, 38, 0.88) 100%);
+}
+
+.auth-brand > * {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-brand-judul {
+  max-width: none;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: clamp(4rem, 7.5vw, 7rem);
+  line-height: 0.88;
+  letter-spacing: -0.01em;
+  font-weight: 900;
+  text-transform: none;
+}
+
+.auth-brand-judul em {
+  display: block;
+  font-style: normal;
+}
+
+.auth-brand-keterangan {
+  max-width: 32ch;
+  margin-top: 24px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.auth-brand-atas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.auth-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: #ffffff;
+  color: #121826;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.auth-judul {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: clamp(3rem, 4.5vw, 4.25rem);
+  line-height: 0.88;
+  letter-spacing: 0;
+  font-weight: 900;
+}
+
+.auth-form .btn {
+  border-radius: 0;
+}
+
+.auth-form .btn-primary {
+  background: var(--biru);
+  border-color: var(--biru);
+}
+
+.auth-form .btn-outline {
+  border-color: var(--warna-garis-tegas);
+  color: var(--warna-teks);
+}
+
+.auth-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  color: var(--warna-teks-bantu);
+}
+
+.hero-beranda .btn {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+
+.hero-beranda .btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+}

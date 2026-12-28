@@ -129,7 +129,7 @@ export default function DashboardLayout({ children }) {
 
   if (loading) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-[#f5f4f0]">
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-[#f4f3ef]">
         <span className="text-sm font-semibold tracking-tight text-stone-900">Self Management</span>
         <span className="h-px w-24 overflow-hidden bg-stone-300">
           <span className="block h-px w-1/2 animate-pulse bg-stone-800" />
@@ -140,13 +140,13 @@ export default function DashboardLayout({ children }) {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-[#f5f4f0]">
+    <div className="flex h-screen flex-col bg-[#f4f3ef]">
       {/* TOP BAR */}
       <header
-        className="sticky top-0 z-30 border-b border-stone-200/70 bg-[#f5f4f0]/90 backdrop-blur-md"
+        className="sticky top-0 z-30 border-b border-[#121826] bg-[#f4f3ef]"
         data-html2canvas-ignore="true"
       >
-        <div className="flex h-14 items-center gap-1 px-2 sm:gap-2 sm:px-3 md:px-6">
+        <div className="flex h-[54px] items-center gap-1 px-2 sm:gap-2 sm:px-3 md:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-600 transition hover:bg-stone-200/50 sm:h-9 sm:w-9 md:hidden"
@@ -158,9 +158,14 @@ export default function DashboardLayout({ children }) {
 
             <button
               onClick={() => router.push("/dashboard")}
-              className="truncate text-sm font-semibold tracking-[-0.02em] text-stone-900 sm:text-[15px]"
+              className="flex min-w-0 items-center gap-2 text-left"
             >
-              Self Management
+              <span className="grid h-7 w-7 shrink-0 place-items-center bg-[#121826] font-display text-[15px] font-black leading-none text-white">
+                SM
+              </span>
+              <span className="truncate font-display text-[20px] font-extrabold leading-none tracking-[0.01em] text-stone-900">
+                SELF MANAGEMENT
+              </span>
             </button>
           </div>
 
@@ -203,7 +208,7 @@ export default function DashboardLayout({ children }) {
           onClick={() => setMobileSidebarOpen(false)}
         />
         <div
-          className={`fixed inset-y-0 left-0 z-50 w-[84vw] max-w-72 transform bg-[#f5f4f0] shadow-2xl transition-transform duration-300 ease-out md:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 w-[84vw] max-w-72 transform bg-[#e9e9e4] shadow-2xl transition-transform duration-300 ease-out md:hidden ${
             mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -217,8 +222,8 @@ export default function DashboardLayout({ children }) {
 
         {/* DESKTOP SIDEBAR */}
         <div
-          className={`hidden shrink-0 border-r border-stone-200/70 transition-all duration-300 md:block ${
-            sidebarCollapsed ? "w-[68px]" : "w-60"
+          className={`hidden shrink-0 border-r border-[#121826] bg-[#e9e9e4] transition-all duration-300 md:block ${
+            sidebarCollapsed ? "w-[68px]" : "w-[216px]"
           }`}
           data-html2canvas-ignore="true"
         >

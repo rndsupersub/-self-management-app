@@ -123,10 +123,10 @@ export default function Sidebar({ menus: menusProp, collapsed, setCollapsed, onC
           {visibleMenus.map((menu) => (
             <button
               key={menu.id}
-              className={`grid h-10 w-10 place-items-center rounded-lg transition ${
-                isActive(menu)
-                  ? "bg-stone-900 text-white"
-                  : "text-stone-500 hover:bg-stone-200/50 hover:text-stone-900"
+                className={`grid h-10 w-10 place-items-center transition ${
+                  isActive(menu)
+                    ? "bg-[var(--biru)] text-white"
+                    : "text-stone-500 hover:bg-stone-200/50 hover:text-stone-900"
               }`}
               onClick={() => handleNavigate(menu)}
               title={labelBersih(menu.label)}
@@ -183,19 +183,14 @@ export default function Sidebar({ menus: menusProp, collapsed, setCollapsed, onC
             return (
               <button
                 key={menu.id}
-                className={`group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition ${
+                className={`group relative flex w-full items-center gap-3 px-2.5 py-2 text-left text-sm transition ${
                   active
-                    ? "font-semibold text-stone-900"
+                    ? "bg-[var(--biru)] font-semibold text-white"
                     : "font-medium text-stone-500 hover:text-stone-900"
                 }`}
                 onClick={() => handleNavigate(menu)}
               >
-                <span
-                  className={`absolute -left-3 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full transition ${
-                    active ? "bg-stone-900" : "bg-transparent"
-                  }`}
-                />
-                <span className={active ? "text-stone-900" : "text-stone-400 group-hover:text-stone-700"}>
+                <span className={active ? "text-white" : "text-stone-400 group-hover:text-stone-700"}>
                   {getIcon(menu.id)}
                 </span>
                 <span className="truncate">{labelBersih(menu.label)}</span>

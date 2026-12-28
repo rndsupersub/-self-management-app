@@ -495,23 +495,40 @@ export default function Dashboard() {
     "id-ID",
     { day: "numeric", month: "long", year: "numeric" }
   );
+  const semuaKegiatan = [
+    ...(userData?.pekerjaan || []).flatMap((pt) =>
+      (pt.brands || []).flatMap((brand) => brand.kegiatan || [])
+    ),
+    ...(userData?.bisnisBrands || []).flatMap((brand) => brand.kegiatan || []),
+  ];
+  const jumlahKegiatanAktif = semuaKegiatan.filter((k) => k.status !== "selesai").length;
 
   return (
     <div className="halaman space-y-8 pb-16 sm:space-y-10">
       {/* HERO / RINGKASAN HARI INI */}
-      <section className="pt-2">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <section
+        className="hero-beranda relative overflow-hidden border border-[#121826] bg-[#121826] bg-cover bg-center px-5 pb-6 pt-6 text-white sm:px-7 sm:pb-7 md:px-8 md:pb-8"
+        style={{
+          backgroundImage:
+            "linear-gradient(90deg, rgba(18,24,38,.97) 0%, rgba(18,24,38,.94) 44%, rgba(18,24,38,.45) 100%), url('/meja-kerja.jpg')",
+        }}
+      >
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-400">
-              {namaHari(selectedDate)}, {tanggalPanjang}
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a9baff]">
+              {namaHari(selectedDate)}, {tanggalPanjang} · {infoHari.labelHari}
             </p>
-            <h1 className="mt-2 text-[32px] font-semibold leading-[1.05] tracking-[-0.04em] text-stone-900 md:text-[42px]">
-              {sapaan}.
+            <p className="mt-4 text-sm font-medium text-white/85">{sapaan}.</p>
+            <h1 className="mt-2 font-display text-[78px] font-black leading-[0.82] tracking-[-0.01em] text-white sm:text-[96px] md:text-[112px]">
+              Hari
+              <span className="block">ini</span>
             </h1>
-            <p className="mt-3 text-sm text-stone-500">{infoHari.labelHari}</p>
+            <p className="mt-3 text-[11px] font-medium text-white/70">
+              <b className="font-bold text-white">{jumlahKegiatanAktif}</b> kegiatan aktif
+            </p>
 
             {Object.keys(jadwalOverride[selectedDate] || {}).length > 0 && (
-              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-medium text-amber-800">
+              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-white">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Ada jadwal yang dipindah
               </span>
@@ -523,6 +540,7 @@ export default function Dashboard() {
               targetId="export-area"
               fileName={`Dashboard_${today}.pdf`}
               title="Dashboard Self Management"
+              variant="light"
             />
           </div>
         </div>

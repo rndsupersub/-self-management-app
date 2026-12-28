@@ -194,22 +194,29 @@ export default function Login() {
 
   return (
     <div className="auth-page">
-      <aside className="auth-brand auth-brand-tunggal">
+      <aside className="auth-brand">
+        <div className="auth-brand-atas"><span className="auth-brand-mark">SM</span>SELF MANAGEMENT</div>
         <div>
-          <p className="auth-brand-judul">Self Management</p>
+          <p className="auth-brand-judul">Ruang kerja<em>pribadi.</em></p>
+          <p className="auth-brand-keterangan">Catat pekerjaan, keuangan, belajar, dan kebiasaan dalam satu tempat.</p>
         </div>
       </aside>
 
       <main className="auth-panel">
         <div className="auth-form">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">
-            {step === "reset" ? "Reset password" : "Masuk"}
+            {step === "reset" ? "Reset password" : step === "password" ? "Password" : "Selamat datang"}
           </p>
           <h1 className="auth-judul mt-2">
-            {step === "choose" && "Selamat datang kembali."}
+            {step === "choose" && "Masuk"}
             {step === "password" && userData && <>Halo, {namaTampil}.</>}
             {step === "reset" && userData && "Buat password baru."}
           </h1>
+          {step === "choose" && (
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-stone-500">
+              Gunakan akun Google yang sudah terdaftar di Self Management. Setelah akun dikenali, masukkan password akun Anda.
+            </p>
+          )}
 
           {step === "choose" && (
             <div className="mt-8">
@@ -219,10 +226,10 @@ export default function Login() {
                 disabled={loading}
               >
                 {loading ? <span className="loading loading-spinner loading-sm" /> : <User size={17} />}
-                {loading ? "Menghubungkan..." : "Masuk sebagai User"}
+                {loading ? "Menghubungkan..." : "Lanjut dengan Google"}
               </button>
               <p className="mt-3 text-xs text-stone-400">
-                Masuk dengan Google dan password akun.
+                Password diminta setelah akun Google dikenali.
               </p>
 
               <div className="auth-divider my-7">atau</div>
@@ -293,7 +300,7 @@ export default function Login() {
                   onClick={handleCancel}
                   disabled={loading}
                 >
-                  â† Batal
+                  ← Batal
                 </button>
                 <button
                   className="text-stone-500 transition hover:text-stone-900"

@@ -18,7 +18,7 @@ export default function RingkasanKeuangan({ dompetList = DEFAULT_DOMPET, goalsLi
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2"><Wallet size={20} className="text-primary"/> Ringkasan Keuangan</h2>
+        <h2 className="font-display text-[28px] font-extrabold leading-none text-gray-800 flex items-center gap-2"><Wallet size={20} className="text-primary"/> Ringkasan Keuangan</h2>
         <button className="btn btn-ghost btn-xs text-gray-600" onClick={onClickDetail}>Lihat Detail →</button>
       </div>
 
