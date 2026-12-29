@@ -14,9 +14,10 @@ masuk penanganan detail, bukan rekap.
 
 ## Waktu yang dikenali
 
-- `hari ini`, `besok`, `minggu ini`, `seminggu`
+- `hari ini`, `kemarin`, `besok`, `lusa`, `minggu ini`, `seminggu`
 - `bulan ini`, `bulan depan`, `bulan lalu`
-- `tahun ini`, `tahun depan`, `tahun lalu`, `triwulan`, `semester`
+- `tahun ini`, `tahun depan`, `tahun lalu`, `tahun 2026`, `tahun 2027`,
+  `sepanjang 2026`, `triwulan`, `kuartal`, `semester`
 - nama bulan, singkatan, dan salah ketik ringan: `Desember`, `desmber`,
   `Januari`, `january`, `Des`, `Jan`
 - bulan + tahun: `Januari 2027`, `Desember 2026`
@@ -32,8 +33,13 @@ Aturan tahun bila tidak disebut:
 - urutan bulan yang melewati Desember (mis. `Desember dan Januari`) otomatis
   menaikkan tahun untuk bulan berikutnya.
 - `tahun lalu` / `tahun depan` menggeser tahun; tahun empat digit selalu menang.
+- `tahun 2026` berarti 1 Januari–31 Desember 2026, bukan bulan ini.
+- Semua rentang dihitung dari tanggal saat pertanyaan dikirim (WIB). Akhir
+  bulan memakai kalender asli: Februari 2027 = 28 hari, Februari 2028 = 29.
 
-Ejaan yang dirapikan sebelum dibaca: `dibulan` → `di bulan`, `bln` → `bulan`.
+Ejaan yang dirapikan sebelum dibaca: `dibulan` → `di bulan`, `bln`/`thn` → `bulan`/`tahun`.
+Pembaca waktu bersama ada di `lib/telegramWaktu.js` dan dipakai oleh jalur
+pembayaran maupun kegiatan.
 
 ## Filter status
 
