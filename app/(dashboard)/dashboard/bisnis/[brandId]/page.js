@@ -258,7 +258,7 @@ export default function BisnisBrandPage() {
         <button className={`tab ${activeTab === "ide" ? "tab-active bg-stone-800 text-white font-semibold" : "text-gray-600"}`} onClick={() => { setActiveTab("ide"); setSelectedVendorId(null); }}><Lightbulb size={16} className="mr-2" /> Dump Ideas ({(brand.dumpIdeas || []).length})</button>
       </div>
 
-      <div id="export-area-konten">
+      <div id="export-area-konten" data-cetak-area="true">
         {activeTab === "kalender" && (
           <>
             <KalenderPekerjaan 

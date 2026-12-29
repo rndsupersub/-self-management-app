@@ -315,7 +315,7 @@ export default function DetailKegiatanPage() {
       </div>
 
       {/* ========== AREA EXPORT ========== */}
-      <div id="export-area-konten">
+      <div id="export-area-konten" data-cetak-area="true">
         {/* Tombol Export - IGNORE */}
         <div className="flex justify-end mb-4" data-html2canvas-ignore="true">
           <ExportPDFButton 

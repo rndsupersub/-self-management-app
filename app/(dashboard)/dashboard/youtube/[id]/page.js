@@ -94,7 +94,7 @@ export default function YouTubeDetailPage() {
         </button>
       </div>
 
-      <div id="export-area-konten">
+      <div id="export-area-konten" data-cetak-area="true">
         {activeTab === "kalender" && (
           <KalenderYouTube channelId={channelId} channelNama={currentChannel.nama} logs={logs} onUpdateLog={saveLogsToFirestore} />
         )}

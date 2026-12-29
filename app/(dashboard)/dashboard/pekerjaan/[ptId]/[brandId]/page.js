@@ -571,7 +571,7 @@ export default function BrandPage() {
         )}
       </div>
 
-      <div id="export-area-konten">
+      <div id="export-area-konten" data-cetak-area="true">
         {tabSekarang === "kalender" && (
           <KalenderPekerjaan 
             kegiatan={brand.kegiatan || []} 

@@ -123,7 +123,7 @@ export default function YouTubePage() {
         </div>
       )}
 
-      <div id="export-area-konten">
+      <div id="export-area-konten" data-cetak-area="true">
         {channels.length === 0 ? (
           <div className="card bg-white shadow border border-gray-200">
             <div className="card-body p-8 text-center text-gray-400">

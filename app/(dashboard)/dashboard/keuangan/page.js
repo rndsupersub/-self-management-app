@@ -316,7 +316,7 @@ export default function KeuanganPage() {
         <div className="alert alert-error py-2 mb-4 text-xs" role="alert">{simpanError}</div>
       )}
 
-      <div id="export-area-konten">
+      <div id="export-area-konten" data-cetak-area="true">
         {activeTab === "dashboard" && <DashboardKeuangan dompetList={dompetList} goalsList={goalsList} keuanganTransaksi={keuanganTransaksi} setting={setting} kategoriList={kategoriList} />}
         {activeTab === "transaksi" && <KalenderTransaksi keuanganTransaksi={keuanganTransaksi} dompetList={dompetList} kategoriList={kategoriList} onSimpanTransaksi={simpanAksiTransaksi} />}
         {activeTab === "riwayat" && <RiwayatKeuangan keuanganTransaksi={keuanganTransaksi} kategoriList={kategoriList} dompetList={dompetList} goalsList={goalsList} />}

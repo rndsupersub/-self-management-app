@@ -74,7 +74,7 @@ function LihatBuku({ buku, onKembali, onEdit, onHapus, canEdit = true }) {
         </div>
       </div>
 
-      <div id="buku-cetak" className="space-y-3">
+      <div id="buku-cetak" className="space-y-3" data-cetak-area="true">
         <div className="card bg-white shadow border border-gray-200">
           <div className="card-body p-5 space-y-2">
             <div className="flex flex-wrap items-start justify-between gap-2">

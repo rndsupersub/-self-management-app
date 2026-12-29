@@ -113,7 +113,7 @@ export default function PortofolioPage() {
   if (loading) return <div className="p-6 text-sm text-stone-500">Memuat ringkasan...</div>;
 
   return (
-    <div className="mx-auto max-w-6xl" id="export-area-konten">
+    <div className="mx-auto max-w-6xl" id="export-area-konten" data-cetak-area="true">
       <div className="mb-4 flex items-center gap-1 text-sm text-gray-500" data-html2canvas-ignore="true">
         <button type="button" onClick={() => router.push("/dashboard")} className="flex cursor-pointer items-center gap-1 hover:text-primary">
           <Home size={14} /> Dashboard

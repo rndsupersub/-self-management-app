@@ -200,7 +200,7 @@ export default function ViewerBrandWorkspace({
         />
       </div>
 
-      <div id="viewer-brand-export">
+      <div id="viewer-brand-export" data-cetak-area="true">
         {activeTab === "kalender" && (
           <KalenderPekerjaan
             kegiatan={brand.kegiatan || []}

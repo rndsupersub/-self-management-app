@@ -234,7 +234,7 @@ export default function DashboardLayout({ children }) {
           />
         </div>
 
-        <main id="export-area" className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:px-6 sm:py-6 md:px-10 md:py-9">
+        <main id="export-area" data-cetak-area="true" className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:px-6 sm:py-6 md:px-10 md:py-9">
           {children}
         </main>
       </div>

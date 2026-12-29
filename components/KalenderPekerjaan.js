@@ -893,8 +893,8 @@ export default function KalenderPekerjaan({
           )}
 
           {viewMode === 'timeschedule' && (
-            <div className="hidden md:block overflow-x-auto pb-4 animate-fade-in">
-              <div className="min-w-[1000px]">
+            <div className="hidden md:block overflow-x-auto pb-4 animate-fade-in" data-cetak-timeschedule="true">
+              <div className="min-w-[1000px]" data-butuh-lanskap="true">
                 <div className="flex border-b border-gray-300 mb-2 pb-1">
                   <div className="w-[320px] shrink-0 font-bold text-gray-700 text-sm px-2">Nama Kegiatan</div>
                   <div className="flex-1 flex border-l border-gray-200">

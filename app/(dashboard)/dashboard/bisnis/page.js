@@ -124,7 +124,7 @@ export default function BisnisPage() {
         }
       />
 
-      <div id="export-area-konten">
+      <div id="export-area-konten" data-cetak-area="true">
         {showForm && (
           <div className="card bg-white shadow border border-stone-300 mb-4" data-html2canvas-ignore="true">
             <div className="card-body p-4">

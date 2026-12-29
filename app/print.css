@@ -34,7 +34,7 @@
   }
 
   /* Area konten jadi lebar penuh dan tidak dibatasi tinggi layar. */
-  main, #export-area {
+  main, #export-area, [data-cetak-area="true"] {
     width: 100% !important;
     max-width: none !important;
     height: auto !important;
@@ -54,14 +54,14 @@
     height: auto !important;
   }
 
-  /* Time Schedule: yang dicetak selalu tampilan grafik (bukan kartu HP). */
-  .pdf-timeschedule-desktop {
+  /* Time Schedule: tampilan grafik selalu ikut dicetak, dan hanya boleh
+     memakai kertas lanskap supaya kolom tanggal tidak terpotong. */
+  [data-cetak-timeschedule="true"] {
     display: block !important;
+    overflow: visible !important;
   }
-  .pdf-timeschedule-mobile {
-    display: none !important;
-  }
-  .ts-min-lebar {
+  [data-butuh-lanskap="true"] {
+    width: 100% !important;
     min-width: 1000px !important;
   }
 
@@ -120,9 +120,10 @@
     print-color-adjust: exact !important;
   }
 
-  /* Elemen yang membutuhkan kertas lebar (Time Schedule). */
-  body.cetak-landscape #export-area,
-  body.cetak-landscape #export-area-konten {
+  /* Elemen yang membutuhkan kertas lebar (Time Schedule, tabel lebar).
+     Semua area ekspor memakai penanda yang sama supaya orientasi tidak
+     tertinggal untuk target selain #export-area-konten. */
+  body.cetak-landscape [data-cetak-area="true"] {
     page: lanskap;
   }
 

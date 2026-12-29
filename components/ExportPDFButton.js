@@ -1,31 +1,83 @@
 // components/ExportPDFButton.js
 "use client";
 
-import { useState } from "react";
-import { FileDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, FileDown } from "lucide-react";
+import {
+  PILIHAN_ORIENTASI_CETAK,
+  normalisasiPilihanOrientasi,
+  tentukanOrientasiCetak,
+} from "@/lib/orientasiCetak";
 
-// Tombol ekspor PDF. Sekarang memakai fitur cetak browser + print CSS:
-// hasil PDF berisi teks asli (tajam, bisa dicari/dipilih), bukan gambar.
-// Di dialog cetak, user memilih "Simpan sebagai PDF".
-//
-// Orientasi otomatis: konten lebar (Time Schedule, tabel/grid lebar) dicetak
-// A4 landscape; sisanya portrait. Slide tetap 1 slide = 1 halaman landscape
-// lewat aturan print CSS.
+function areaButuhLebar(area) {
+  if (!area) return false;
+  const tandaLanskap = area.querySelector('[data-butuh-lanskap="true"]');
+  if (tandaLanskap) return true;
+  const tabelLebar = Array.from(area.querySelectorAll("table")).some((t) => {
+    const rect = t.getBoundingClientRect();
+    return rect.width >= 640 || t.scrollWidth > t.clientWidth + 24;
+  });
+  if (tabelLebar) return true;
+  return Array.from(area.querySelectorAll('[class*="min-w-"], [style*="min-width"]')).some((el) => {
+    const minW = parseFloat(getComputedStyle(el).minWidth);
+    return Number.isFinite(minW) && minW >= 700;
+  });
+}
+
+// Tombol ekspor PDF memakai cetak browser + print CSS: teks asli, A4,
+// orientasi mengikuti pilihan pengguna atau lebar konten. Tidak ada header
+// tambahan di PDF; yang tampil tetap isi halaman seperti sekarang.
 export default function ExportPDFButton({
   targetId = "export-area",
-  fileName = "laporan.pdf",
   title = "Laporan",
   orientation = "auto",
   variant = "default",
 }) {
+  const pilihanAwal = normalisasiPilihanOrientasi(
+    orientation === "portrait" ? "potret" : orientation === "landscape" ? "lanskap" : orientation
+  );
   const [isExporting, setIsExporting] = useState(false);
   const [pesan, setPesan] = useState("");
+  const [menuTerbuka, setMenuTerbuka] = useState(false);
+  const [pilihan, setPilihan] = useState(pilihanAwal);
+  const [butuhLebar, setButuhLebar] = useState(false);
+  const wadahRef = useRef(null);
 
-  const handleExport = async () => {
+  useEffect(() => {
+    if (!menuTerbuka) return;
+    const tutupDiLuar = (e) => {
+      if (wadahRef.current && !wadahRef.current.contains(e.target)) setMenuTerbuka(false);
+    };
+    const tombolEscape = (e) => {
+      if (e.key === "Escape") setMenuTerbuka(false);
+    };
+    document.addEventListener("mousedown", tutupDiLuar);
+    document.addEventListener("keydown", tombolEscape);
+    return () => {
+      document.removeEventListener("mousedown", tutupDiLuar);
+      document.removeEventListener("keydown", tombolEscape);
+    };
+  }, [menuTerbuka]);
+
+  const bukaMenu = () => {
+    if (isExporting) return;
+    const berikut = !menuTerbuka;
+    if (berikut) {
+      const area = document.getElementById(targetId);
+      setButuhLebar(area ? areaButuhLebar(area) : false);
+      setPesan("");
+    }
+    setMenuTerbuka(berikut);
+  };
+
+  const ekspor = async (pilihanOrientasi) => {
+    setMenuTerbuka(false);
     if (isExporting) return;
     setIsExporting(true);
     setPesan("");
 
+    const kelas = "cetak-landscape";
+    let kelasDipasang = false;
     try {
       const area = document.getElementById(targetId);
       if (!area) {
@@ -33,40 +85,40 @@ export default function ExportPDFButton({
         return;
       }
 
-      // Cari tandanya: elemen yang minta kertas lebar, tabel lebar, atau
-      // konten dengan lebar minimum besar (mis. Gantt Time Schedule).
-      const butuhLebar =
-        orientation === "landscape" ||
-        (orientation === "auto" &&
-          Boolean(
-            area.querySelector('[data-butuh-lanskap="true"]') ||
-              Array.from(area.querySelectorAll("table")).some((t) => {
-                const r = t.getBoundingClientRect();
-                return r.width >= 640 || t.scrollWidth > t.clientWidth + 24;
-              }) ||
-              Array.from(area.querySelectorAll('[class*="min-w-"], [style*="min-width"]')).some((el) => {
-                const minW = parseFloat(getComputedStyle(el).minWidth);
-                return Number.isFinite(minW) && minW >= 700;
-              })
-          ));
+      const lebarKonten = areaButuhLebar(area);
+      setButuhLebar(lebarKonten);
+      const hasil = tentukanOrientasiCetak({
+        pilihan: pilihanOrientasi,
+        butuhLebar: lebarKonten,
+      });
+      if (!hasil.ok) {
+        setPesan(hasil.pesan);
+        return;
+      }
 
-      const kelas = "cetak-landscape";
-      if (butuhLebar) document.body.classList.add(kelas);
-      else document.body.classList.remove(kelas);
+      if (hasil.orientasi === "lanskap") {
+        document.body.classList.add(kelas);
+        kelasDipasang = true;
+      } else {
+        document.body.classList.remove(kelas);
+      }
 
-      // Bersihkan kelas orientasi setelah dialog cetak ditutup.
       const bersihkan = () => {
         document.body.classList.remove(kelas);
         setPesan("");
       };
       window.addEventListener("afterprint", bersihkan, { once: true });
 
-      // Tunggu satu frame supaya aturan @page sudah terbaca browser.
-      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      // Tunggu dua frame supaya @page dan kelas orientasi sudah dibaca browser.
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      );
       window.print();
 
       setPesan(
-        `${fileName ? title : title} siap. Di dialog cetak pilih Tujuan: Simpan sebagai PDF.`
+        `${title} siap. Di dialog cetak pilih Tujuan: Simpan sebagai PDF (${
+          hasil.orientasi === "lanskap" ? "lanskap" : "potret"
+        } A4).`
       );
       setTimeout(() => {
         document.body.classList.remove(kelas);
@@ -77,30 +129,82 @@ export default function ExportPDFButton({
       setPesan(`Gagal membuka dialog cetak: ${err?.message || "tidak diketahui"}.`);
       setTimeout(() => setPesan(""), 6000);
     } finally {
+      if (!kelasDipasang) document.body.classList.remove(kelas);
       setIsExporting(false);
     }
   };
 
   return (
-    <div className="relative inline-flex flex-col items-end" data-html2canvas-ignore="true">
+    <div ref={wadahRef} className="relative inline-flex flex-col items-end" data-html2canvas-ignore="true">
       <button
         type="button"
-        onClick={handleExport}
+        onClick={bukaMenu}
         disabled={isExporting}
+        aria-label="Export PDF"
+        aria-haspopup="menu"
+        aria-expanded={menuTerbuka}
         className={`btn btn-sm gap-1 ${
           variant === "light"
             ? "border-white/20 bg-white/10 text-stone-100 hover:bg-white/20"
             : "btn-outline text-gray-700 hover:bg-gray-100"
         }`}
-        title="Export halaman ini ke PDF: teks asli, A4, orientasi menyesuaikan isi. Pilih 'Simpan sebagai PDF' di dialog cetak."
+        title="Export halaman ini ke PDF: teks asli, A4. Pilih orientasi, lalu pilih 'Simpan sebagai PDF' di dialog cetak."
       >
         {isExporting ? <span className="loading loading-spinner loading-xs" /> : <FileDown size={16} />}
         <span className="hidden md:inline">{isExporting ? "Menyiapkan..." : "Export PDF"}</span>
+        <ChevronDown size={13} strokeWidth={2.2} aria-hidden="true" />
       </button>
+
+      {menuTerbuka && (
+        <div
+          role="menu"
+          aria-label="Orientasi PDF"
+          className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-lg border border-stone-300 bg-white p-1.5 text-left text-gray-800 shadow-lg"
+        >
+          <p className="px-2 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-stone-400">
+            Orientasi kertas
+          </p>
+          {PILIHAN_ORIENTASI_CETAK.map((opsi) => {
+            const tidakCocok = opsi.id === "potret" && butuhLebar;
+            const aktif = pilihan === opsi.id;
+            return (
+              <button
+                key={opsi.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={aktif}
+                disabled={tidakCocok || isExporting}
+                onClick={() => {
+                  setPilihan(opsi.id);
+                  ekspor(opsi.id);
+                }}
+                className={`flex w-full flex-col rounded-md px-2 py-1.5 text-left transition ${
+                  aktif ? "bg-stone-100" : "hover:bg-stone-50"
+                } disabled:cursor-not-allowed disabled:opacity-55`}
+              >
+                <span className={`text-xs font-semibold ${aktif ? "text-stone-900" : "text-stone-700"}`}>
+                  {opsi.label}
+                </span>
+                <span className="mt-0.5 text-[10px] leading-snug text-stone-500">
+                  {tidakCocok
+                    ? "Tidak tersedia untuk konten ini — akan terpotong."
+                    : opsi.keterangan}
+                </span>
+              </button>
+            );
+          })}
+          {butuhLebar && (
+            <p className="mt-1 border-t border-stone-200 px-2 pb-1 pt-1.5 text-[10px] leading-snug text-amber-700">
+              Konten ini lebih lebar dari A4 potret. Pilih Otomatis atau Lanskap supaya tidak terpotong.
+            </p>
+          )}
+        </div>
+      )}
+
       {pesan && (
         <p
-          className={`mt-1 max-w-[260px] rounded-lg border px-2 py-1 text-[10px] leading-tight ${
-            pesan.startsWith("Gagal")
+          className={`mt-1 max-w-[280px] rounded-lg border px-2 py-1 text-[10px] leading-tight ${
+            pesan.startsWith("Gagal") || pesan.startsWith("Konten ini")
               ? "border-red-200 bg-red-50 text-red-700"
               : "border-green-200 bg-green-50 text-green-700"
           }`}
