@@ -43,10 +43,17 @@ pembayaran maupun kegiatan.
 
 ## Filter status
 
-- `belum dibayar`, `belum lunas`, `masih harus dibayar`, `kurang bayar`,
-  `sisa bayar`, `tunggakan`, `outstanding` → hanya jadwal yang belum lunas.
+- `belum dibayar`, `belum lunas`, `masih harus dibayar`, `harus dibayar`,
+  `wajib dibayar`, `perlu dibayar`, `kurang bayar`, `sisa bayar`, `tunggakan`,
+  `outstanding` → hanya jadwal yang belum lunas.
 - `sudah dibayar`, `sudah lunas`, `lunas` → hanya jadwal yang sudah lunas.
 - Selain itu → semua jadwal di periode tersebut.
+- Negasi dipahami: `bukan yang sudah dibayar` dan `jangan tampilkan yang sudah
+  lunas` berarti yang belum dibayar; `bukan yang belum dibayar` berarti yang
+  sudah dibayar. Kalau dua status berlawanan sama-sama diminta tanpa
+  penyangkalan, tampilkan keduanya (tanpa filter).
+- Status juga mengenali variasi ringan seperti `yang belum saya bayar` atau
+  `yang sudah saya bayar`.
 
 Yang dihitung adalah **tanggal rencana pembayaran** (DP/pelunasan), bukan
 tanggal mulai–selesai kegiatan. Kegiatan lama tanpa rencana pembayaran hanya

@@ -69,6 +69,14 @@ const userData = {
               kategori: "pembayaran",
               tanggalMulai: "2027-01-01",
               tanggalSelesai: "2027-01-08",
+              pembayaran: {
+                total: 20000000,
+                dpPersen: 50,
+                tanggalDp: "2027-01-01",
+                tanggalPelunasan: "2027-01-08",
+                dpLunas: false,
+                pelunasanLunas: false,
+              },
             },
           ],
         },
@@ -78,7 +86,7 @@ const userData = {
   bisnisBrands: [],
 };
 
-const HARI_INI = "2026-12-29";
+const HARI_INI = "2026-12-30";
 const jawab = (t) => jawabPembayaran({ userData, role: "supersub", t, hariIni: HARI_INI }).text;
 
 test("nama bulan dibaca, termasuk ejaan 'dibulan' dan urutan Desember–Januari", () => {
@@ -121,7 +129,42 @@ test("filter status pembayaran", () => {
   assert.equal(bacaStatusPembayaran("pembayaran bulan desember yang belum dibayar"), "belum");
   assert.equal(bacaStatusPembayaran("pembayaran desember belum lunas"), "belum");
   assert.equal(bacaStatusPembayaran("pembayaran desember yang sudah dibayar"), "sudah");
+  assert.equal(bacaStatusPembayaran("pembayaran yang harus dibayar"), "belum");
+  assert.equal(bacaStatusPembayaran("yang wajib dibayar"), "belum");
+  assert.equal(bacaStatusPembayaran("yang perlu dibayar"), "belum");
+  assert.equal(bacaStatusPembayaran("yang belum saya bayar"), "belum");
+  assert.equal(bacaStatusPembayaran("yang sudah saya bayar"), "sudah");
+  assert.equal(bacaStatusPembayaran("bukan yang sudah dibayar"), "belum");
+  assert.equal(bacaStatusPembayaran("jangan tampilkan yang sudah lunas"), "belum");
+  assert.equal(bacaStatusPembayaran("bukan yang belum dibayar"), "sudah");
+  assert.equal(bacaStatusPembayaran("yang sudah dibayar dan yang belum dibayar"), "semua");
   assert.equal(bacaStatusPembayaran("pembayaran desember"), "semua");
+});
+
+test("kalimat lengkap 'harus dibayar ... bukan yang sudah dibayar' menampilkan yang belum lunas", () => {
+  const teks = jawab(
+    "pembayaran yang harus dibayar bulan desember 2026 dan januari 2027, bukan pembayaran yang sudah dibayar"
+  );
+  assert.match(teks, /^Ada bos, pembayaran Desember 2026 dan Januari 2027 yang belum dibayar:/);
+  assert.match(teks, /Pembayaran Kertas Packing/);
+  assert.match(teks, /pembayaran produksi Handgrips/);
+  assert.doesNotMatch(teks, /Payment Mika Packaging/);
+  assert.match(teks, /tanggal 31 Desember 2026 \(Pelunasan\) · Rp 925\.000/);
+  assert.match(teks, /tanggal 1 Januari 2027 \(Down Payment\) · Rp 10\.000\.000/);
+  assert.match(teks, /tanggal 8 Januari 2027 \(Pelunasan\) · Rp 10\.000\.000/);
+  assert.doesNotMatch(teks, /tanggal 16 Desember 2026/);
+  assert.match(teks, /Total yang masih harus dibayar: <b>Rp 20\.925\.000<\/b>/);
+  assert.doesNotMatch(teks, /Total yang sudah dibayar/);
+});
+
+test("format contoh Desember yang belum dibayar tetap sama", () => {
+  const teks = jawab("pembayaran bulan ini yang belum dibayar");
+  assert.match(teks, /^Ada bos, pembayaran bulan ini \(Des 2026\) yang belum dibayar:/);
+  assert.match(teks, /A\. <b>Pembayaran Kertas Packing<\/b>/);
+  assert.match(teks, /Yang harus dibayar: <b>Rp 925\.000<\/b>/);
+  assert.match(teks, /Sisa pelunasan: Rp 925\.000/);
+  assert.doesNotMatch(teks, /Payment Mika Packaging/);
+  assert.match(teks, /Total yang masih harus dibayar: <b>Rp 925\.000<\/b>/);
 });
 
 test("pertanyaan desember dan januari menampilkan dua bagian bulan", () => {
