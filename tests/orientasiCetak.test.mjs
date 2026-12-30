@@ -64,3 +64,11 @@ test("Time Schedule punya penanda butuh lanskap dan tetap tampil saat dicetak", 
   assert.match(css, /\[data-cetak-timeschedule="true"\]\s*\{[\s\S]*?display:\s*block !important/);
   assert.match(css, /\[data-butuh-lanskap="true"\]\s*\{[\s\S]*?min-width:\s*1000px !important/);
 });
+
+test("menu orientasi memakai portal fixed supaya tidak terpotong wadah ber-overflow-hidden", () => {
+  const komponen = baca("components/ExportPDFButton.js");
+  assert.match(komponen, /createPortal\(/);
+  assert.match(komponen, /document\.body/);
+  assert.match(komponen, /fixed z-\[100\]/);
+  assert.doesNotMatch(komponen, /absolute right-0 top-full/);
+});

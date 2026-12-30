@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, FileDown } from "lucide-react";
 import {
   PILIHAN_ORIENTASI_CETAK,
@@ -41,21 +42,45 @@ export default function ExportPDFButton({
   const [menuTerbuka, setMenuTerbuka] = useState(false);
   const [pilihan, setPilihan] = useState(pilihanAwal);
   const [butuhLebar, setButuhLebar] = useState(false);
+  const [posisiMenu, setPosisiMenu] = useState(null);
   const wadahRef = useRef(null);
+  const menuRef = useRef(null);
+
+  const hitungPosisiMenu = () => {
+    const tombol = wadahRef.current;
+    if (!tombol) return;
+    const rect = tombol.getBoundingClientRect();
+    const lebar = Math.min(256, Math.max(190, window.innerWidth - 16));
+    const kiri = Math.max(8, Math.min(rect.right - lebar, window.innerWidth - lebar - 8));
+    const perkiraanTinggi = 244;
+    const ruangBawah = window.innerHeight - rect.bottom;
+    const bukaKeAtas = ruangBawah < perkiraanTinggi && rect.top > ruangBawah;
+    const atas = bukaKeAtas
+      ? Math.max(8, rect.top - perkiraanTinggi - 6)
+      : rect.bottom + 6;
+    setPosisiMenu({ left: kiri, top: atas, width: lebar });
+  };
 
   useEffect(() => {
     if (!menuTerbuka) return;
     const tutupDiLuar = (e) => {
-      if (wadahRef.current && !wadahRef.current.contains(e.target)) setMenuTerbuka(false);
+      const diTombol = wadahRef.current && wadahRef.current.contains(e.target);
+      const diMenu = menuRef.current && menuRef.current.contains(e.target);
+      if (!diTombol && !diMenu) setMenuTerbuka(false);
     };
     const tombolEscape = (e) => {
       if (e.key === "Escape") setMenuTerbuka(false);
     };
+    const perbaruiPosisi = () => hitungPosisiMenu();
     document.addEventListener("mousedown", tutupDiLuar);
     document.addEventListener("keydown", tombolEscape);
+    window.addEventListener("resize", perbaruiPosisi);
+    window.addEventListener("scroll", perbaruiPosisi, true);
     return () => {
       document.removeEventListener("mousedown", tutupDiLuar);
       document.removeEventListener("keydown", tombolEscape);
+      window.removeEventListener("resize", perbaruiPosisi);
+      window.removeEventListener("scroll", perbaruiPosisi, true);
     };
   }, [menuTerbuka]);
 
@@ -66,6 +91,7 @@ export default function ExportPDFButton({
       const area = document.getElementById(targetId);
       setButuhLebar(area ? areaButuhLebar(area) : false);
       setPesan("");
+      hitungPosisiMenu();
     }
     setMenuTerbuka(berikut);
   };
@@ -155,11 +181,14 @@ export default function ExportPDFButton({
         <ChevronDown size={13} strokeWidth={2.2} aria-hidden="true" />
       </button>
 
-      {menuTerbuka && (
+      {menuTerbuka && posisiMenu && createPortal(
         <div
+          ref={menuRef}
           role="menu"
           aria-label="Orientasi PDF"
-          className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-lg border border-stone-300 bg-white p-1.5 text-left text-gray-800 shadow-lg"
+          data-html2canvas-ignore="true"
+          style={{ left: posisiMenu.left, top: posisiMenu.top, width: posisiMenu.width }}
+          className="fixed z-[100] rounded-lg border border-stone-300 bg-white p-1.5 text-left text-gray-800 shadow-lg"
         >
           <p className="px-2 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-stone-400">
             Orientasi kertas
@@ -198,7 +227,8 @@ export default function ExportPDFButton({
               Konten ini lebih lebar dari A4 potret. Pilih Otomatis atau Lanskap supaya tidak terpotong.
             </p>
           )}
-        </div>
+        </div>,
+        document.body
       )}
 
       {pesan && (
