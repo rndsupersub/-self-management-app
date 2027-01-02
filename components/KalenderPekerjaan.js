@@ -4,7 +4,7 @@
 import { useState, useMemo } from "react";
 import { HOLIDAYS } from "@/lib/holidays";
 import { generateId, DEFAULT_KATEGORI_KEGIATAN, WARNA_OPTIONS, getKategoriStyle, formatRentang, normalisasiKategoriKegiatanList, normalisasiKategoriKegiatanId } from "@/lib/pekerjaanData";
-import { Settings, X, Calendar, Info, Pencil, Plus, CheckCircle2, Trash2, ArrowRight, FileText, Save, List, Circle, Eye, EyeOff } from "lucide-react";
+import { Settings, X, Calendar, Info, Pencil, Plus, CheckCircle2, Trash2, ArrowRight, FileText, Save, List, Circle, Eye, EyeOff, ChevronDown } from "lucide-react";
 import KelolaLabelKegiatan from "@/components/KelolaLabelKegiatan";
 import FilterMulti from "@/components/FilterMulti";
 import { cocokPilihan, daftarPilihan } from "@/lib/filterMulti";
@@ -13,6 +13,7 @@ import { statusVendorEfektif } from "@/lib/vendorStatus";
 import { cariSaranVendorKegiatanSemua, vendorEfektifKegiatan, PIC_TANPA_VENDOR, MODE_PIC_TANPA_VENDOR, normalisasiModeTanpaVendor, adalahModeTanpaVendor, infoPIC } from "@/lib/kegiatanVendor";
 import { cariBentrok, hitungBentrokSemua, pesanBentrok } from "@/lib/bentrokJadwal";
 import { adalahKegiatanPembayaran, ringkasPembayaran, jadwalPembayaran, rentangJadwalPembayaran, PILIHAN_DP, formatRupiah } from "@/lib/pembayaranVendor";
+import { cocokFilterStatusKegiatan, urutkanKegiatanMenurutTanggal } from "@/lib/urutKegiatan";
 
 const BAYAR_KOSONG = {
   total: "",
@@ -31,6 +32,11 @@ const BAYAR_KOSONG = {
 // supaya bisa difilter terpisah.
 const PIC_FILTER_PREFIX = "__pic_";
 const picFilterId = (mode) => `${PIC_FILTER_PREFIX}${mode}`;
+const STATUS_FILTER_KEGIATAN = [
+  { id: "semua", label: "Semua" },
+  { id: "belum", label: "Belum selesai" },
+  { id: "selesai", label: "Selesai" },
+];
 
 export default function KalenderPekerjaan({
   kegiatan = [],
@@ -78,6 +84,19 @@ export default function KalenderPekerjaan({
   const [tampilRingkasTersembunyi, setTampilRingkasTersembunyi] = useState(false);
   const toggleRingkas = (id) =>
     setRingkasTertutup((prev) => ({ ...prev, [id]: !prev[id] }));
+  const toggleRincianRingkasan = (id) =>
+    setRincianRingkasanTerbuka((prev) => ({ ...prev, [id]: !prev[id] }));
+  const toggleRincianSemua = (id) =>
+    setRincianSemuaTerbuka((prev) => ({ ...prev, [id]: !prev[id] }));
+  const toggleSemuaKegiatanTerbuka = () => {
+    const baru = !semuaKegiatanTerbuka;
+    setSemuaKegiatanTerbuka(baru);
+    try {
+      localStorage.setItem(`kalender-panel-semua:${brandId || "umum"}`, baru ? "1" : "0");
+    } catch (e) {
+      // localStorage penuh atau dimatikan: panel tetap bisa dibuka di sesi ini.
+    }
+  };
 
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectStart, setSelectStart] = useState(null);
@@ -88,6 +107,17 @@ export default function KalenderPekerjaan({
   const [filterSumber, setFilterSumber] = useState([]);
   const [filterKategori, setFilterKategori] = useState([]);
   const [filterVendor, setFilterVendor] = useState([]);
+  const [filterStatus, setFilterStatus] = useState("semua");
+  const [semuaKegiatanTerbuka, setSemuaKegiatanTerbuka] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(`kalender-panel-semua:${brandId || "umum"}`) === "1";
+    } catch (e) {
+      return false;
+    }
+  });
+  const [rincianSemuaTerbuka, setRincianSemuaTerbuka] = useState({});
+  const [rincianRingkasanTerbuka, setRincianRingkasanTerbuka] = useState({});
   // Filter yang disimpan di browser, supaya kombinasi favorit bisa dipakai lagi.
   const kunciFilter = `kalender-filter:${brandId || "umum"}`;
   const [filterTersimpan, setFilterTersimpan] = useState(() => {
@@ -112,6 +142,7 @@ export default function KalenderPekerjaan({
         sumber: filterSumber,
         kategori: filterKategori,
         vendor: filterVendor,
+        status: filterStatus,
       },
     ];
     setFilterTersimpan(baru);
@@ -135,6 +166,7 @@ export default function KalenderPekerjaan({
     setFilterSumber(f.sumber || []);
     setFilterKategori(f.kategori || []);
     setFilterVendor(f.vendor || []);
+    setFilterStatus(f.status || "semua");
   };
 
   const [formData, setFormData] = useState({
@@ -174,7 +206,7 @@ export default function KalenderPekerjaan({
     return map;
   }, [kegiatan, vendorList, kategoriList]);
 
-  const filteredKegiatan = useMemo(() => {
+  const kegiatanSetelahFilterLain = useMemo(() => {
     return kegiatan.filter((k) => {
       if (!cocokPilihan(k.prioritas, filterPrioritas)) return false;
       if (!cocokPilihan(k.sumber, filterSumber)) return false;
@@ -197,6 +229,22 @@ export default function KalenderPekerjaan({
       return true;
     });
   }, [kegiatan, filterPrioritas, filterSumber, filterKategori, filterVendor, relasiVendorMap]);
+
+  const jumlahStatusKegiatan = useMemo(() => {
+    const selesai = kegiatanSetelahFilterLain.filter((k) => k.status === "selesai").length;
+    return {
+      semua: kegiatanSetelahFilterLain.length,
+      belum: kegiatanSetelahFilterLain.length - selesai,
+      selesai,
+    };
+  }, [kegiatanSetelahFilterLain]);
+
+  const filteredKegiatan = useMemo(() => {
+    const setelahStatus = kegiatanSetelahFilterLain.filter((k) =>
+      cocokFilterStatusKegiatan(k, filterStatus)
+    );
+    return urutkanKegiatanMenurutTanggal(setelahStatus, rentangTampilKegiatan);
+  }, [kegiatanSetelahFilterLain, filterStatus]);
 
   // ========== DETEKSI BENTROK JADWAL ==========
   // Brand sama atau PIC sama di tanggal yang tumpang tindih.
@@ -646,10 +694,36 @@ export default function KalenderPekerjaan({
               nilai={filterVendor}
               onChange={setFilterVendor}
             />
-            {(daftarPilihan(filterPrioritas).length > 0 || daftarPilihan(filterSumber).length > 0 || daftarPilihan(filterKategori).length > 0 || daftarPilihan(filterVendor).length > 0) && (
-              <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => { setFilterPrioritas([]); setFilterSumber([]); setFilterKategori([]); setFilterVendor([]); }}><X size={14} /> Reset</button>
+            <div className="flex items-center gap-1">
+              <span className="text-xs font-semibold text-gray-500">Status:</span>
+              <div className="join" role="group" aria-label="Filter status kegiatan">
+                {STATUS_FILTER_KEGIATAN.map((pilihan) => {
+                  const aktif = filterStatus === pilihan.id;
+                  return (
+                    <button
+                      key={pilihan.id}
+                      type="button"
+                      aria-pressed={aktif}
+                      onClick={() => setFilterStatus(pilihan.id)}
+                      className={`btn btn-xs join-item border ${
+                        aktif
+                          ? "border-stone-800 bg-stone-800 text-white hover:bg-stone-700"
+                          : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                      }`}
+                    >
+                      {pilihan.label}
+                      <span className="ml-1 text-[10px] tabular-nums opacity-70">
+                        {jumlahStatusKegiatan[pilihan.id]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {(filterStatus !== "semua" || daftarPilihan(filterPrioritas).length > 0 || daftarPilihan(filterSumber).length > 0 || daftarPilihan(filterKategori).length > 0 || daftarPilihan(filterVendor).length > 0) && (
+              <button className="btn btn-ghost btn-xs text-gray-500" onClick={() => { setFilterStatus("semua"); setFilterPrioritas([]); setFilterSumber([]); setFilterKategori([]); setFilterVendor([]); }}><X size={14} /> Reset</button>
             )}
-            {(daftarPilihan(filterPrioritas).length > 0 || daftarPilihan(filterSumber).length > 0 || daftarPilihan(filterKategori).length > 0 || daftarPilihan(filterVendor).length > 0) && (
+            {(filterStatus !== "semua" || daftarPilihan(filterPrioritas).length > 0 || daftarPilihan(filterSumber).length > 0 || daftarPilihan(filterKategori).length > 0 || daftarPilihan(filterVendor).length > 0) && (
               <button className="btn btn-ghost btn-xs text-gray-600" onClick={simpanFilterSekarang} title="Simpan kombinasi filter ini">
                  Simpan filter
               </button>
@@ -1071,9 +1145,10 @@ export default function KalenderPekerjaan({
                       </button>
                     </div>
                   </div>
-                  <div className="space-y-2">
+                  <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
                     {timeScheduleData.bars.map((k) => {
                       const tertutup = !!ringkasTertutup[k.id];
+                      const rinciTerbuka = !!rincianRingkasanTerbuka[k.id];
                       const relasiKeg = relasiVendorMap.get(k.id);
                       const saranList = !adalahModeTanpaVendor(relasiKeg?.mode) && !relasiKeg?.vendor
                         ? cariSaranVendorKegiatanSemua({ kegiatan: k, vendorList, kategoriNama: getKategoriData(k.kategori)?.label || "" }).filter((s) => s.kuat)
@@ -1082,17 +1157,51 @@ export default function KalenderPekerjaan({
                       // Tersembunyi = tidak dirender, jadi tidak ikut ke PDF.
                       if (tertutup && !tampilRingkasTersembunyi) return null;
                       return (
-                        <div key={k.id} className={`flex items-start gap-3 p-3 rounded border ${tertutup ? "bg-gray-50 border-dashed border-gray-300 opacity-60" : "bg-gray-50 border-gray-200"}`}>
-                          <div className="flex-1">
-                            <p className={`text-sm font-semibold text-gray-800 ${k.status === "selesai" ? "line-through opacity-60" : ""}`}>
-                              {k.judul}
-                              {bentrokMap.has(k.id) && (
-                                <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(k.id))}> bentrok</span>
-                              )}
-                            </p>
-                            <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(rentangTampilKegiatan(k).mulai, rentangTampilKegiatan(k).selesai)}</p>
-                            {chipVendor(k) && <div className="mt-1">{chipVendor(k)}</div>}
-                            {adalahKegiatanPembayaran(k) && <div className="mt-1">{badgePembayaran(k)}</div>}
+                        <div
+                          key={k.id}
+                          className={`rounded border ${tertutup ? "bg-gray-50 border-dashed border-gray-300 opacity-60" : "bg-gray-50 border-gray-200"}`}
+                        >
+                          <div className="flex items-center gap-1.5 px-2.5 py-1.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleRincianRingkasan(k.id)}
+                              aria-expanded={rinciTerbuka}
+                              className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left"
+                            >
+                              <span className={`min-w-0 truncate text-sm font-semibold text-gray-800 ${k.status === "selesai" ? "line-through opacity-60" : ""}`}>
+                                {k.judul}
+                                {bentrokMap.has(k.id) && (
+                                  <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(k.id))}> bentrok</span>
+                                )}
+                              </span>
+                              <span className="flex shrink-0 items-center gap-1 text-[11px] text-gray-500">
+                                <Calendar size={12} /> {formatTanggalRange(rentangTampilKegiatan(k).mulai, rentangTampilKegiatan(k).selesai)}
+                              </span>
+                              <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${k.status === "selesai" ? "border-green-300 bg-green-50 text-green-700" : "border-stone-300 bg-white text-stone-600"}`}>
+                                {k.status === "selesai" ? "Selesai" : "Belum selesai"}
+                              </span>
+                              <ChevronDown
+                                size={14}
+                                className={`shrink-0 text-gray-400 transition ${rinciTerbuka ? "rotate-180" : ""}`}
+                                aria-hidden="true"
+                                data-html2canvas-ignore="true"
+                              />
+                            </button>
+                            <button
+                              className="btn btn-ghost btn-xs text-gray-500 shrink-0"
+                              onClick={() => toggleRingkas(k.id)}
+                              title={tertutup ? "Tampilkan (ikut ke PDF)" : "Sembunyikan dari PDF"}
+                              data-html2canvas-ignore="true"
+                            >
+                              {tertutup ? <Eye size={14}/> : <EyeOff size={14}/>}
+                            </button>
+                          </div>
+                          <div
+                            data-rincian-ringkas="true"
+                            className={`${rinciTerbuka ? "" : "hidden "}border-t border-gray-200 px-2.5 py-2`}
+                          >
+                            {chipVendor(k) && <div className="mb-1">{chipVendor(k)}</div>}
+                            {adalahKegiatanPembayaran(k) && <div className="mb-1">{badgePembayaran(k)}</div>}
                             {saran && (
                               <button
                                 type="button"
@@ -1105,9 +1214,6 @@ export default function KalenderPekerjaan({
                               </button>
                             )}
                           </div>
-                          <button className="btn btn-ghost btn-xs text-gray-500 shrink-0" onClick={() => toggleRingkas(k.id)} title={tertutup ? "Tampilkan (ikut ke PDF)" : "Sembunyikan dari PDF"} data-html2canvas-ignore="true">
-                            {tertutup ? <Eye size={14}/> : <EyeOff size={14}/>}
-                          </button>
                         </div>
                       );
                     })}
@@ -1292,58 +1398,104 @@ export default function KalenderPekerjaan({
       {/* PERBAIKAN: List Semua Kegiatan dengan Tombol Edit & Hapus */}
       {filteredKegiatan.length > 0 && (
         <div className="card bg-white shadow border border-gray-200" data-html2canvas-ignore="true">
-          <div className="card-body p-4">
-            <h3 className="text-base font-bold text-gray-800 mb-3 flex items-center gap-2"><FileText size={18} /> Semua Kegiatan ({filteredKegiatan.length})</h3>
-            <div className="space-y-2">
-              {filteredKegiatan.slice().sort((a, b) => (a.tanggalMulai || a.tanggal || "").localeCompare(b.tanggalMulai || b.tanggal || "")).map((keg) => {
-                const kategoriData = getKategoriData(keg.kategori);
-                const style = getKategoriStyle(kategoriData);
-                const mulai = keg.tanggalMulai || keg.tanggal;
-                const selesai = keg.tanggalSelesai || keg.tanggal || keg.tanggalMulai;
-                return (
-                  <div key={keg.id} className="flex items-start gap-3 p-3 rounded border bg-gray-50 border-gray-200 hover:bg-gray-100 transition group">
-                    <div className="flex-1 cursor-pointer" onClick={() => onClickKegiatan(keg.id)}>
-                      <div className="flex items-start gap-3">
-                        <div className={`w-1 self-stretch rounded ${style.isCustom ? "" : style.bg}`} style={style.isCustom ? style.inlineStyle : {}} />
-                        <div>
-                          <p className={`text-sm font-semibold text-gray-800 ${keg.status === "selesai" ? "line-through opacity-60" : ""}`}>
-                            {keg.judul}
-                            {bentrokMap.has(keg.id) && (
-                              <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(keg.id))}> bentrok</span>
-                            )}
-                          </p>
-                          <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1"><Calendar size={12} /> {formatTanggalRange(mulai, selesai)}</p>
-                          <div className="flex flex-wrap gap-1 mt-1">
+          <div className={`card-body ${semuaKegiatanTerbuka ? "p-4" : "p-3"}`}>
+            <button
+              type="button"
+              onClick={toggleSemuaKegiatanTerbuka}
+              aria-expanded={semuaKegiatanTerbuka}
+              aria-controls="daftar-semua-kegiatan"
+              className="flex w-full items-center justify-between gap-3 text-left"
+            >
+              <span className="flex items-center gap-2 text-base font-bold text-gray-800">
+                <FileText size={18} /> Semua Kegiatan ({filteredKegiatan.length})
+              </span>
+              <span className="flex shrink-0 items-center gap-1 text-xs text-gray-500">
+                {semuaKegiatanTerbuka ? "Sembunyikan" : "Tampilkan daftar"}
+                <ChevronDown
+                  size={16}
+                  className={`transition ${semuaKegiatanTerbuka ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+
+            {semuaKegiatanTerbuka && (
+              <div id="daftar-semua-kegiatan" className="mt-3 grid grid-cols-1 gap-2 xl:grid-cols-2">
+                {filteredKegiatan.map((keg) => {
+                  const kategoriData = getKategoriData(keg.kategori);
+                  const style = getKategoriStyle(kategoriData);
+                  const mulai = keg.tanggalMulai || keg.tanggal;
+                  const selesai = keg.tanggalSelesai || keg.tanggal || keg.tanggalMulai;
+                  const rinciTerbuka = !!rincianSemuaTerbuka[keg.id];
+                  const sudahSelesai = keg.status === "selesai";
+                  return (
+                    <div
+                      key={keg.id}
+                      className={`rounded border border-gray-200 ${sudahSelesai ? "bg-stone-50" : "bg-gray-50"}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleRincianSemua(keg.id)}
+                        aria-expanded={rinciTerbuka}
+                        className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-left transition hover:bg-gray-100"
+                      >
+                        <span
+                          className={`h-5 w-1 shrink-0 rounded ${style.isCustom ? "" : style.bg}`}
+                          style={style.isCustom ? style.inlineStyle : {}}
+                        />
+                        <span
+                          className={`min-w-0 flex-1 basis-40 truncate text-sm font-semibold text-gray-800 ${sudahSelesai ? "line-through opacity-60" : ""}`}
+                          title={keg.judul}
+                        >
+                          {keg.judul}
+                          {bentrokMap.has(keg.id) && (
+                            <span className="ml-1 text-amber-600 text-xs" title={pesanBentrok(bentrokMap.get(keg.id))}> bentrok</span>
+                          )}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1 text-[11px] text-gray-500">
+                          <Calendar size={12} /> {formatTanggalRange(mulai, selesai)}
+                        </span>
+                        <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${sudahSelesai ? "border-green-300 bg-green-50 text-green-700" : "border-stone-300 bg-white text-stone-600"}`}>
+                          {sudahSelesai ? "Selesai" : "Belum selesai"}
+                        </span>
+                        <ChevronDown
+                          size={14}
+                          className={`shrink-0 text-gray-400 transition ${rinciTerbuka ? "rotate-180" : ""}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      {rinciTerbuka && (
+                        <div className="border-t border-gray-200 px-3 py-2">
+                          <div className="flex flex-wrap gap-1">
                             <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(kategoriData?.warna || "gray")}`}>{kategoriData?.label || keg.kategori}</span>
                             {adalahKegiatanPembayaran(keg) && <span className="text-xs px-2 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-300"> {ringkasPembayaran(keg) || "Pembayaran"}</span>}
                             {getPrioritasData(keg.prioritas) && <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(getPrioritasData(keg.prioritas)?.warna)}`}>{getPrioritasData(keg.prioritas)?.label}</span>}
                             {getSumberData(keg.sumber) && <span className={`text-xs px-2 py-0.5 rounded border ${getBadgeClass(getSumberData(keg.sumber)?.warna)}`}>{getSumberData(keg.sumber)?.label}</span>}
-                            {keg.status === "selesai" && <span className="text-xs px-2 py-0.5 rounded border bg-green-100 text-green-700 border-green-300 flex items-center gap-1"><CheckCircle2 size={12}/> Selesai</span>}
+                            {sudahSelesai && <span className="text-xs px-2 py-0.5 rounded border bg-green-100 text-green-700 border-green-300 flex items-center gap-1"><CheckCircle2 size={12}/> Selesai</span>}
+                          </div>
+                          <div className="mt-2 flex justify-end gap-1">
+                            {canEdit && (
+                              <>
+                                <button className="btn btn-ghost btn-xs text-stone-500 hover:text-stone-800" onClick={() => onEditKegiatan(keg)} title="Edit Kegiatan">
+                                  <Pencil size={16} />
+                                </button>
+                                <button className="btn btn-ghost btn-xs text-stone-400 hover:text-error" onClick={() => onDeleteKegiatan(keg.id)} title="Hapus Kegiatan">
+                                  <Trash2 size={16} />
+                                </button>
+                              </>
+                            )}
+                            <button className="btn btn-ghost btn-xs text-gray-400 hover:text-primary" onClick={() => onClickKegiatan(keg.id)} title="Buka Detail">
+                              <ArrowRight size={16} />
+                            </button>
                           </div>
                         </div>
-                      </div>
-                    </div>
-                    
-                    {/* Tombol Aksi di List */}
-                    <div className="flex gap-1 shrink-0">
-                      {canEdit && (
-                        <>
-                          <button className="btn btn-ghost btn-sm text-stone-500 hover:text-stone-800" onClick={() => onEditKegiatan(keg)} title="Edit Kegiatan">
-                            <Pencil size={16} />
-                          </button>
-                          <button className="btn btn-ghost btn-sm text-stone-400 hover:text-error" onClick={() => onDeleteKegiatan(keg.id)} title="Hapus Kegiatan">
-                            <Trash2 size={16} />
-                          </button>
-                        </>
                       )}
-                      <button className="btn btn-ghost btn-sm text-gray-400 hover:text-primary" onClick={() => onClickKegiatan(keg.id)} title="Buka Detail">
-                        <ArrowRight size={16} />
-                      </button>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

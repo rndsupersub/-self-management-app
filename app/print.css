@@ -70,6 +70,12 @@
     display: block !important;
   }
 
+  /* Ringkasan jadwal di layar dilipat agar ringkas; saat dicetak rinciannya
+     tetap tampil lengkap seperti sebelumnya. */
+  [data-rincian-ringkas="true"] {
+    display: block !important;
+  }
+
   /* Kartu, alert, detail, dan baris tabel tidak boleh terbelah dua halaman. */
   .card, .alert, details {
     break-inside: avoid !important;
