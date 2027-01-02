@@ -52,7 +52,7 @@ test("filter status: belum selesai mencakup yang belum bertanda selesai", () => 
   assert.equal(cocokFilterStatusKegiatan({ status: "selesai" }, "semua"), true);
 });
 
-test("kalender memakai filter status bersama, urutan bersama, dan rincian ringkasan tetap tercetak", () => {
+test("kalender memakai filter dan urutan bersama; ringkasan cetak mengikuti keadaan layar", () => {
   const komponen = readFileSync(new URL("../components/KalenderPekerjaan.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/print.css", import.meta.url), "utf8");
   assert.match(komponen, /cocokFilterStatusKegiatan/);
@@ -60,5 +60,19 @@ test("kalender memakai filter status bersama, urutan bersama, dan rincian ringka
   assert.match(komponen, /aria-expanded=\{semuaKegiatanTerbuka\}/);
   assert.match(komponen, /data-rincian-ringkas="true"/);
   assert.match(komponen, /data-html2canvas-ignore="true"[\s\S]*Semua Kegiatan/);
-  assert.match(css, /\[data-rincian-ringkas="true"\]\s*\{\s*display:\s*block !important;/);
+  assert.match(komponen, /data-ringkasan-jadwal="true"/);
+  assert.match(komponen, /data-ringkasan-item="true"/);
+  assert.match(
+    komponen,
+    /<div className="flex flex-wrap justify-between items-center gap-2 mb-2">\s*<h4 className="text-xs font-bold text-gray-700">Ringkasan di Bawah Jadwal<\/h4>\s*<div className="flex gap-1" data-html2canvas-ignore="true">/
+  );
+  assert.doesNotMatch(css, /\[data-rincian-ringkas="true"\]/);
+  assert.match(
+    css,
+    /\[data-ringkasan-jadwal="true"\]\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\) !important;/
+  );
+  assert.match(
+    css,
+    /\[data-ringkasan-item="true"\]\s*\{\s*break-inside:\s*avoid !important;/
+  );
 });

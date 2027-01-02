@@ -28,9 +28,11 @@ Tombol mata tetap terpisah: fungsinya menentukan isi yang ikut ke PDF.
 
 - Tiap kegiatan ringkas menampilkan judul, tanggal, dan status.
 - Klik baris untuk melihat vendor, badge pembayaran, dan saran vendor.
-- Di layar lebar daftar memakai dua kolom.
-- Saat dicetak, rincian yang dilipat di layar tetap ditampilkan lengkap
-  (`data-rincian-ringkas`), jadi isi PDF tidak berkurang.
+- Di layar lebar dan saat dicetak, daftar memakai dua kolom.
+- Saat dicetak, tampilan mengikuti keadaan di layar: rincian yang sedang
+  dilipat tidak ikut, sedangkan rincian yang sedang dibuka ikut tercetak.
+- Judul `Ringkasan di Bawah Jadwal` ikut tercetak, tetapi tombol
+  sembunyikan/tampilkan tetap tidak ikut dicetak.
 
 ## Urutan tanggal
 

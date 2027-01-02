@@ -1130,9 +1130,9 @@ export default function KalenderPekerjaan({
                 )}
 
                 <div className="mt-8">
-                  <div className="flex flex-wrap justify-between items-center gap-2 mb-2" data-html2canvas-ignore="true">
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
                     <h4 className="text-xs font-bold text-gray-700">Ringkasan di Bawah Jadwal</h4>
-                    <div className="flex gap-1">
+                    <div className="flex gap-1" data-html2canvas-ignore="true">
                       {timeScheduleData.bars.some((k) => ringkasTertutup[k.id]) && (
                         <button className="btn btn-ghost btn-xs text-gray-600 flex items-center gap-1" onClick={() => setTampilRingkasTersembunyi(!tampilRingkasTersembunyi)}>
                           {tampilRingkasTersembunyi
@@ -1145,7 +1145,7 @@ export default function KalenderPekerjaan({
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 xl:grid-cols-2" data-ringkasan-jadwal="true">
                     {timeScheduleData.bars.map((k) => {
                       const tertutup = !!ringkasTertutup[k.id];
                       const rinciTerbuka = !!rincianRingkasanTerbuka[k.id];
@@ -1159,6 +1159,7 @@ export default function KalenderPekerjaan({
                       return (
                         <div
                           key={k.id}
+                          data-ringkasan-item="true"
                           className={`rounded border ${tertutup ? "bg-gray-50 border-dashed border-gray-300 opacity-60" : "bg-gray-50 border-gray-200"}`}
                         >
                           <div className="flex items-center gap-1.5 px-2.5 py-1.5">
